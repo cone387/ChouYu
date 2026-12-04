@@ -1,12 +1,13 @@
 import { afterEach, expect, it, vi } from 'vitest'
 
-const state = vi.hoisted(() => ({ handlers: new Map<string, () => void>(), template: [] as any[], tooltip: '', journal: null as any, setImage: vi.fn() }))
+const state = vi.hoisted(() => ({ handlers: new Map<string, () => void>(), template: [] as any[], tooltip: '', journal: null as any, setImage: vi.fn(), destroy: vi.fn() }))
 vi.mock('electron', () => ({
   Tray: class {
     on(name: string, handler: () => void) { state.handlers.set(name, handler) }
     setToolTip(text: string) { state.tooltip = text }
     setContextMenu() {}
     setImage = state.setImage
+    destroy = state.destroy
     isDestroyed() { return false }
   },
   Menu: { buildFromTemplate: (template: any[]) => { state.template = template; return { items: template, getMenuItemById: (id: string) => template.find(item => item.id === id) } } },
@@ -16,10 +17,25 @@ vi.mock('electron', () => ({
 }))
 vi.mock('./journal', () => ({ openJournalWorkspace: vi.fn(), toggleJournalPause: vi.fn(), getJournalStatus: () => state.journal }))
 vi.mock('./mouse-events', () => ({ setWindowMouseIgnored: vi.fn() }))
-import { setupTray, setTrayUnread } from './tray'
+import { closeTray, setupTray, setTrayUnread } from './tray'
 import { setWindowMouseIgnored } from './mouse-events'
 
 const platform = process.platform
+
+it('removes the tray during shutdown and discards a pending window activation', () => {
+  vi.useFakeTimers()
+  let loaded = () => {}
+  const window = { isDestroyed: () => false, show: vi.fn(), webContents: { isLoadingMainFrame: () => true, on: (_: string, cb: () => void) => { loaded = cb } } }
+  setupTray(window as any)
+  state.template.find(item => item.label === '打开工作区').click()
+  setTrayUnread(1)
+  closeTray()
+  closeTray()
+  loaded()
+  expect(window.show).not.toHaveBeenCalled()
+  expect(state.destroy).toHaveBeenCalledOnce()
+  expect(vi.getTimerCount()).toBe(0)
+})
 
 afterEach(() => {
   Object.defineProperty(process, 'platform', { value: platform })

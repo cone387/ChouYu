@@ -1118,7 +1118,7 @@ export function saveContactSearchCredential(owner: string, secret: string, revis
 }
 
 export function flushDatabase(): StorageStatus {
-  if (store && filePath) persist(false)
+  if (store && filePath && (persistTimer || dirtySessions.size || storageStatus.error)) persist(false)
   return getStorageStatus()
 }
 

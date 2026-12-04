@@ -10,6 +10,17 @@ let trayUnreadCount = 0
 let trayUnreadPreview = ''
 let trayFlasher: TrayFlasher | null = null
 let updateTrayStatus: (() => void) | null = null
+let journalTimer: ReturnType<typeof setInterval> | undefined
+
+export function closeTray(): void {
+  clearInterval(journalTimer)
+  updateTrayStatus = null
+  petVisibilityItem = null
+  trayFlasher?.dispose()
+  trayFlasher = null
+  if (tray && !tray.isDestroyed()) tray.destroy()
+  tray = null
+}
 
 export function setTrayPetVisible(visible: boolean): void {
   if (petVisibilityItem) petVisibilityItem.checked = visible
@@ -43,7 +54,7 @@ export function setupTray(mainWindow: BrowserWindow): void {
   mainWindow.webContents.on('did-finish-load', () => {
     const open = pendingOpen
     pendingOpen = null
-    open?.()
+    if (tray) open?.()
   })
   const whenLoaded = (open: () => void) => {
     if (mainWindow.isDestroyed()) return
@@ -135,11 +146,8 @@ export function setupTray(mainWindow: BrowserWindow): void {
   updateTrayStatus = updateJournalStatus
   updateJournalStatus()
   if (trayUnreadCount > 0) flasher.start()
-  const journalTimer = setInterval(updateJournalStatus, 3000)
-  app.once('will-quit', () => {
-    clearInterval(journalTimer)
-    flasher.dispose()
-  })
+  journalTimer = setInterval(updateJournalStatus, 3000)
+  app.once('will-quit', closeTray)
   const onTrayClick = () => {
     if (trayUnreadCount > 0) openAssistantChat()
     else openChatPanel()

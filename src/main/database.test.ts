@@ -665,6 +665,18 @@ describe('durable conversations', () => {
     finally { backup.close() }
   })
 
+  it('does not rewrite or back up a clean database during successive quit flushes', async () => {
+    setState('revision', 'saved')
+    await backupDatabase()
+    const backup = vi.spyOn(Database.prototype, 'backup')
+    try {
+      flushDatabase()
+      flushDatabase()
+      await closeDatabase()
+      expect(backup).not.toHaveBeenCalled()
+    } finally { backup.mockRestore() }
+  })
+
   it('recovers a structurally invalid JSON document instead of silently normalizing it', () => {
     setState('revision', 'one')
     const previous = { version: 4, ...persisted() }

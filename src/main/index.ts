@@ -34,7 +34,7 @@ import { runTasksUISmoke } from './smoke/tasks-ui-smoke'
 import { runTaskEditUISmoke } from './smoke/task-edit-ui-smoke'
 import { runTaskViewsUISmoke } from './smoke/task-views-ui-smoke'
 import { runTaskSchedulingUISmoke } from './smoke/task-scheduling-ui-smoke'
-import { setTrayUnread, setupTray } from './tray'
+import { closeTray, setTrayUnread, setupTray } from './tray'
 import { registerHotkey } from './hotkey'
 import { initDatabase, setState, getConfig, flushDatabase, closeDatabase, getStorageStatus, getAssistantUnreadCount, getAssistantUnreadPreview } from './database'
 import { initAutoUpdater, cancelPendingUpdateInstall, hasPendingUpdateInstall, installPendingUpdate } from './updater'
@@ -431,7 +431,7 @@ app.whenReady().then(async () => {
 
   // Async plugin init (network requests etc) - IPC handlers already available
   await pluginRegistry.initializePlugins()
-  if (!isSmokeTest) {
+  if (!isSmokeTest && !journalClosing) {
     setupTray(mainWindow!)
     setTrayUnread(getAssistantUnreadCount(), getAssistantUnreadPreview())
     registerHotkey(mainWindow!)
@@ -480,13 +480,16 @@ app.on('before-quit', (event) => {
     event.preventDefault()
     if (!journalClosing) {
       journalClosing = true
+      closeTray()
+      for (const window of BrowserWindow.getAllWindows()) {
+        window.hide()
+        window.setEnabled(false)
+      }
       const assistantClosing = closeAssistantRoutines()
       // Stop every producer before the final flush; the recovery dialog remains usable.
       stopClipboardWatcher()
       closeReminders()
       stopTaskScheduling()
-      mainWindow?.setEnabled(false)
-      mainWindow?.hide()
       void storageQuit.finish(
         () => Promise.allSettled([assistantClosing, closeChatHarness(false).finally(() => closeAgents()), closeJournal()]),
         async error => {
