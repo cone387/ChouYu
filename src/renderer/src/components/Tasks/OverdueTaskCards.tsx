@@ -1,6 +1,7 @@
 ﻿import { repeatRuleFor } from '../../../../shared/taskScheduling'
 import { isOverdue, type TaskRecord } from '../../../../shared/tasks'
 import TaskUtilityDialog from './TaskUtilityDialog'
+import TaskIcon from './TaskIcon'
 
 export function foldOverdueOccurrences(visible: TaskRecord[], open: TaskRecord[], now: number, focusedId?: string) {
   const series = new Map<string, TaskRecord[]>()
@@ -41,13 +42,24 @@ export function OverdueDetails({ members, onClose, onEdit, onComplete, error, bu
   members: TaskRecord[]; onClose(): void; onEdit(task: TaskRecord): void; onComplete(id: string): void; error: string; busy: boolean
 }) {
   const ordered = [...members].sort((a, b) => b.dueAt! - a.dueAt!)
-  return <TaskUtilityDialog title={`${ordered[0].title} · 逾期明细`} onClose={onClose}>
+  const title = ordered[0].title
+  return <TaskUtilityDialog title="逾期明细" onClose={onClose}>
+    <div className="tasks-series-summary">
+      <strong>{title}</strong><span aria-live="polite">{ordered.length} 期未完成</span>
+    </div>
     {error && <p className="tasks-error" role="alert">{error}</p>}
-    <ul className="tasks-series-details">{ordered.map(task =>
-      <li key={task.id}>
-        <button type="button" className="tasks-complete" disabled={busy} aria-label={`完成 ${task.title} ${new Date(task.dueAt!).toLocaleDateString()}`} onClick={() => onComplete(task.id)} />
-        <button type="button" className="tasks-title-button" onClick={() => { onClose(); onEdit(task) }}>{new Date(task.dueAt!).toLocaleString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })} · {task.title}</button>
+    <ul className="tasks-series-details">{ordered.map(task => {
+      const date = new Date(task.dueAt!)
+      const label = occurrenceDate.format(date)
+      return <li key={task.id}>
+        <button type="button" className="tasks-complete" disabled={busy} title="完成这期任务" aria-label={`完成 ${task.title} ${label}`} onClick={() => onComplete(task.id)} />
+        <time dateTime={date.toISOString()}><strong>{label}</strong><small>{occurrenceTime.format(date)} 截止</small></time>
+        {task.title !== title && <span className="tasks-occurrence-title">{task.title}</span>}
+        <button type="button" className="tasks-occurrence-edit" aria-label={`编辑 ${label} 的任务`} onClick={() => { onClose(); onEdit(task) }}><TaskIcon name="edit" />编辑</button>
       </li>
-    )}</ul>
+    })}</ul>
   </TaskUtilityDialog>
 }
+
+const occurrenceDate = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })
+const occurrenceTime = new Intl.DateTimeFormat('zh-CN', { weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false })

@@ -46,6 +46,7 @@ test.each([
     await act(async () => root.render(<ConfirmProvider><TasksView active /></ConfirmProvider>))
     const badge = host.querySelector<HTMLButtonElement>('.tasks-overdue-count')
     expect(badge?.textContent).toBe('×3')
+    expect(badge!.previousElementSibling?.classList.contains('task-card-due')).toBe(true)
     const card = badge!.closest(layout === 'board' ? '.tasks-board-card' : '.tasks-item')!
     expect(card.getAttribute('data-task-id')).toBe(selection === 'done' ? '-30' : selection === 'overdue' ? '-1' : '0')
     expect(card.querySelector('.tasks-complete')).toBeTruthy()
@@ -55,6 +56,9 @@ test.each([
     expect(host.querySelectorAll('[data-task-id]')).toHaveLength(1)
     await act(async () => badge!.click())
     expect(host.querySelectorAll('dialog[open] .tasks-series-details li')).toHaveLength(3)
+    expect(host.querySelector('.tasks-series-summary')?.textContent).toContain('3 期未完成')
+    expect(host.querySelectorAll('.tasks-series-details time[datetime]')).toHaveLength(3)
+    expect(host.querySelectorAll('.tasks-series-details .tasks-occurrence-edit')).toHaveLength(3)
     await act(async () => host.querySelector<HTMLButtonElement>('dialog .tasks-complete')!.click())
     expect(complete).toHaveBeenLastCalledWith('-1')
     expect(host.querySelector('.tasks-overdue-count')?.textContent).toBe('×2')

@@ -93,13 +93,12 @@ export default function TaskList({ model }: { model: TaskListModel }) {
           <div className="tasks-item-body">
             <div className="tasks-item-head">
               <button type="button" className="tasks-item-title tasks-title-button" onClick={() => onEdit(task)}>{task.title}</button>
-              {model.renderOverdueCount(task)}
             </div>
             {!hiddenFields.includes('note') && task.note && <p className="tasks-item-note" title={task.note}>{task.note}</p>}
             <TaskCardMeta onEditField={editField} task={task} projects={projects} fields={displayFields} onOpenProject={openProject} onSource={setSourcePreview} showAllFields />
             <div className="tasks-card-schedule">
               {!hiddenFields.includes('start') && task.startAt != null && <span className="tasks-start-cell"><TaskIcon name="today" /><span>开始 <time dateTime={new Date(task.startAt).toISOString()}>{dueLabel(task.startAt)}</time></span></span>}
-              {!hiddenFields.includes('due') && <span className="tasks-due-cell"><span>截止</span><TaskCardDue task={task} onEditField={editField} /></span>}
+              {hiddenFields.includes('due') ? model.renderOverdueCount(task) : <span className="tasks-due-cell"><span>截止</span><TaskCardDue task={task} onEditField={editField} overdueCount={model.renderOverdueCount(task)} /></span>}
               {task.startAt == null && task.dueAt === null && task.status === 'open' && (!hiddenFields.includes('start') || !hiddenFields.includes('due')) && <span className="tasks-card-unplanned"><TaskIcon name="unplanned" />待规划 · 未安排时间</span>}
               {task.status === 'done' && <span className="tasks-card-completed">已完成{task.completedAt ? ` · ${dueLabel(task.completedAt)}` : ''}</span>}
             </div>
