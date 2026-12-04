@@ -10,11 +10,10 @@ import type { TaskDisplayGroup } from './taskViewPreferences'
 import { groupTasks, taskGroupMove, type BoardColumn, type BoardGroupMode } from './taskGrouping'
 export { groupTasks, type BoardGroupMode } from './taskGrouping'
 
-import OverdueTaskCards from './OverdueTaskCards'
+
 
 interface TasksBoardProps {
-  actionPending: boolean
-  error: string
+  renderOverdueCount(task: TaskRecord): ReactNode
   active: boolean
   weekPeriod?: 'week' | 'nextWeek'
   onSource?: (source: TaskSource) => void
@@ -44,7 +43,7 @@ interface TasksBoardProps {
   onMove: (id: string, patch: TaskUpdateInput, targetId: string | null, after: boolean, groupId?: string) => Promise<void>
 }
 
-export default function TasksBoard({ actionPending, error, active, weekPeriod = 'week', onSource, orderScope, tasks, projects, fields, groupingFields, customGroups, renderGroupActions, onRenameGroup, onNewGroup, savedOrder, onOrder, hideNote, groupMode, sortMode, doneCounts, groupFieldId, onOpenProject, onEditField, onEdit, onRemove, onComplete, onMove, onCreate, onReopen }: TasksBoardProps) {
+export default function TasksBoard({ renderOverdueCount, active, weekPeriod = 'week', onSource, orderScope, tasks, projects, fields, groupingFields, customGroups, renderGroupActions, onRenameGroup, onNewGroup, savedOrder, onOrder, hideNote, groupMode, sortMode, doneCounts, groupFieldId, onOpenProject, onEditField, onEdit, onRemove, onComplete, onMove, onCreate, onReopen }: TasksBoardProps) {
   const boardRef = useRef<HTMLDivElement>(null)
   const positions = useRef(new Map<string, DOMRect>())
   const scrollFrame = useRef<number | null>(null)
@@ -242,7 +241,7 @@ export default function TasksBoard({ actionPending, error, active, weekPeriod = 
         {items.length === 0 && <p className="tasks-board-empty">{column.totalCount > 0 ? '本组历史尚未加载，请点击底部「加载更多」' : groupMode === 'due' ? '暂无此截止时间的任务' : '暂无任务，可拖动任务到这里'}</p>}
         {items.length > 0 && column.totalCount > items.length && <p className="tasks-view-description">已加载 {items.length} / {column.totalCount}</p>}
         <ul role="list" className="tasks-board-cards">
-          <OverdueTaskCards tasks={items} busy={actionPending} error={error} onComplete={onComplete} onEdit={onEdit} renderTask={task => {
+          {items.map(task => {
             return <li key={task.id} className="tasks-board-card" data-completed={task.status === 'done' || undefined} onDragEnd={finishColumnDrag} draggable={!savingTask} tabIndex={0} data-task-id={task.id} data-card-insert={cardTarget?.id === task.id && draggingTask !== task.id ? (cardTarget.after ? 'after' : 'before') : undefined} data-saving={savingTask === task.id || undefined}
               onClick={event => {
                 if ((event.target as Element).closest('button, summary, a, input, select, textarea') || window.getSelection()?.toString()) return
@@ -259,6 +258,7 @@ export default function TasksBoard({ actionPending, error, active, weekPeriod = 
                 <span className="tasks-board-card-head">
 
                   <span className="tasks-board-card-title">{task.title}</span>
+                  {renderOverdueCount(task)}
                 </span>
                 {!hideNote && task.note && <span className="tasks-board-card-note">{task.note}</span>}
                 <span className="tasks-board-card-chips"><TaskCardMeta onEditField={onEditField} task={task} projects={projects} fields={fields} onOpenProject={onOpenProject} onSource={onSource} /></span>
@@ -272,7 +272,7 @@ export default function TasksBoard({ actionPending, error, active, weekPeriod = 
                 </div>
               </details>
             </li>
-          }} />
+          })}
         </ul>
         {cardTarget?.column === column.key && cardTarget.id === null && draggingTask && <div className="tasks-card-drop-slot" aria-hidden="true">放到这里</div>}
       </section>

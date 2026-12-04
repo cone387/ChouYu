@@ -1,55 +1,53 @@
-import { useState, type ReactNode } from 'react'
-import { repeatRuleFor } from '../../../../shared/taskScheduling'
+﻿import { repeatRuleFor } from '../../../../shared/taskScheduling'
 import { isOverdue, type TaskRecord } from '../../../../shared/tasks'
 import TaskUtilityDialog from './TaskUtilityDialog'
 
-export function overdueSeries(tasks: TaskRecord[], now: number, focusedId?: string) {
-  const groups = new Map<string, TaskRecord[]>()
-  for (const task of tasks) {
-    if (!task.recurrenceSeriesId || !isOverdue(task, now) || repeatRuleFor(task.recurrence, task.repeatRule)?.basis !== 'scheduled') continue
-    const group = groups.get(task.recurrenceSeriesId)
-    if (group) group.push(task)
-    else groups.set(task.recurrenceSeriesId, [task])
+export function foldOverdueOccurrences(visible: TaskRecord[], open: TaskRecord[], now: number, focusedId?: string) {
+  const series = new Map<string, TaskRecord[]>()
+  for (const task of open) {
+    const id = task.recurrenceSeriesId
+    if (!id || !isOverdue(task, now) || repeatRuleFor(task.recurrence, task.repeatRule)?.basis !== 'scheduled') continue
+    const members = series.get(id)
+    if (members) members.push(task)
+    else series.set(id, [task])
   }
-  // A navigation request for a specific occurrence must still reach its card.
-  for (const [id, members] of groups) {
-    if (members.length < 2 || members.some(task => task.id === focusedId)) groups.delete(id)
+  // Attach the count to the current occurrence when visible. In an overdue-only
+  // view use the most recent missed occurrence, or the explicitly requested one.
+  const hosts = new Map<string, TaskRecord>()
+  const rank = (task: TaskRecord) => task.id === focusedId ? 0 : task.status === 'done' ? 3 : isOverdue(task, now) ? 2 : 1
+  for (const task of visible) {
+    const id = task.recurrenceSeriesId
+    if (!id || (series.get(id)?.length ?? 0) < 2 || repeatRuleFor(task.recurrence, task.repeatRule)?.basis !== 'scheduled') continue
+    const previous = hosts.get(id)
+    const dateOrder = (task.dueAt ?? 0) - (previous?.dueAt ?? 0)
+    if (!previous || rank(task) < rank(previous) || (rank(task) === rank(previous) && (rank(task) === 1 ? dateOrder < 0 : dateOrder > 0))) hosts.set(id, task)
   }
-  return groups
+  const hidden = new Set<string>()
+  const counts = new Map<string, number>()
+  for (const [id, host] of hosts) {
+    const members = series.get(id)!
+    counts.set(host.id, members.length)
+    for (const member of members) if (member.id !== host.id) hidden.add(member.id)
+  }
+  return { cards: visible.filter(task => !hidden.has(task.id)), counts, series }
 }
 
-interface Props {
-  tasks: TaskRecord[]
-  focusedId?: string
-  renderTask(task: TaskRecord): ReactNode
-  onComplete(id: string): void
-  onEdit(task: TaskRecord): void
-  busy: boolean
-  error: string
+export function OverdueCount({ count, onClick }: { count: number; onClick(): void }) {
+  return <button type="button" className="tasks-overdue-count" aria-haspopup="dialog" aria-label={`查看 ${count} 次逾期记录`}
+    title={`${count} 次逾期，点击查看明细`} onClick={onClick}>×{count}</button>
 }
 
-export default function OverdueTaskCards({ tasks, focusedId, renderTask, onComplete, onEdit, busy, error }: Props) {
-  const groups = overdueSeries(tasks, Date.now(), focusedId)
-  const groupedTasks = new Set<TaskRecord>()
-  for (const group of groups.values()) for (const task of group) groupedTasks.add(task)
-  const [selected, setSelected] = useState<string | null>(null)
-  const members = selected ? groups.get(selected) : undefined
-  if (selected && !members) setSelected(null)
-  return <>{tasks.map(task => {
-    const group = task.recurrenceSeriesId && groups.get(task.recurrenceSeriesId)
-    if (!group || !groupedTasks.has(task)) return renderTask(task)
-    if (group[0] !== task) return null
-    return <li key={`series:${task.recurrenceSeriesId}`} className="tasks-series-card">
-      <button type="button" aria-haspopup="dialog" onClick={() => setSelected(task.recurrenceSeriesId!)}><strong>{task.title}</strong><span>逾期 ×{group.length}</span></button>
-      {members === group && <TaskUtilityDialog title={`${members[0].title} · 逾期明细`} onClose={() => setSelected(null)}>
-        {error && <p className="tasks-error" role="alert">{error}</p>}
-        <ul className="tasks-series-details">{[...members].sort((a, b) => b.dueAt! - a.dueAt!).map(task =>
-          <li key={task.id}>
-            <button type="button" className="tasks-complete" disabled={busy} aria-label={`完成 ${task.title} ${new Date(task.dueAt!).toLocaleDateString()}`} onClick={() => onComplete(task.id)} />
-            <button type="button" className="tasks-title-button" onClick={() => { setSelected(null); onEdit(task) }}>{new Date(task.dueAt!).toLocaleString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })} · {task.title}</button>
-          </li>
-        )}</ul>
-      </TaskUtilityDialog>}
-    </li>
-  })}</>
+export function OverdueDetails({ members, onClose, onEdit, onComplete, error, busy }: {
+  members: TaskRecord[]; onClose(): void; onEdit(task: TaskRecord): void; onComplete(id: string): void; error: string; busy: boolean
+}) {
+  const ordered = [...members].sort((a, b) => b.dueAt! - a.dueAt!)
+  return <TaskUtilityDialog title={`${ordered[0].title} · 逾期明细`} onClose={onClose}>
+    {error && <p className="tasks-error" role="alert">{error}</p>}
+    <ul className="tasks-series-details">{ordered.map(task =>
+      <li key={task.id}>
+        <button type="button" className="tasks-complete" disabled={busy} aria-label={`完成 ${task.title} ${new Date(task.dueAt!).toLocaleDateString()}`} onClick={() => onComplete(task.id)} />
+        <button type="button" className="tasks-title-button" onClick={() => { onClose(); onEdit(task) }}>{new Date(task.dueAt!).toLocaleString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })} · {task.title}</button>
+      </li>
+    )}</ul>
+  </TaskUtilityDialog>
 }

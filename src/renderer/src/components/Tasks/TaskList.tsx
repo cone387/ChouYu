@@ -7,10 +7,10 @@ import type { BoardColumn } from './taskGrouping'
 import type { EditableTaskField } from './TaskFieldEditor'
 import TaskCardMeta, { TaskCardDue } from './TaskCardMeta'
 import TaskIcon from './TaskIcon'
-import OverdueTaskCards from './OverdueTaskCards'
+
 
 interface TaskListModel {
-  error: string
+  renderOverdueCount(task: TaskRecord): ReactNode
   listGrouped: boolean
   listColumns: (BoardColumn & { tasks: TaskRecord[]; totalCount: number })[]
   listTasks: TaskRecord[]
@@ -93,6 +93,7 @@ export default function TaskList({ model }: { model: TaskListModel }) {
           <div className="tasks-item-body">
             <div className="tasks-item-head">
               <button type="button" className="tasks-item-title tasks-title-button" onClick={() => onEdit(task)}>{task.title}</button>
+              {model.renderOverdueCount(task)}
             </div>
             {!hiddenFields.includes('note') && task.note && <p className="tasks-item-note" title={task.note}>{task.note}</p>}
             <TaskCardMeta onEditField={editField} task={task} projects={projects} fields={displayFields} onOpenProject={openProject} onSource={setSourcePreview} showAllFields />
@@ -113,7 +114,6 @@ export default function TaskList({ model }: { model: TaskListModel }) {
         </li>
   }
 
-  const cards = (tasks: TaskRecord[]) => <OverdueTaskCards tasks={tasks} focusedId={focusTaskId} renderTask={renderTask} onComplete={complete} onEdit={onEdit} busy={actionPending} error={model.error} />
 
   return (listGrouped
         ? <div className="tasks-grouped-list">{listColumns.map(column => <div className="tasks-content-group-shell" key={column.key || 'none'} data-drop-target={listDropGroup === column.key || undefined}
@@ -133,11 +133,11 @@ export default function TaskList({ model }: { model: TaskListModel }) {
               setCollapsedGroups(current => current[key] === collapsed ? current : { ...current, [key]: collapsed })
             }}>
             <summary {...layoutOrder.handle(columnOrderScope, column.key, columnIds)} {...layoutOrder.drop(columnOrderScope, column.key, columnIds)}><TaskIcon name="chevron" /><span title={boardGroupMode === 'custom' && column.key ? '双击修改分组名称' : undefined} onDoubleClick={event => { event.stopPropagation(); renameDisplayGroup(column.key) }}>{column.label}</span><span className="tasks-count">{column.totalCount}</span></summary>
-            <ul role="list" className={`tasks-list${selection === 'done' ? ' tasks-list-done' : ''}`} aria-label={column.label}>{cards(column.tasks)}</ul>
+            <ul role="list" className={`tasks-list${selection === 'done' ? ' tasks-list-done' : ''}`} aria-label={column.label}>{column.tasks.map(renderTask)}</ul>
             {column.totalCount > column.tasks.length && <p className="tasks-view-description">已加载 {column.tasks.length} / {column.totalCount}，可在底部加载更多。</p>}
           </details>{renderDisplayGroupActions(column.key)}</div>)}
           </div>
         : <ul role="list" className={`tasks-list${selection === 'done' ? ' tasks-list-done' : ''}`} aria-label={selection === 'done' ? '已完成任务' : '任务列表'}>
-        {cards(listTasks)}
+        {listTasks.map(renderTask)}
       </ul>)
 }

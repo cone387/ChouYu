@@ -1,3 +1,4 @@
+import { foldOverdueOccurrences, OverdueCount, OverdueDetails } from './OverdueTaskCards'
 import TaskList from './TaskList'
 import { useTaskDrafts } from './useTaskDrafts'
 import { emptyDraft, draftFromTask, toInputDate } from './taskDraftSubmission'
@@ -448,7 +449,15 @@ export default function TasksView({ active, focusTaskId, searchRequest, conversi
   const closeCollectionDialog = () => { setNewGroup(null); setNewProject(null); setGroupRenaming(null); setError('') }
   const collectionDialogOpen = newGroup !== null || newProject !== null || groupRenaming !== null
 
-  const listTasks = selection === 'done' ? (sortMode === 'manual' ? applyTaskOrder(doneVisible, taskOrder) : sortTasks(doneVisible, sortMode, now)) : sorted
+  const orderedTasks = selection === 'done' ? (sortMode === 'manual' ? applyTaskOrder(doneVisible, taskOrder) : sortTasks(doneVisible, sortMode, now)) : sorted
+  const { cards: listTasks, counts: overdueCounts, series } = foldOverdueOccurrences(orderedTasks, tasks, now, focusTaskId)
+  const [detailSeries, setDetailSeries] = useState<string | null>(null)
+  const detailMembers = detailSeries ? series.get(detailSeries) : undefined
+  if (detailSeries && (!detailMembers || detailMembers.length < 2)) setDetailSeries(null)
+  const renderOverdueCount = (task: TaskRecord) => {
+    const count = overdueCounts.get(task.id)
+    return count ? <OverdueCount count={count} onClick={() => setDetailSeries(task.recurrenceSeriesId!)} /> : null
+  }
   const columnOrderScope = JSON.stringify([selection, boardGroupMode, boardGroupMode === 'field' ? groupFieldId : null])
   const orderedGroups = layoutOrder.sort('sidebar:groups', groups, group => group.id)
   const sidebarGroupIds = orderedGroups.map(group => group.id)
@@ -853,13 +862,14 @@ export default function TasksView({ active, focusTaskId, searchRequest, conversi
         onEditView={view => { setManageViewsOpen(false); setViewDraft({ id: view.id, groupId: view.groupId ?? null, name: view.name, projectIds: [...view.projectIds], priorities: [...view.priorities], dueRange: view.dueRange }) }}
         onDeleteView={view => { void removeView(view) }}
       />}
+      {detailMembers && detailMembers.length >= 2 && <OverdueDetails members={detailMembers} busy={actionPending} error={error} onClose={() => setDetailSeries(null)} onComplete={complete} onEdit={task => setDraft(draftFromTask(task))} />}
       {sourcePreview && <TaskSourceDialog source={sourcePreview} onClose={() => setSourcePreview(null)} onChat={onOpenChat} />}
 
       {(mode === 'board' || listGrouped) && boardGroupMode === 'week' && <p className="tasks-view-description">跨天任务单独展示；单日任务可拖到其他日期改期，跨天任务请编辑起止时间。</p>}
       {(mode === 'board' || listGrouped) && (boardGroupMode === 'overdue' || boardGroupMode === 'completed') && <p className="tasks-view-description">分组由实际日期自动计算，可在组内拖动排序。</p>}
       {displayGroupDraft && <TaskDisplayGroupDialog key={displayGroupDraft.id} initialName={displayGroupDraft.name} editing={Boolean(displayGroupDraft.id)} onSave={saveDisplayGroup} onCancel={() => setDisplayGroupDraft(null)} />}
       {!hasLoaded ? <p className="tasks-initial-loading" role="status">正在加载任务…</p> : selection !== 'done' && mode === 'board'
-        ? <TasksBoard actionPending={actionPending} error={error} active={active} weekPeriod={weekPeriod} orderScope={selection} tasks={sorted} projects={groupingProjects} fields={displayFields} sortMode={sortMode} doneCounts={doneCounts} groupingFields={fields} customGroups={customGroups} renderGroupActions={renderDisplayGroupActions} onRenameGroup={renameDisplayGroup} onNewGroup={startDisplayGroup} savedOrder={layoutOrder.orders[columnOrderScope] ?? []} onOrder={keys => layoutOrder.save(columnOrderScope, keys)} hideNote={hiddenFields.includes('note')} groupMode={boardGroupMode} groupFieldId={groupFieldId}
+        ? <TasksBoard renderOverdueCount={renderOverdueCount} active={active} weekPeriod={weekPeriod} orderScope={selection} tasks={listTasks} projects={groupingProjects} fields={displayFields} sortMode={sortMode} doneCounts={doneCounts} groupingFields={fields} customGroups={customGroups} renderGroupActions={renderDisplayGroupActions} onRenameGroup={renameDisplayGroup} onNewGroup={startDisplayGroup} savedOrder={layoutOrder.orders[columnOrderScope] ?? []} onOrder={keys => layoutOrder.save(columnOrderScope, keys)} hideNote={hiddenFields.includes('note')} groupMode={boardGroupMode} groupFieldId={groupFieldId}
             onOpenProject={openProject}
             onSource={setSourcePreview}
             onRemove={remove}
@@ -868,7 +878,7 @@ export default function TasksView({ active, focusTaskId, searchRequest, conversi
             onReopen={reopen}
             onCreate={(patch, groupId) => { setError(''); setDraft({ ...createDraft(patch), displayGroupId: boardGroupMode === 'custom' ? groupId : '' }) }}
             onEditField={editField} onMove={persistTaskMove} />
-        : <TaskList model={{ error, listGrouped, listColumns, listTasks, selection, columnOrderScope, columnIds, layoutOrder, boardGroupMode, groupFieldId, collapsedGroups, setCollapsedGroups, focusTaskId, taskRefs, actionPending, complete, reopen, remove, hiddenFields, projects, displayFields, editField, openProject, setSourcePreview, canMoveToColumn, canReorderListTask, moveListTask, taskGroupKey, renameDisplayGroup, renderDisplayGroupActions, onEdit: task => setDraft(draftFromTask(task)) }} />}
+        : <TaskList model={{ renderOverdueCount, listGrouped, listColumns, listTasks, selection, columnOrderScope, columnIds, layoutOrder, boardGroupMode, groupFieldId, collapsedGroups, setCollapsedGroups, focusTaskId, taskRefs, actionPending, complete, reopen, remove, hiddenFields, projects, displayFields, editField, openProject, setSourcePreview, canMoveToColumn, canReorderListTask, moveListTask, taskGroupKey, renameDisplayGroup, renderDisplayGroupActions, onEdit: task => setDraft(draftFromTask(task)) }} />}
       {effectiveStatus !== 'open' && doneTasks.length < matchedDone && <button className="tasks-load-more" type="button" disabled={loading} onClick={() => setDoneLimit(limit => limit + 50)}>加载更多（已加载 {doneTasks.length} / {matchedDone}）</button>}
     </section>
   </div></ChecklistDisplayContext.Provider>
