@@ -1,5 +1,15 @@
 # Windows 安装性能
 
+## Windows 安装盘内解压（2026-12-04）
+
+安装器调用 Windows 自带的 `tar.exe` 解压内嵌 7z，在安装目录内创建独立的临时目录。解压成功、找到应用程序后，使用同卷重命名把顶层目录和文件移到最终位置。这个过程避免了从系统临时目录再次复制整个 `resources` 目录。缺少解压工具、解压失败或目标文件冲突时，会清理暂存目录并转入 electron-builder 原有的解压、合并和重试流程。旧版卸载、增量更新格式和用户数据目录沿用原有机制。
+
+构建时 `patch-package` 为固定版本的 app-builder-lib 增加一个可选 NSIS 钩子，具体安装行为在 `resources/installer.nsh`。升级 electron-builder 时应复核补丁，运行 `npm run test:installer` 和 `npm run test:installer-upgrade`。使用 `node scripts/benchmark-windows-installer.cjs dist/win-unpacked --compare-extraction` 可在独立安装目录中复测两种安装方式。
+
+在同一台 Windows 机器上，直接使用同一份 7z 负载测量，原解压和复制阶段耗时 222.43 秒，同卷解压和发布阶段耗时 25.75 秒。新路径解出的 14,965 个应用文件与构建目录逐字节一致。此项计时只覆盖文件部署阶段。
+
+同机完整安装对照使用相同的应用负载和压缩等级 1，每项测量一次。首次安装从 239.308 秒降至 36.078 秒，缩短约 85%。从原安装器覆盖升级到优化版耗时 80.042 秒，包含旧版本的卸载。三次安装均核对了 14,807 个运行时文件、Node 校验和及 SDK 导入，用户数据哨兵在安装、升级和卸载后均保留。原始记录位于 `artifacts/install-speed-iagh9U/results.json`。
+
 ## 变更
 
 1.4.5 的发布复制步骤排除 `.d.ts`、`.d.mts`、`.d.cts`、JS/TS 源码映射，以及 node-pty 中不适用于 Windows x64 的预编译文件。运行时 TypeScript、普通 `.map` 资源、文档、许可证、Windows x64 原生组件及功能依赖继续保留。开发用 `runtime/dsh/node_modules` 不受裁剪影响。

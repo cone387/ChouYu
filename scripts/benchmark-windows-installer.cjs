@@ -23,6 +23,7 @@ async function main() {
   }
   fs.mkdirSync(path.join(root, 'artifacts'), { recursive: true })
   const resume = process.argv[3] === '--resume'
+  const compareExtraction = process.argv.includes('--compare-extraction')
   const work = resume ? path.resolve(process.argv[4]) : fs.mkdtempSync(path.join(root, 'artifacts/install-speed-'))
   assert.equal(path.dirname(work), path.join(root, 'artifacts'))
   assert.match(path.basename(work), /^install-speed-[a-zA-Z0-9]+$/)
@@ -55,7 +56,7 @@ async function main() {
     fs.writeFileSync(path.join(work, 'results.json'), JSON.stringify({ source, installed, rows }, null, 2))
     console.log(JSON.stringify(row))
   }
-  async function pack(version) {
+  async function pack(version, include = path.join(root, 'resources/installer.nsh')) {
     fs.writeFileSync(path.join(project, 'package.json'), JSON.stringify({ name: packageName, version, description: 'Full payload installation benchmark', author: 'ChouYu' }))
     const output = path.join(work, version)
     await build({ projectDir: project, prepackaged: payload, publish: 'never', targets: Platform.WINDOWS.createTarget(['nsis'], Arch.x64), config: {
@@ -63,7 +64,7 @@ async function main() {
       electronVersion: require('electron/package.json').version,
       directories: { output, buildResources: path.join(root, 'resources') },
       win: { signAndEditExecutable: false },
-      nsis: { include: path.join(root, 'resources/installer.nsh'), oneClick: false,
+      nsis: { include, oneClick: false,
         allowToChangeInstallationDirectory: true, runAfterFinish: false,
         createDesktopShortcut: false, createStartMenuShortcut: false, artifactName: 'benchmark.exe' }
     } })
@@ -109,6 +110,23 @@ async function main() {
     fs.writeFileSync(path.join(work, 'results.json'), JSON.stringify({ source, installed, rows }, null, 2))
   }
   const trimmedManifest = JSON.parse(fs.readFileSync(path.join(payload, 'resources/dsh-runtime/manifest.json'), 'utf8'))
+  if (compareExtraction) {
+    const original = path.join(project, 'stock-extract.nsh')
+    fs.writeFileSync(original, `!include "${path.join(root, 'resources/installer.nsh')}"\n!ifmacrodef customExtractOnInstallVolume\n!macroundef customExtractOnInstallVolume\n!endif\n`)
+    const stock = await pack('1.0.0', original)
+    const updated = await pack('1.0.1')
+    const count = trimmedManifest.files.length
+    const uninstall = () => run('uninstall', path.join(installed, `Uninstall ${product}.exe`), ['/S', '/KEEP_APP_DATA', `_?=${installed}`])
+    run('stock-fresh', stock, ['/S', `/D=${installed}`], count)
+    run('stock-to-updated', updated, ['/S', `/D=${installed}`], count)
+    uninstall()
+    run('updated-fresh', updated, ['/S', `/D=${installed}`], count)
+    uninstall()
+    fs.unlinkSync(sentinel)
+    fs.rmdirSync(dataRoot)
+    console.log(`Full-payload extraction comparison passed: ${path.join(work, 'results.json')}`)
+    return
+  }
   const trimmed = await pack('1.4.5')
   // Reconstruct the previous packaging policy with the exact same dependency
   // lockfile and application bytes: copy all production dependencies.

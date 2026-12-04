@@ -17,7 +17,7 @@
     "package:mac": "electron-vite build && electron-builder --mac",
     "package:all": "electron-vite build && npm run build:dsh-runtime && electron-builder --mac --win",
     "publish": "electron-vite build && npm run build:dsh-runtime && electron-builder --mac --win --publish always",
-    "postinstall": "node scripts/install-electron.js",
+    "postinstall": "patch-package --error-on-fail && node scripts/install-electron.js",
     "test": "vitest --run",
     "test:installer": "node scripts/test-windows-installer.cjs",
     "test:runtime-packaging": "node --test scripts/test-dsh-runtime-copy.cjs",
@@ -72,6 +72,7 @@
     "esbuild": "0.25.12",
     "fast-check": "^3.23.2",
     "jsdom": "29.0.1",
+    "patch-package": "8.0.1",
     "typescript": "^5.6.3",
     "vite": "^7.3.6",
     "vitest": "^5.0.0"

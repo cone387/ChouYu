@@ -4,6 +4,55 @@
 Var ChouYuOriginalTemp
 Var ChouYuOriginalTmp
 
+# The embedded 7z is also used for differential updates. Extract on the
+# destination volume so publishing a directory is one rename across all its files.
+!macro customExtractOnInstallVolume ARCHIVE DONE
+  Var /GLOBAL ChouYuStage
+  Var /GLOBAL ChouYuTar
+  Var /GLOBAL ChouYuFind
+  Var /GLOBAL ChouYuEntry
+  StrCpy $ChouYuTar "$SYSDIR\tar.exe"
+  IfFileExists "$WINDIR\Sysnative\tar.exe" 0 +2
+    StrCpy $ChouYuTar "$WINDIR\Sysnative\tar.exe"
+  IfFileExists "$ChouYuTar" 0 chouyu_standard_extract
+  ClearErrors
+  GetTempFileName $ChouYuStage "$INSTDIR"
+  IfErrors chouyu_standard_extract
+  Delete "$ChouYuStage"
+  System::Call 'kernel32::CreateDirectoryW(w "$ChouYuStage", p 0) i .r0'
+  StrCmp $0 0 chouyu_standard_extract
+  DetailPrint "正在展开应用文件…"
+  nsExec::ExecToLog '"$ChouYuTar" -xf "${ARCHIVE}" -C "$ChouYuStage"'
+  Pop $0
+  StrCmp $0 "0" 0 chouyu_extract_fallback
+  IfFileExists "$ChouYuStage\${APP_EXECUTABLE_FILENAME}" 0 chouyu_extract_fallback
+  FindFirst $ChouYuFind $ChouYuEntry "$ChouYuStage\*"
+  IfErrors chouyu_extract_fallback
+  chouyu_publish_entry:
+    StrCmp $ChouYuEntry "" chouyu_published
+    StrCmp $ChouYuEntry "." chouyu_next_entry
+    StrCmp $ChouYuEntry ".." chouyu_next_entry
+    ClearErrors
+    Rename "$ChouYuStage\$ChouYuEntry" "$INSTDIR\$ChouYuEntry"
+    IfErrors chouyu_publish_fallback
+  chouyu_next_entry:
+    FindNext $ChouYuFind $ChouYuEntry
+    Goto chouyu_publish_entry
+  chouyu_published:
+    FindClose $ChouYuFind
+    ClearErrors
+    RMDir "$ChouYuStage"
+    IfErrors chouyu_extract_fallback
+    Goto ${DONE}
+  chouyu_publish_fallback:
+    FindClose $ChouYuFind
+  chouyu_extract_fallback:
+    # The stock install path handles merging existing folders and locked files.
+    RMDir /r "$ChouYuStage"
+  chouyu_standard_extract:
+    ClearErrors
+!macroend
+
 !macro ChouYuRestoreInstallerEnvironment
   Push $0
   ${If} $ChouYuOriginalTemp == ""

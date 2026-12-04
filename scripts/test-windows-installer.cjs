@@ -83,5 +83,39 @@ for (const [testTemp, fail] of [[temp, false], [`\\\\?\\${temp}`, false], [temp,
   assert.equal(fs.readFileSync(path.join(work, 'environment.txt'), 'utf8'), `${testTemp}\r\n${otherTmp}`);
 }
 console.log(`NSIS legacy long-path migration, existing prefix, failure exit and environment restoration passed: ${work}`);
+
+// Exercise the same-volume branch directly so a silent fallback cannot make
+// this regression pass. Real legacy upgrades are covered by the companion test.
+const payload = path.join(work, 'fixture');
+fs.mkdirSync(path.join(payload, 'resources'), { recursive: true });
+fs.writeFileSync(path.join(payload, 'test.exe'), 'fixture');
+fs.writeFileSync(path.join(payload, 'resources', 'record.txt'), 'current');
+const archive = path.join(work, 'fixture.7z');
+const pack = spawnSync('tar.exe', ['--format', '7zip', '-cf', archive, 'test.exe', 'resources'], { cwd: payload, windowsHide: true });
+assert.equal(pack.status, 0, pack.stderr?.toString());
+const install = path.join(work, 'install with spaces');
+build('extract', `!define APP_EXECUTABLE_FILENAME test.exe
+${include}
+Section
+StrCpy $INSTDIR "${install}"
+SetOutPath $INSTDIR
+!insertmacro customExtractOnInstallVolume "${archive}" published
+SetErrorLevel 17
+Quit
+published:
+SetErrorLevel 0
+SectionEnd`);
+function extract() { return spawnSync(path.join(work, 'extract.exe'), ['/S'], { windowsHide: true, timeout: 30000 }).status }
+assert.equal(extract(), 0);
+assert.deepEqual(fs.readdirSync(install).sort(), ['resources', 'test.exe']);
+assert.equal(fs.readFileSync(path.join(install, 'resources/record.txt'), 'utf8'), 'current');
+const sentinel = path.join(install, 'resources', 'keep.txt');
+fs.writeFileSync(sentinel, 'keep');
+assert.equal(extract(), 17, 'An existing directory requires the stock merge/retry path');
+assert.equal(fs.readFileSync(sentinel, 'utf8'), 'keep');
+fs.writeFileSync(archive, 'invalid archive');
+assert.equal(extract(), 17, 'A failed decoder must not report success');
+assert.deepEqual(fs.readdirSync(install).sort(), ['resources', 'test.exe']);
+console.log('Same-volume publication, collision fallback and decoder failure cleanup passed.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
