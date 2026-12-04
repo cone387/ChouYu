@@ -306,8 +306,9 @@ export async function runTasksUISmoke(window: BrowserWindow): Promise<void> {
   await assert(`document.querySelector('[aria-label="任务清单"]').dataset.value === '${siblingProjectId}'`)
   await choose('任务分组', emptyGroupId)
   await assert("document.querySelector('[aria-label=\"任务清单\"]').dataset.value === '' && document.querySelector('.tasks-composer button[type=submit]').disabled")
-  await fill('[aria-label="新清单名称"]', '联动新清单')
   await clickPointer('.tasks-composer-new-project button')
+  await fill('.tasks-collection-dialog input', '联动新清单')
+  await clickPointer('.tasks-collection-dialog button[type=submit]')
   await waitForRenderer(window, "!document.querySelector('.tasks-composer-new-project') && !document.querySelector('.tasks-composer button[type=submit]').disabled")
   const linkedProjectId: string = await run("document.querySelector('[aria-label=\"任务清单\"]').dataset.value")
   await assert(`window.electronAPI.tasks.projects().then(projects => projects.some(project => project.id === '${linkedProjectId}' && project.groupId === '${emptyGroupId}'))`)
@@ -955,7 +956,7 @@ export async function runTasksUISmoke(window: BrowserWindow): Promise<void> {
   await click(`[data-project-id="${orderFixture.p}"] .tasks-project-select`)
   await waitForRenderer(window, "document.querySelector('.tasks-page-heading h1').textContent === '排序清单甲' && !!document.querySelector('.tasks-archived')")
   await waitForRenderer(window, "!!document.querySelector('[aria-label=\"管理已归档清单 排序清单乙\"]')")
-  await click('.tasks-archived > summary')
+  if (!await run("document.querySelector('.tasks-archived').open")) await click('.tasks-archived > summary')
   await assert(`(() => {
     const icon = document.querySelector('.tasks-archived > summary > .tasks-disclosure-icon');
     return icon.getBoundingClientRect().width > 0 && getComputedStyle(icon).width === '16px' && getComputedStyle(icon).transform === 'matrix(0, 1, -1, 0, 0, 0)';

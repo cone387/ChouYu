@@ -1,5 +1,6 @@
 import TaskScheduleSettings from './TaskScheduleSettings'
-import { draftReminderTimes } from './taskDraftScheduling'
+import TaskCollectionDialog from './TaskCollectionDialog'
+import { draftReminderTimes, reminderSummary } from './taskDraftScheduling'
 import { repeatDescription } from '../../../../shared/taskScheduling'
 import TaskDateTimePicker from '../common/DateTimePicker'
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
@@ -56,6 +57,8 @@ export default function TaskEditorDialog({ active = true, draft, projects, group
   try { repeatLabel = repeatDescription(draft.recurrence, draft.repeatRule) } catch { /* Keep incomplete rules editable; validation stays in the settings panel. */ }
   const [groupId, setGroupId] = useState(() => projects.find(project => project.id === draft.projectId)?.groupId ?? defaultGroupId)
   const [projectName, setProjectName] = useState('')
+  const [projectDialogGroup, setProjectDialogGroup] = useState<string | null>(null)
+  const [projectError, setProjectError] = useState('')
   const [newItem, setNewItem] = useState('')
   const [itemsExpanded, setItemsExpanded] = useState(true)
   const [itemDialogOpen, setItemDialogOpen] = useState(false)
@@ -73,7 +76,7 @@ export default function TaskEditorDialog({ active = true, draft, projects, group
     if (busy || closing.current) return
     closing.current = true
     try {
-      const dirty = JSON.stringify(draft) !== original.current || !!newItem.trim() || !!projectName.trim()
+      const dirty = JSON.stringify(draft) !== original.current || !!newItem.trim()
       if (!dirty || await confirm({ title: '放弃未保存的修改？', message: '关闭后，本次修改和尚未添加的子项内容将丢失。取消可返回编辑并保存。', confirmLabel: '放弃修改' })) onClose()
     } finally { closing.current = false }
   }
@@ -125,11 +128,23 @@ export default function TaskEditorDialog({ active = true, draft, projects, group
     setGroupId(id); setProjectName('')
     onChange({ ...draft, projectId: project?.id ?? '' })
   }
-  const createProject = async () => {
+  const createProject = async (event: FormEvent) => {
+    event.preventDefault()
     if (!projectName.trim() || busy) return
-    const project = await onCreateProject(projectName.trim(), groupId)
-    if (project) { onChange({ ...draft, projectId: project.id }); setProjectName('') }
+    if (projectDialogGroup === null) return
+    setProjectError('')
+    try {
+      const project = await onCreateProject(projectName.trim(), projectDialogGroup)
+      if (project) {
+        setGroupId(projectDialogGroup)
+        onChange({ ...draft, projectId: project.id })
+        setProjectDialogGroup(null)
+      }
+    } catch (reason) { setProjectError(String(reason)) }
   }
+  if (projectDialogGroup !== null) return <TaskCollectionDialog title="新建清单" nameLabel="清单名称" name={projectName}
+    onNameChange={setProjectName} groups={groups} groupId={projectDialogGroup} onGroupChange={setProjectDialogGroup}
+    busy={busy} error={projectError} onSubmit={createProject} onClose={() => setProjectDialogGroup(null)} />
   return <div className="tasks-dialog-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) void requestClose() }}>
         <div ref={dialogRef} className="tasks-dialog tasks-composer" role="dialog" aria-modal="true" aria-labelledby="tasks-dialog-title" onMouseDown={event => event.stopPropagation()}>
           <header className="tasks-dialog-header">
@@ -160,7 +175,7 @@ export default function TaskEditorDialog({ active = true, draft, projects, group
         </div></div>}
         {groupProjects.length === 0 && <div className="tasks-composer-new-project">
           <p>这个分组还没有可用清单，创建一个后即可保存任务。</p>
-          <div><input aria-label="新清单名称" placeholder="清单名称" value={projectName} disabled={busy} onChange={event => setProjectName(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void createProject() } }} /><button type="button" disabled={busy || !projectName.trim()} onClick={() => void createProject()}>创建清单</button></div>
+          <button type="button" disabled={busy} onClick={() => { setProjectName(''); setProjectError(''); setProjectDialogGroup(groupId) }}>新建清单</button>
         </div>}
         <div className="tasks-composer-properties">
           <div className="tasks-select-field">
@@ -175,7 +190,7 @@ export default function TaskEditorDialog({ active = true, draft, projects, group
         {(['reminder', 'repeat'] as const).map(section => <div className="tasks-composer-properties" key={section}><div className="tasks-select-field">
           <span>{section === 'reminder' ? '提醒' : '重复'}</span>
           <details className="tasks-tool-menu tasks-schedule-property">
-            <summary aria-label={section === 'reminder' ? '设置任务提醒' : '设置任务重复'} aria-disabled={busy} onClick={event => { if (busy) event.preventDefault() }}><span>{section === 'reminder' ? (draftReminderTimes(draft).length ? `${draftReminderTimes(draft).length} 个提醒` : '不提醒') : repeatLabel}</span><TaskIcon name="chevron" /></summary>
+            <summary aria-label={section === 'reminder' ? '设置任务提醒' : '设置任务重复'} aria-disabled={busy} onClick={event => { if (busy) event.preventDefault() }}><span>{section === 'reminder' ? reminderSummary(draftReminderTimes(draft)) : repeatLabel}</span><TaskIcon name="chevron" /></summary>
             <div className="tasks-item-menu-popover tasks-schedule-property-popover" role="group" aria-label={section === 'reminder' ? '任务提醒设置' : '任务重复设置'}>
               <div className="tasks-date-page"><TaskScheduleSettings section={section} draft={draft} busy={busy} onChange={onChange} /></div>
               <footer className="tasks-calendar-footer"><button type="button">完成</button></footer>

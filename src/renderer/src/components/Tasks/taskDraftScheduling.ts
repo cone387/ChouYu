@@ -21,3 +21,14 @@ export function draftScheduleFromTask(task: TaskRecord): Pick<TaskDraft, 'remind
   const times = task.reminders?.map(r => r.at) ?? (task.remindAt === null ? [] : [task.remindAt])
   return { reminderTimes: task.dueAt === null ? times : [], reminderOffsets: task.dueAt === null ? [] : times.map(at => task.dueAt! - at), repeatRule: task.repeatRule ?? null }
 }
+
+export function reminderSummary(times: number[], now = Date.now()): string {
+  if (!times.length) return '不提醒'
+  const date = new Date(times.find(time => time >= now) ?? times[times.length - 1])
+  const today = new Date(now)
+  const day = date.toDateString() === today.toDateString() ? '今天' : date.toLocaleDateString('zh-CN', {
+    year: date.getFullYear() === today.getFullYear() ? undefined : 'numeric', month: 'numeric', day: 'numeric'
+  })
+  const clock = date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })
+  return times.length === 1 ? `${day} ${clock}` : `${day} ${clock} 等 ${times.length} 个提醒`
+}

@@ -1,11 +1,12 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { EditableTaskField } from './TaskFieldEditor'
 import TaskCardChecklist from './TaskCardChecklist'
 import { repeatDescription } from '../../../../shared/taskScheduling'
 import type { TaskProject, TaskRecord, TaskSelectField, TaskSource } from '../../../../shared/tasks'
 import { formatTaskDue, isOverdue, PRIORITY_LABELS } from '../../../../shared/tasks'
 
-export default function TaskCardMeta({ task, projects, fields, showAllFields = false, onEditField, onOpenProject, onSource }: { task: TaskRecord; projects: TaskProject[]; fields: TaskSelectField[]; showAllFields?: boolean; onEditField?: (task: TaskRecord, field: EditableTaskField) => void; onOpenProject: (id: string) => void; onSource?: (source: TaskSource) => void }) {
+export default function TaskCardMeta({ task, projects, fields, expandableFields = false, onEditField, onOpenProject, onSource }: { task: TaskRecord; projects: TaskProject[]; fields: TaskSelectField[]; expandableFields?: boolean; onEditField?: (task: TaskRecord, field: EditableTaskField) => void; onOpenProject: (id: string) => void; onSource?: (source: TaskSource) => void }) {
+  const [expanded, setExpanded] = useState(false)
   const now = new Date()
   const project = projects.find(item => item.id === task.projectId)
   const values = fields.flatMap(field => {
@@ -22,9 +23,10 @@ export default function TaskCardMeta({ task, projects, fields, showAllFields = f
       {!!overdueItems.length && <span className="task-card-detail tasks-subitem-overdue" title={overdueItems.map(item => item.title).join('、')}>{overdueItems.length} 个子项过期</span>}
       {task.source && onSource && <button type="button" className="task-card-project" title={task.source.label} onClick={() => onSource(task.source!)}>回看来源</button>}
     </span>
-    {values.length > 0 && <span className="tasks-board-card-chips task-card-fields">
-      {(showAllFields ? values : values.slice(0, 2)).map(value => <span key={value} className="tasks-chip" title={value}>{value}</span>)}
-      {!showAllFields && values.length > 2 && <span className="tasks-chip" title={values.slice(2).join('\n')}>+{values.length - 2}</span>}
+    {values.length > 0 && <span className="tasks-board-card-chips task-card-fields" data-collapsed={expandableFields && !expanded || undefined}>
+      {(expandableFields && expanded ? values : values.slice(0, 2)).map(value => <span key={value} className="tasks-chip" title={value}>{value}</span>)}
+      {expandableFields && values.length > 2 && <button type="button" className="tasks-card-field-button task-card-fields-toggle" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>{expanded ? '收起' : `另有 ${values.length - 2} 项`}</button>}
+      {!expandableFields && values.length > 2 && <span className="tasks-chip" title={values.slice(2).join('\n')}>+{values.length - 2}</span>}
     </span>}
     <TaskCardChecklist task={task} />
   </span>

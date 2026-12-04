@@ -69,6 +69,7 @@ interface ViewDraft {
 
 interface NavEntry { key: Selection; label: string; icon: IconName; custom?: TaskView }
 
+const SIDEBAR_COLLAPSED_GROUPS_KEY = 'chouyu:task-sidebar-collapsed-groups:v1'
 const emptyViewDraft: ViewDraft = { groupId: null, id: '', name: '', projectIds: [], priorities: [], dueRange: 'any' }
 
 export default function TasksView({ active, focusTaskId, searchRequest, conversionRequest, taskOpenRequest, onRequestConsumed, onOpenChat }: { active: boolean; focusTaskId?: string; searchRequest?: { id: string; done: boolean; query: string; nonce: number }; conversionRequest?: { id: number; draft: TaskConversionDraft }; taskOpenRequest?: { id: number; taskId: string }; onRequestConsumed?: () => void; onOpenChat?: (id: string) => Promise<void> }) {
@@ -82,6 +83,21 @@ export default function TasksView({ active, focusTaskId, searchRequest, conversi
   const menusRef = useTaskMenus(active)
   const sidebarRef = useRef<HTMLElement>(null)
   const sidebarSplit = useSidebarSplit(sidebarRef)
+  const [closedSidebarGroups, setClosedSidebarGroups] = useState<string[]>(() => {
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(SIDEBAR_COLLAPSED_GROUPS_KEY) ?? '[]')
+      return Array.isArray(saved) ? saved.filter((key): key is string => typeof key === 'string') : []
+    } catch { return [] }
+  })
+  const [sidebarGroupError, setSidebarGroupError] = useState('')
+  const toggleSidebarGroup = (key: string) => {
+    const next = closedSidebarGroups.includes(key) ? closedSidebarGroups.filter(item => item !== key) : [...closedSidebarGroups, key]
+    setClosedSidebarGroups(next)
+    try {
+      localStorage.setItem(SIDEBAR_COLLAPSED_GROUPS_KEY, JSON.stringify(next))
+      setSidebarGroupError('')
+    } catch { setSidebarGroupError('分组展开状态暂时无法保存，重启后可能恢复默认。') }
+  }
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const sidebarToggleRef = useRef<HTMLButtonElement>(null)
   const toggleSidebar = () => {
@@ -304,8 +320,7 @@ export default function TasksView({ active, focusTaskId, searchRequest, conversi
       const project = await window.electronAPI.tasks.createProject(name, groupId)
       setProjects(current => [...current.filter(item => item.id !== project.id), project])
       return project
-    } catch (reason) { setError(String(reason)); return null }
-    finally { setProjectBusy(false) }
+    } finally { setProjectBusy(false) }
   }
 
   const submitRename = (event: FormEvent) => {
@@ -623,8 +638,8 @@ export default function TasksView({ active, focusTaskId, searchRequest, conversi
           <ul role="list" aria-label="我喜欢的清单">{favoriteProjects.map(project => renderProject(project, true))}</ul>
         </section>}
         {orderedGroups.map(group => <div {...layoutOrder.drop('sidebar:groups', group.id, sidebarGroupIds)} className="tasks-group-shell" key={group.id} data-group-id={group.id} ref={element => { groupRefs.current[group.id] = element }}>
-          <details className="tasks-project-group" open>
-            <summary {...layoutOrder.handle('sidebar:groups', group.id, sidebarGroupIds)} aria-label={`折叠或展开分组 ${group.name}`}><span className="tasks-disclosure-icon"><TaskIcon name="disclosure" /></span><span>{group.name}</span></summary>
+          <details className="tasks-project-group" open={!closedSidebarGroups.includes(`group:${group.id}`)}>
+            <summary {...layoutOrder.handle('sidebar:groups', group.id, sidebarGroupIds)} onClick={event => { event.preventDefault(); toggleSidebarGroup(`group:${group.id}`) }} aria-label={`折叠或展开分组 ${group.name}`}><span className="tasks-disclosure-icon"><TaskIcon name="disclosure" /></span><span>{group.name}</span></summary>
             <ul role="list">{layoutOrder.sort(`sidebar:projects:${group.id}`, projects.filter(project => !project.archivedAt && project.groupId === group.id).sort((a, b) => Number(Boolean(b.isDefault)) - Number(Boolean(a.isDefault))), project => project.id).map(project => renderProject(project))}</ul>
             {!projects.some(project => !project.archivedAt && project.groupId === group.id) && <button type="button" className="tasks-empty-group-add" onClick={() => startGroupProject(group)}><TaskIcon name="plus" />添加第一个清单</button>}
           </details>
@@ -645,8 +660,8 @@ export default function TasksView({ active, focusTaskId, searchRequest, conversi
             </details> : <button type="button" className="tasks-group-add" aria-label={`在 ${group.name} 中新建清单`} title="新建清单" onClick={() => startGroupProject(group)}><TaskIcon name="plus" /></button>}
           </div>
         </div>)}
-        {projects.some(project => project.archivedAt) && <details className="tasks-archived">
-          <summary title="归档清单保留数据，退出日常视图并暂停提醒；点击名称查看"><span className="tasks-disclosure-icon"><TaskIcon name="disclosure" /></span><span>已归档清单</span></summary>
+        {projects.some(project => project.archivedAt) && <details className="tasks-archived" open={!closedSidebarGroups.includes('archived')}>
+          <summary onClick={event => { event.preventDefault(); toggleSidebarGroup('archived') }} title="归档清单保留数据，退出日常视图并暂停提醒；点击名称查看"><span className="tasks-disclosure-icon"><TaskIcon name="disclosure" /></span><span>已归档清单</span></summary>
           <ul role="list">{projects.filter(project => project.archivedAt).map(project => <li key={project.id} className="tasks-nav-row tasks-archived-row">
             <button type="button" className="tasks-project-select" aria-current={selection === `project:${project.id}` || undefined} onClick={() => setSelection(`project:${project.id}`)}><span className="tasks-nav-label" title={project.name}>{project.name}</span></button>
             <details className="tasks-project-menu">
@@ -664,6 +679,7 @@ export default function TasksView({ active, focusTaskId, searchRequest, conversi
     <section className="tasks-main" aria-label="任务列表" data-hide-priority={hiddenFields.includes('priority') || undefined} data-hide-project={hiddenFields.includes('project') || undefined} data-hide-start={hiddenFields.includes('start') || undefined} data-hide-due={hiddenFields.includes('due') || undefined}>
       {layoutOrder.storageError && <p role="status" className="tasks-notice">{layoutOrder.storageError}</p>}
       {preferences.storageError && <p role="status" className="tasks-notice">{preferences.storageError}</p>}
+      {sidebarGroupError && <p role="status" className="tasks-notice">{sidebarGroupError}</p>}
       {sidebarSplit.storageError && <p role="status" className="tasks-notice">{sidebarSplit.storageError}</p>}
       {navStorageError && <p role="status" className="tasks-notice">{navStorageError}</p>}
       {quarantineNotice && <p role="alert" className="tasks-quarantine">{quarantineNotice}</p>}
@@ -779,7 +795,9 @@ export default function TasksView({ active, focusTaskId, searchRequest, conversi
       {query && <div className="tasks-search-context">搜索结果：{query}<button type="button" aria-label="清除任务搜索条件" onClick={() => setQuery('')}>清除</button></div>}
       {(selection === 'done' ? doneVisible.length : sorted.length) === 0 && (mode === 'list' || selection === 'done') && !draft && hasLoaded && <div className="tasks-empty">
         <span className="tasks-empty-icon"><TaskIcon name={selection === 'unplanned' ? 'unplanned' : 'task'} /></span>
-        {effectiveStatus === 'done'
+        {filterCount > 0
+          ? <><h2>当前条件下没有匹配的任务</h2><p>{query.trim() ? '可以调整筛选条件或搜索关键词。' : '可以在工具栏中调整筛选条件。'}</p></>
+          : effectiveStatus === 'done'
           ? <><h2>{query.trim() ? '没有匹配的已完成任务' : '还没有已完成的任务'}</h2><p>{query.trim() ? '试试其他关键词，或清空搜索。' : '完成的任务会保留在这里，可随时恢复。'}</p></>
           : <><h2>{query.trim() ? '没有匹配的任务' : periodOptions ? `${selectionTitle}没有匹配的任务` : selection === 'unplanned' ? '没有待规划的任务' : selection.startsWith('project:') ? '这个清单还没有任务' : selection.startsWith('view:') ? '这个视图还没有匹配的任务' : '这里没有待办任务'}</h2><p>{query.trim() ? '试试其他关键词，或清空搜索。' : selection === 'unplanned' ? '未设置开始时间和截止时间的任务会显示在这里。' : '点击「新建任务」，记录下一件要做的事。'}</p></>}
       </div>}
