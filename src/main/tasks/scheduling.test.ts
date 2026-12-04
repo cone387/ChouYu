@@ -12,6 +12,25 @@ const settings = { preferences: '{}', layoutOrder: '{}', selection: 'all' }
 
 const day = (date: number, hour = 9) => new Date(2030, 0, date, hour).getTime()
 
+test('series identity survives backup and distinguishes identical schedules; v12 recovers only distinct chains', () => {
+  const store = open()
+  const create = (title: string) => store.createTask({ title, dueAt: day(1), recurrence: 'daily' })
+  const first = create('Same'), second = create('Same'), third = create('Distinct')
+  store.generateScheduledOccurrences(day(4))
+  const backup = store.exportBackup(settings)
+  store.restoreBackup(backup)
+  const count = (root: string) => store.listTasks().open.filter(task => task.recurrenceSeriesId === root).length
+  for (const root of [first, second, third]) expect(count(root.id)).toBe(4)
+  backup.schemaVersion = 12
+  for (const row of backup.tables.tasks) delete row.recurrence_series_id
+  store.restoreBackup(backup)
+  expect(count(third.id)).toBe(4)
+  expect(count(first.id)).toBe(1)
+  expect(count(second.id)).toBe(1)
+  store.generateScheduledOccurrences(day(5))
+  expect(count(third.id)).toBe(5)
+})
+
 test('daily occurrences appear at local midnight even when all previous tasks remain open', () => {
   const file = path(), store = open(file)
   const first = store.createTask({ title: 'Daily', dueAt: day(1), recurrence: 'daily', checklist: [{ id: 'a', title: 'Step', done: true }] })

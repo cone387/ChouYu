@@ -12,7 +12,9 @@ import { captureDeleted, listTrash, restoreTrash } from './recovery'
 import { createTaskBackup, restoreTaskBackup, validateTaskBackup } from './backup'
 import { type TaskUISettings } from '../../shared/tasks'
 
-const SCHEMA_VERSION = 12
+import { addRecurrenceSeries } from './recurrenceSeries'
+
+const SCHEMA_VERSION = 13
 const PRIORITIES: TaskPriority[] = ['high', 'medium', 'low']
 const RECURRENCES: TaskRecurrence[] = TASK_RECURRENCES
 const DUE_RANGES = Object.keys(DUE_RANGE_LABELS) as TaskDueRange[]
@@ -28,6 +30,7 @@ interface TaskRow {
   start_at: number | null; status: string; due_at: number | null; remind_at: number | null; remind_fired_at: number | null
   recurrence: string; recurrence_anchor_at: number | null
   created_at: number; updated_at: number; completed_at: number | null
+  recurrence_series_id?: string | null
   recurrence_generated?: number
   repeat_rule?: string | null; recurrence_index?: number; reminders?: string
   custom_fields?: string
@@ -152,12 +155,16 @@ function migrate(database: Database.Database): void {
   database.pragma('foreign_keys = ON')
   const current = database.pragma('user_version', { simple: true }) as number
   if (current > SCHEMA_VERSION) throw new TasksSchemaVersionError(`任务数据库版本过新（${current}），请先更新应用。`)
-  if (current === SCHEMA_VERSION) {
+  if (current >= 12) {
     // Earlier development builds used this version without the favorite column.
     // Check the actual schema before skipping migration.
     database.transaction(() => {
       const projects = database.pragma('table_info(task_projects)') as { name: string }[]
       if (!projects.some(column => column.name === 'is_favorite')) database.exec('ALTER TABLE task_projects ADD COLUMN is_favorite INTEGER NOT NULL DEFAULT 0')
+      if (current === 12) {
+        addRecurrenceSeries(database)
+        database.pragma(`user_version = ${SCHEMA_VERSION}`)
+      }
     })()
     return
   }
@@ -261,6 +268,7 @@ function migrate(database: Database.Database): void {
     }
     database.prepare('UPDATE task_projects SET group_id = ? WHERE group_id IS NULL OR is_default = 1').run(group.id)
     database.prepare('UPDATE tasks SET project_id = ? WHERE project_id IS NULL').run(project.id)
+    addRecurrenceSeries(database)
     database.pragma(`user_version = ${SCHEMA_VERSION}`)
   })()
 }
@@ -280,6 +288,7 @@ const toTask = (row: TaskRow): TaskRecord => ({
   status: row.status === 'done' ? 'done' : 'open',
   startAt: row.start_at, dueAt: row.due_at, remindAt: row.remind_at, remindFiredAt: row.remind_fired_at,
   recurrence: (TASK_RECURRENCES.includes(row.recurrence as TaskRecurrence) ? row.recurrence : 'none') as TaskRecord['recurrence'],
+  recurrenceSeriesId: row.recurrence_series_id ?? row.id,
   recurrenceAnchorAt: row.recurrence_anchor_at,
   repeatRule: validateRepeatRule(row.repeat_rule ? JSON.parse(row.repeat_rule) : null),
   recurrenceIndex: row.recurrence_index ?? 1, reminders: rowReminders(row),
@@ -734,8 +743,8 @@ export class TasksStore {
     const nextId = randomUUID()
     const reminders = buildReminders(rowReminders(current).map(r => r.at + nextDueAt - current.due_at!))
     this.database.prepare(`INSERT INTO tasks
-      (id, title, note, project_id, priority, status, start_at, due_at, remind_at, remind_fired_at, recurrence, recurrence_anchor_at, created_at, updated_at, completed_at, custom_fields, checklist, source, repeat_rule, recurrence_index, reminders)
-      VALUES (?, ?, ?, ?, ?, 'open', ?, ?, ?, NULL, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?)`)
+      (id, title, note, project_id, priority, status, start_at, due_at, remind_at, remind_fired_at, recurrence, recurrence_anchor_at, created_at, updated_at, completed_at, custom_fields, checklist, source, repeat_rule, recurrence_index, reminders, recurrence_series_id)
+      VALUES (?, ?, ?, ?, ?, 'open', ?, ?, ?, NULL, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)`)
       .run(nextId, current.title, current.note, current.project_id, current.priority, current.start_at === null ? null : nextDueAt - (current.due_at! - current.start_at), nextDueAt, reminders[0]?.at ?? null, recurrence, current.recurrence_anchor_at ?? current.due_at, now, now, current.custom_fields ?? '{}', JSON.stringify(validateTaskChecklist(JSON.parse(current.checklist ?? '[]')).map(item => {
         const delta = nextDueAt - current.due_at!
         return {
@@ -743,7 +752,7 @@ export class TasksStore {
           ...(item.dueAt != null ? { dueAt: item.dueAt + delta } : {}),
           ...(item.reminders?.length ? { reminders: item.reminders.map(r => ({ at: r.at + delta, firedAt: null })) } : {})
         }
-      })), current.source ?? null, current.repeat_rule ?? null, (current.recurrence_index ?? 1) + 1, JSON.stringify(reminders))
+      })), current.source ?? null, current.repeat_rule ?? null, (current.recurrence_index ?? 1) + 1, JSON.stringify(reminders), current.recurrence_series_id ?? current.id)
     return this.database.prepare('SELECT * FROM tasks WHERE id = ?').get(nextId) as TaskRow
   }
 

@@ -62,6 +62,7 @@ export interface TaskRecord {
   remindFiredAt: number | null
   recurrence: TaskRecurrence
   repeatRule?: TaskRepeatRule | null
+  recurrenceSeriesId?: string
   recurrenceIndex?: number
   reminders?: TaskReminder[]
   recurrenceAnchorAt: number | null

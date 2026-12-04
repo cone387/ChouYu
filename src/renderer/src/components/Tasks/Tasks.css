@@ -123,6 +123,25 @@
 .tasks-utility-dialog { position: fixed; inset: 0; margin: auto; padding: 0; max-width: calc(100vw - 32px); color: var(--text-primary); }
 .tasks-utility-dialog::backdrop { background: rgba(0,0,0,.28); }
 .tasks-utility-body { padding: 12px 16px 16px; }
+.tasks-series-card > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-primary);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tasks-series-card strong { overflow-wrap: anywhere; }
+.tasks-series-card span { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.tasks-series-details { list-style: none; padding: 0; margin: 0; max-height: 60vh; overflow: auto; }
+.tasks-series-details li { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
 .tasks-recovery-list { list-style: none; padding: 0; margin: 0; }
 .tasks-recovery-list > li { padding: 12px 0; border-bottom: 1px solid var(--border); }
 .tasks-recovery-list p { color: var(--text-secondary); font-size: 12px; }

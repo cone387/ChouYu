@@ -1,3 +1,4 @@
+import { recoverRecurrenceSeries } from './recurrenceSeries'
 import Database from 'better-sqlite3'
 import type { TaskUISettings } from '../../shared/tasks'
 import { DUE_RANGE_LABELS, validateTaskChecklist, validateTaskSource } from '../../shared/tasks'
@@ -43,6 +44,7 @@ function insertRows(database: Database.Database, backup: TaskBackup) {
       if (Object.values(row).some(value => value !== null && typeof value !== 'string' && !(typeof value === 'number' && Number.isFinite(value)))) throw new Error('备份包含无效数据。')
       if (typeof row.id !== 'string' || !row.id || row.id.length > 200) throw new Error('备份包含无效标识。')
       if (table === 'tasks') {
+        if (row.recurrence_series_id !== null && (typeof row.recurrence_series_id !== 'string' || !row.recurrence_series_id.trim() || row.recurrence_series_id.length > 200)) throw new Error('重复系列标识无效。')
         validateTaskChecklist(JSON.parse(String(row.checklist)))
         validateTaskSource(row.source ? JSON.parse(String(row.source)) : null)
         if (typeof row.title !== 'string' || !row.title.trim() || !['open', 'done'].includes(String(row.status)) || !['high', 'medium', 'low'].includes(String(row.priority)) || !TASK_RECURRENCES.includes(row.recurrence as typeof TASK_RECURRENCES[number])) throw new Error('备份中的任务内容无效。')
@@ -76,7 +78,7 @@ function insertRows(database: Database.Database, backup: TaskBackup) {
             const schema = database.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?").get(name) as { sql: string }
             trashDatabase.exec(schema.sql)
           }
-          insertRows(trashDatabase, { ...backup, tables: { task_groups: payload.groups, task_projects: payload.projects.map((project: Row) => ({ is_favorite: 0, ...project })), task_fields: payload.fields, task_views: [], task_trash: [], tasks: payload.tasks.map((task: Row) => ({ checklist: '[]', source: null, repeat_rule: null, recurrence_index: 1, reminders: legacyReminders(task), ...task })) } })
+          insertRows(trashDatabase, { ...backup, tables: { task_groups: payload.groups, task_projects: payload.projects.map((project: Row) => ({ is_favorite: 0, ...project })), task_fields: payload.fields, task_views: [], task_trash: [], tasks: payload.tasks.map((task: Row) => ({ recurrence_series_id: null, checklist: '[]', source: null, repeat_rule: null, recurrence_index: 1, reminders: legacyReminders(task), ...task })) } })
         } finally { trashDatabase.close() }
       }
       insert.run(...columns.map(column => row[column]))
@@ -110,6 +112,12 @@ export function validateTaskBackup(database: Database.Database, input: unknown):
     backup.schemaVersion = 12
     backup.tables.task_projects = backup.tables.task_projects.map(project => ({ ...project, is_favorite: 0 }))
   }
+  const upgradeSeries = backup?.schemaVersion === 12 && Array.isArray(backup.tables?.tasks)
+  if (upgradeSeries) {
+    backup = structuredClone(backup)
+    backup.schemaVersion = 13
+    backup.tables.tasks = backup.tables.tasks.map(row => ({ ...row, recurrence_series_id: null }))
+  }
   if (!backup || backup.format !== 'chouyu-tasks' || backup.version !== 1 || backup.schemaVersion !== database.pragma('user_version', { simple: true })) throw new Error('备份格式或数据库版本不兼容。请使用相同版本的应用恢复。')
   if (typeof backup.createdAt !== 'number' || !Number.isFinite(backup.createdAt) || !backup.tables || tables.some(table => !Array.isArray(backup.tables[table]))) throw new Error('备份数据不完整。')
   validateTaskSettings(backup.settings)
@@ -121,6 +129,10 @@ export function validateTaskBackup(database: Database.Database, input: unknown):
       temporary.exec(schema.sql)
     }
     temporary.transaction(() => insertRows(temporary, backup))()
+    if (upgradeSeries) {
+      recoverRecurrenceSeries(temporary)
+      backup.tables.tasks = temporary.prepare('SELECT * FROM tasks').all() as Row[]
+    }
     for (const table of ['task_groups', 'task_projects']) {
       const count = temporary.prepare(`SELECT COUNT(*) AS count FROM ${table} WHERE is_default = 1`).get() as { count: number }
       if (count.count !== 1) throw new Error('备份必须包含唯一的默认分组和清单。')
