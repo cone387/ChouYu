@@ -8,9 +8,11 @@ import { getConfig } from '../database'
 import { createMemory } from '../memory/service'
 import { join } from 'path'
 import { JournalService } from './service'
+import { JournalS3Sync } from './s3-sync'
 import type { AppConfig } from '../../shared/config'
 
 let service: JournalService | undefined
+let sync: JournalS3Sync | undefined
 let shortcut: BookmarkShortcut | undefined
 let shortcutError = ''
 let configuring = Promise.resolve()
@@ -62,6 +64,11 @@ export function openJournalWindow(): void {
 export function initializeJournal(options: { recordingDisabled?: boolean; openWorkspace?: () => void } = {}): JournalService {
   openWorkspace = options.openWorkspace
   service = new JournalService(options)
+  sync = new JournalS3Sync(app.getPath('userData'), service, !options.recordingDisabled)
+  ipcMain.handle('journal:sync-status', () => sync!.status())
+  ipcMain.handle('journal:sync-configure', (_event, settings, secret) => sync!.configure(settings, secret))
+  ipcMain.handle('journal:sync-now', () => sync!.run())
+  ipcMain.handle('journal:sync-automatic', (_event, enabled) => sync!.setAutomatic(enabled))
   const playbookMemory = new JournalPlaybookMemory(() => service!.playbook(), getConfig, createMemory)
   ipcMain.handle('journal:preparePlaybookMemory', (event, input) => playbookMemory.prepare(event.sender.id, input))
   ipcMain.handle('journal:confirmPlaybookMemory', (event, token) => playbookMemory.confirm(event.sender.id, token))
@@ -164,7 +171,7 @@ export function toggleJournalPause(): void {
 
 export function getJournalStatus() { return service?.status() }
 
-export async function closeJournal(): Promise<void> { shuttingDown = true; await configuring; shortcut?.enable(false); await service?.close() }
+export async function closeJournal(): Promise<void> { shuttingDown = true; await configuring; shortcut?.enable(false); await sync?.close(); await service?.close() }
 
 export function notifyJournalConfig(config: AppConfig): void {
   if (journalWindow && !journalWindow.isDestroyed()) journalWindow.webContents.send('config:changed', config)

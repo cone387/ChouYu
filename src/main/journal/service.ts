@@ -28,6 +28,13 @@ export class JournalService {
   searchSemantic(id: string) { return this.semantic.search(id) }
   cancelSemantic() { this.semantic.cancel() }
   clearSemanticCache() { return this.semantic.clearCache() }
+  async syncDays(includeCaptures: boolean) {
+    await this.ready
+    return this.request<number[]>('syncDays', includeCaptures)
+  }
+  syncDay(day: number, includeCaptures: boolean) {
+    return this.request<{ activities: import('../../shared/journal').JournalActivity[]; captures: JournalCapture[] }>('syncDay', { day, includeCaptures })
+  }
   private worker: Worker
   private sequence = 0
   private continuationBusy = false

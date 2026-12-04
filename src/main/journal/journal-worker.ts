@@ -126,6 +126,18 @@ parentPort!.on('message', ({ id, method, payload }) => {
   try {
     let result: unknown
     switch (method) {
+      case 'syncDays': {
+        const captureDays = payload ? ' UNION SELECT capturedAt / 86400000 AS day FROM captures' : ''
+        result = db.prepare('SELECT DISTINCT startedAt / 86400000 AS day FROM activities' + captureDays + ' ORDER BY day').pluck().all()
+        break
+      }
+      case 'syncDay': {
+        const bounds = [payload.day * 86400000, (payload.day + 1) * 86400000]
+        const activities = db.prepare('SELECT id,app,title,startedAt,endedAt FROM activities WHERE startedAt >= ? AND startedAt < ? ORDER BY id').all(...bounds)
+        const captures = payload.includeCaptures ? db.prepare('SELECT id,activityId,app,title,capturedAt,width,height,bytes,ocrText,ocrStatus,ocrError FROM captures WHERE capturedAt >= ? AND capturedAt < ? ORDER BY id').all(...bounds) : []
+        result = { activities, captures }
+        break
+      }
       case 'captureCapacity': result = ensureCaptureCapacity(); break
       case 'generateContinuations': result = generateContinuations(db, media, payload); break
       case 'quickBookmark': result = saveQuickBookmark(db, payload); break

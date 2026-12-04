@@ -5,6 +5,10 @@ export function createJournalBridge(ipcRenderer: IpcRenderer) {
 
 return {
   journal: {
+    syncStatus: () => ipcRenderer.invoke('journal:sync-status'),
+    saveSync: (settings, secret) => ipcRenderer.invoke('journal:sync-configure', settings, secret),
+    syncNow: () => ipcRenderer.invoke('journal:sync-now'),
+    setSyncAutomatic: enabled => ipcRenderer.invoke('journal:sync-automatic', enabled),
     retrySavedOcr: (id) => ipcRenderer.invoke('journal:retrySavedOcr', id),
     onBookmarkSaved: (callback) => {
       const handler = (_event: unknown, id: string) => callback(id)

@@ -225,6 +225,13 @@
 .journal-settings-dialog > header { position: sticky; top: 0; z-index: 1; background: var(--bg-panel); padding: 18px 0; align-items: center; border-bottom: 1px solid var(--border); }
 .journal-settings-dialog > header h2 { margin: 0; font-size: 18px; }
 .journal-settings-dialog .journal-settings { border: 0; padding: 0; margin: 0; }
+.journal-sync { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border); }
+.journal-sync fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 12px; }
+.journal-sync label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
+.journal-sync input:not([type=checkbox]) { box-sizing: border-box; width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 8px; color: var(--text-primary); background: var(--bg-secondary); }
+.journal-sync .journal-actions { grid-column: 1 / -1; }
+.journal-sync summary { cursor: pointer; }
+.journal-sync details[open] fieldset { margin-top: 12px; }
 .journal-list-scroll { max-height: clamp(180px, calc(100vh - 430px), 720px); overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; padding-right: 8px; }
 .journal-list-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .journal-token-usage { font-size: 12px; line-height: 1.8; color: var(--text-secondary); overflow-wrap: anywhere; }

@@ -66,6 +66,10 @@ export interface JournalSavedItem {
 export interface JournalSaveInput { from: number; to: number; id: string; kind: JournalSavedItem['kind']; note: string; captureId?: string }
 export interface JournalSavedUsage { count: number; bytes: number; textBytes: number; limits: { count: number; bytes: number; textBytes: number; itemBytes: number } }
 export interface JournalAPI {
+  syncStatus(): Promise<import('./journal-sync').JournalSyncStatus>
+  saveSync(settings: import('./journal-sync').JournalSyncSettings, secret: string): Promise<import('./journal-sync').JournalSyncStatus>
+  syncNow(): Promise<import('./journal-sync').JournalSyncStatus>
+  setSyncAutomatic(enabled: boolean): Promise<import('./journal-sync').JournalSyncStatus>
   prepareSemantic(query: JournalQuery): Promise<JournalSemanticPlan>
   searchSemantic(id: string): Promise<JournalSemanticResult>
   cancelSemantic(): Promise<void>

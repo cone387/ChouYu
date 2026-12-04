@@ -1,4 +1,5 @@
 import { JournalWeekly } from './JournalWeekly'
+import { JournalSync } from './JournalSync'
 import { JournalPlaybook } from './JournalPlaybook'
 import { JournalProjects } from './JournalProjects'
 import { JournalSaved } from './JournalSaved'
@@ -181,7 +182,7 @@ export default function Journal({ active = true, searchRequest }: { active?: boo
         <div className="journal-actions"><button className="journal-primary" disabled={busy} onClick={async () => { if (await configure({ excludedApps: excluded.split('\n').map(value => value.trim()).filter(Boolean), retentionDays: retention, captureEnabled, captureIntervalSeconds: captureInterval, maxStorageMB: storageLimit, autoCleanup })) setSettings(false) }}>保存设置</button>
         {status?.config.enabled && <button disabled={busy} onClick={() => void configure({ enabled: false })}>关闭记录</button>}</div>
       </div>
-    </section></dialog>}
+    </section><JournalSync /></dialog>}
 
     <div className="journal-workspace"><section className="journal-content" aria-label="活动时间线">
       <nav className="journal-view-nav" aria-label="日志视图">{([['overview', '概览'], ['activity', '活动轨迹'], ['captures', '关键画面'], ['summary', '日志总结'], ['ask', '日志问答'], ['usage', 'AI 用量'], ['projects', '项目归档'], ['playbook', '踩坑手册'], ['weekly', '周报草稿'], ['semantic', '语义查找'], ['saved', '接着做']] as const).map(([key, label]) => <button key={key} aria-current={view === key ? 'page' : undefined} onClick={() => setView(key)}>{label}</button>)}</nav>
