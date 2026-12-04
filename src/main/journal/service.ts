@@ -32,6 +32,11 @@ export class JournalService {
     await this.ready
     return this.request<number[]>('syncDays', includeCaptures)
   }
+  async syncVersion(includeCaptures: boolean) {
+    await this.ready
+    return this.request<string>('syncVersion', includeCaptures)
+  }
+  syncCaptureCount() { return this.request<number>('syncCaptureCount') }
   syncDay(day: number, includeCaptures: boolean) {
     return this.request<{ activities: import('../../shared/journal').JournalActivity[]; captures: JournalCapture[] }>('syncDay', { day, includeCaptures })
   }

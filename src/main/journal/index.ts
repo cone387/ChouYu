@@ -65,7 +65,7 @@ export function initializeJournal(options: { recordingDisabled?: boolean; openWo
   openWorkspace = options.openWorkspace
   service = new JournalService(options)
   sync = new JournalS3Sync(app.getPath('userData'), service, !options.recordingDisabled)
-  ipcMain.handle('journal:sync-status', () => sync!.status())
+  ipcMain.handle('journal:sync-status', () => sync!.readStatus())
   ipcMain.handle('journal:sync-configure', (_event, settings, secret) => sync!.configure(settings, secret))
   ipcMain.handle('journal:sync-now', () => sync!.run())
   ipcMain.handle('journal:sync-automatic', (_event, enabled) => sync!.setAutomatic(enabled))

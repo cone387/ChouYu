@@ -6,7 +6,8 @@ import { defaultJournalSync } from '../../../../shared/journal-sync'
 import { JournalSync } from './JournalSync'
 
 it('operates the saved connection without opening or saving the connection form', async () => {
-  let status = { settings: defaultJournalSync, configured: true, running: false, lastSuccess: null, error: '' }
+  let status = { settings: defaultJournalSync, configured: true, running: false, lastSuccess: null, error: '',
+    history: [{ id: 'retry', finishedAt: 123, trigger: 'manual', target: 'test-bucket', uploaded: { days: 1, captures: 2 } }] }
   const api = {
     syncStatus: async () => status,
     saveSync: vi.fn(),
@@ -22,6 +23,7 @@ it('operates the saved connection without opening or saving the connection form'
   const root = createRoot(container)
   try {
     await act(async () => root.render(<JournalSync />))
+    expect(container.querySelector('[aria-label="上传记录"]')?.textContent).toContain('已上传 1 份日志、2 张截图')
     expect(container.querySelector('details')?.open).toBe(false)
     const toggle = container.querySelector<HTMLButtonElement>('[role="switch"]')!
     const manual = Array.from(container.querySelectorAll('button')).find(button => button.textContent === '立即同步')!

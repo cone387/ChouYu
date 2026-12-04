@@ -32,6 +32,7 @@ export default function Journal({ active = true, searchRequest }: { active?: boo
   const [offset, setOffset] = useState(0)
   const [page, setPage] = useState<JournalPage>({ items: [], total: 0, durationMs: 0 })
   const [settings, setSettings] = useState(false)
+  const [settingsPage, setSettingsPage] = useState<'local' | 'sync'>('local')
   const [settingsError, setSettingsError] = useState('')
   const [excluded, setExcluded] = useState('')
   const [retention, setRetention] = useState(30)
@@ -109,6 +110,7 @@ export default function Journal({ active = true, searchRequest }: { active?: boo
   }, [])
 
   const openSettings = () => {
+    setSettingsPage('local')
     setSettingsError('')
     setExcluded(status?.config.excludedApps.join('\n') || '')
     setRetention(status?.config.retentionDays || 30)
@@ -165,24 +167,47 @@ export default function Journal({ active = true, searchRequest }: { active?: boo
 
     {settings && <dialog ref={settingsDialog} className="journal-detail journal-settings-dialog" aria-labelledby="journal-settings-title" onCancel={() => setSettings(false)} onClose={() => setSettings(false)}>
       <header><h2 id="journal-settings-title">记录设置</h2><button aria-label="关闭记录设置" onClick={() => setSettings(false)}>关闭</button></header>
-      {settingsError && <p className="journal-error" role="alert">{settingsError}</p>}
-      <section className="journal-settings" aria-label="记录范围设置">
-      <div><h2>记录范围</h2><p>连续 2 分钟无键鼠活动时暂停计时；窗口标题可能包含文档或网页名称。排除应用不保存标题，已有记录可按日期删除。</p>
-        <label>排除的应用进程<textarea aria-label="排除的应用进程" value={excluded} onChange={event => setExcluded(event.target.value)} placeholder={'chrome.exe\nwechat.exe'} rows={5} /></label>
-      </div>
-      <div><label>保留期限<select aria-label="保留期限" value={retention} onChange={event => setRetention(Number(event.target.value))}><option value={7}>7 天</option><option value={30}>30 天</option><option value={90}>90 天</option></select></label>
-        <label className="journal-capture-toggle"><input type="checkbox" checked={captureEnabled} onChange={event => setCaptureEnabled(event.target.checked)} />保存前台窗口画面，并在本机识别文字</label>
-        <p>只保存当时的前台窗口，不保存整个桌面。窗口内部的隐私字段不会自动遮蔽，请排除相关应用或暂停记录。</p>
-        <label>画面间隔<select aria-label="画面间隔" value={captureInterval} onChange={event => setCaptureInterval(Number(event.target.value))}>{[5, 10, 20, 30, 60].map(value => <option key={value} value={value}>{value} 秒{value === 10 ? '（推荐）' : ''}</option>)}</select></label>
-        <p>窗口切换后稳定约 1 秒补采，自动截图至少间隔 5 秒；同一窗口按所选间隔采集，相同画面去重。处理较慢时会延后，不叠加任务。</p>
-        <label>画面存储上限<select aria-label="画面存储上限" value={storageLimit} onChange={event => setStorageLimit(Number(event.target.value))}>{[256, 512, 1024, 2048, 5120, 10240, 20480, 51200, 0].map(value => <option key={value} value={value}>{value === 0 ? '不限制' : value >= 1024 ? `${value / 1024} GB` : `${value} MB`}</option>)}</select></label>
-        <label className="journal-capture-toggle"><input type="checkbox" checked={autoCleanup} onChange={event => setAutoCleanup(event.target.checked)} />容量不足时自动清理最早的普通截图及其 OCR 索引</label>
-        <p>自动清理会不可撤销地删除旧画面，批量清理至上限的 90%。活动、收藏、书签和历史总结保留，总结引用的原始画面可能已过期。不限容量时不按配额清理；磁盘剩余不足 2 GB 时暂停截图，每分钟检查恢复。</p>
-        <p>缩短期限会立即清理过期记录。时间为采样估计，不代表实际工作产出。</p>
-        <div className="journal-actions"><button className="journal-primary" disabled={busy} onClick={async () => { if (await configure({ excludedApps: excluded.split('\n').map(value => value.trim()).filter(Boolean), retentionDays: retention, captureEnabled, captureIntervalSeconds: captureInterval, maxStorageMB: storageLimit, autoCleanup })) setSettings(false) }}>保存设置</button>
-        {status?.config.enabled && <button disabled={busy} onClick={() => void configure({ enabled: false })}>关闭记录</button>}</div>
-      </div>
-    </section><JournalSync /></dialog>}
+      <nav className="journal-settings-nav" aria-label="设置分类">
+        <button aria-current={settingsPage === 'local' ? 'page' : undefined} onClick={() => setSettingsPage('local')}>本地记录</button>
+        <button aria-current={settingsPage === 'sync' ? 'page' : undefined} onClick={() => setSettingsPage('sync')}>同步与备份</button>
+      </nav>
+      {settingsPage === 'local' && <>
+        <div className="journal-settings-body">
+        {settingsError && <p className="journal-error" role="alert">{settingsError}</p>}
+        <section className="journal-settings" aria-label="记录范围设置">
+          <div>
+            <h2>记录范围</h2>
+            <p>连续 2 分钟无键鼠活动时暂停计时。</p>
+            <label>排除的应用进程<textarea aria-label="排除的应用进程" value={excluded} onChange={event => setExcluded(event.target.value)} placeholder={'chrome.exe\nwechat.exe'} rows={6} /></label>
+            <p>每行一个进程名，排除后不保存窗口标题。</p>
+          </div>
+          <div>
+            <h2>画面采集</h2>
+            <label className="journal-capture-toggle"><input type="checkbox" checked={captureEnabled} onChange={event => setCaptureEnabled(event.target.checked)} />保存前台窗口画面</label>
+            <p>在本机识别文字，隐私字段不会自动遮蔽。</p>
+            <label className="journal-setting-row">画面间隔<select aria-label="画面间隔" value={captureInterval} onChange={event => setCaptureInterval(Number(event.target.value))}>{[5, 10, 20, 30, 60].map(value => <option key={value} value={value}>{value} 秒{value === 10 ? '（推荐）' : ''}</option>)}</select></label>
+            <h2 className="journal-storage-heading">存储与清理</h2>
+            <label className="journal-setting-row">保留期限<select aria-label="保留期限" value={retention} onChange={event => setRetention(Number(event.target.value))}><option value={7}>7 天</option><option value={30}>30 天</option><option value={90}>90 天</option></select></label>
+            <p>缩短期限会立即清理过期记录。</p>
+            <label className="journal-setting-row">画面存储上限<select aria-label="画面存储上限" value={storageLimit} onChange={event => setStorageLimit(Number(event.target.value))}>{[256, 512, 1024, 2048, 5120, 10240, 20480, 51200, 0].map(value => <option key={value} value={value}>{value === 0 ? '不限制' : value >= 1024 ? `${value / 1024} GB` : `${value} MB`}</option>)}</select></label>
+            <label className="journal-capture-toggle"><input type="checkbox" checked={autoCleanup} onChange={event => setAutoCleanup(event.target.checked)} />容量不足时自动清理旧画面</label>
+            <p>最早的普通截图及其文字索引会被永久删除。</p>
+            <details className="journal-settings-help"><summary>记录与清理说明</summary>
+              <p>窗口标题可能包含文档或网页名称，已有记录可按日期删除。记录时长为采样估计。</p>
+              <p>窗口切换后稳定约 1 秒补采，自动截图至少间隔 5 秒；同一窗口按所选间隔采集，相同画面去重。处理较慢时会延后，不叠加任务。</p>
+              <p>自动清理会不可撤销地删除旧画面，批量清理至上限的 90%。活动、收藏、书签和历史总结保留，总结引用的原始画面可能已过期。不限容量时不按配额清理；磁盘剩余不足 2 GB 时暂停截图，每分钟检查恢复。</p>
+            </details>
+          </div>
+        </section>
+        </div>
+        <div className="journal-actions journal-settings-actions">
+          {status?.config.enabled && <button className="journal-stop-recording" disabled={busy} onClick={() => void configure({ enabled: false })}>关闭记录</button>}
+          <button disabled={busy} onClick={() => setSettings(false)}>取消</button>
+          <button className="journal-primary" disabled={busy} onClick={async () => { if (await configure({ excludedApps: excluded.split('\n').map(value => value.trim()).filter(Boolean), retentionDays: retention, captureEnabled, captureIntervalSeconds: captureInterval, maxStorageMB: storageLimit, autoCleanup })) setSettings(false) }}>保存设置</button>
+        </div>
+      </>}
+      <div className="journal-settings-body" hidden={settingsPage !== 'sync'}><JournalSync active={settingsPage === 'sync'} /></div>
+    </dialog>}
 
     <div className="journal-workspace"><section className="journal-content" aria-label="活动时间线">
       <nav className="journal-view-nav" aria-label="日志视图">{([['overview', '概览'], ['activity', '活动轨迹'], ['captures', '关键画面'], ['summary', '日志总结'], ['ask', '日志问答'], ['usage', 'AI 用量'], ['projects', '项目归档'], ['playbook', '踩坑手册'], ['weekly', '周报草稿'], ['semantic', '语义查找'], ['saved', '接着做']] as const).map(([key, label]) => <button key={key} aria-current={view === key ? 'page' : undefined} onClick={() => setView(key)}>{label}</button>)}</nav>

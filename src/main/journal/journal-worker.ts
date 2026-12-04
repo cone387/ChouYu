@@ -47,6 +47,14 @@ db.transaction(() => {
   initializeJournalWeekly(db)
   initializeSemanticCache(db)
   initializeCaptureUsage(db)
+  db.exec("CREATE TABLE IF NOT EXISTS sync_versions (name TEXT PRIMARY KEY, version TEXT NOT NULL)")
+  for (const table of ['activities', 'captures']) {
+    db.prepare("INSERT OR IGNORE INTO sync_versions VALUES (?, hex(randomblob(16)))").run(table)
+    for (const operation of ['INSERT', 'UPDATE', 'DELETE']) {
+      db.exec(`CREATE TRIGGER IF NOT EXISTS sync_${table}_${operation} AFTER ${operation} ON ${table}
+        BEGIN UPDATE sync_versions SET version=hex(randomblob(16)) WHERE name='${table}'; END`)
+    }
+  }
   db.pragma('user_version = 12')
 })()
 const media = join(workerData.directory, 'media')
@@ -126,6 +134,10 @@ parentPort!.on('message', ({ id, method, payload }) => {
   try {
     let result: unknown
     switch (method) {
+      case 'syncVersion':
+        result = db.prepare("SELECT version FROM sync_versions WHERE name='activities' OR ? ORDER BY name").pluck().all(payload ? 1 : 0).join('/')
+        break
+      case 'syncCaptureCount': result = db.prepare('SELECT count(*) FROM captures').pluck().get(); break
       case 'syncDays': {
         const captureDays = payload ? ' UNION SELECT capturedAt / 86400000 AS day FROM captures' : ''
         result = db.prepare('SELECT DISTINCT startedAt / 86400000 AS day FROM activities' + captureDays + ' ORDER BY day').pluck().all()

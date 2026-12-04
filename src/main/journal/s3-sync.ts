@@ -6,7 +6,7 @@ import { promisify } from 'node:util'
 import { gzip } from 'node:zlib'
 import { safeStorage } from 'electron'
 import { S3Client, paginateListObjectsV2, PutObjectCommand } from '@aws-sdk/client-s3'
-import { defaultJournalSync, type JournalSyncSettings, type JournalSyncStatus } from '../../shared/journal-sync'
+import { defaultJournalSync, syncStageLabels, type JournalSyncProgress, type JournalSyncSettings, type JournalSyncStatus, type JournalUploadRecord } from '../../shared/journal-sync'
 import type { JournalService } from './service'
 
 const compress = promisify(gzip)
@@ -15,7 +15,14 @@ interface Stored {
   encryptedSecret: string
   device: string
   lastSuccess: number | null
+  snapshot?: JournalSyncStatus['snapshot']
+  version?: string
+  uploadError?: string
+  history?: JournalUploadRecord[]
 }
+
+const remoteTarget = ({ endpoint, bucket, prefix }: JournalSyncSettings) =>
+  [endpoint.replace(/\/$/, ''), bucket, prefix].filter(Boolean).join('/')
 
 function validate(input: JournalSyncSettings): JournalSyncSettings {
   const url = new URL(input.endpoint.trim())
@@ -32,31 +39,45 @@ function validate(input: JournalSyncSettings): JournalSyncSettings {
 export class JournalS3Sync {
   private stored: Stored = { settings: { ...defaultJournalSync }, encryptedSecret: '', device: randomUUID(), lastSuccess: null }
   private error = ''
+  private progress?: JournalSyncProgress
   private flight?: Promise<JournalSyncStatus>
   private controller?: AbortController
   private timer?: ReturnType<typeof setInterval>
   private closed = false
   private readonly file: string
 
-  constructor(private directory: string, private source: Pick<JournalService, 'syncDays' | 'syncDay'>, schedule = true) {
+  constructor(private directory: string, private source: Pick<JournalService, 'syncDays' | 'syncDay' | 'syncVersion' | 'syncCaptureCount'>, schedule = true) {
     this.file = join(directory, 'journal-s3.json')
     try {
       const data: Stored = JSON.parse(readFileSync(this.file, 'utf8'))
       if (!/^[a-f0-9-]{36}$/.test(data.device) || typeof data.encryptedSecret !== 'string') throw new Error()
       this.stored = { ...data, settings: validate(data.settings) }
+      if (!data.history && data.lastSuccess) {
+        this.stored.history = [{ id: 'legacy', finishedAt: data.lastSuccess, target: remoteTarget(this.stored.settings) }]
+      }
+      this.error = data.uploadError || ''
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') this.error = '无法读取 S3 配置，请重新配置。'
     }
     if (schedule) {
-      const tick = () => { if (this.stored.settings.automatic) void this.run() }
+      const tick = () => { if (this.stored.settings.automatic) void this.run('automatic') }
       this.timer = setInterval(tick, 15 * 60_000)
       tick()
     }
   }
 
   status(): JournalSyncStatus {
-    return { settings: { ...this.stored.settings }, configured: Boolean(this.stored.encryptedSecret),
-      running: Boolean(this.flight), lastSuccess: this.stored.lastSuccess, error: this.error }
+    return { progress: this.progress && { ...this.progress, uploaded: { ...this.progress.uploaded } }, history: this.stored.history ?? [], settings: { ...this.stored.settings }, configured: Boolean(this.stored.encryptedSecret),
+      running: Boolean(this.flight), lastSuccess: this.stored.lastSuccess, snapshot: this.stored.snapshot, error: this.error }
+  }
+
+  async readStatus(): Promise<JournalSyncStatus> {
+    const { version, settings } = this.stored
+    if (!version) return this.status()
+    const current = await this.source.syncVersion(settings.includeCaptures)
+    const status = this.status()
+    if (this.stored.version === version) status.localChanges = current !== version
+    return status
   }
 
   private persist(data: Stored) {
@@ -73,9 +94,12 @@ export class JournalS3Sync {
     if (secret && !safeStorage.isEncryptionAvailable()) throw new Error('系统密钥存储不可用，无法保存密钥。')
     const encryptedSecret = secret ? safeStorage.encryptString(secret).toString('base64') : this.stored.encryptedSecret
     const sameTarget = old.endpoint === settings.endpoint && old.bucket === settings.bucket && old.prefix === settings.prefix && old.includeCaptures === settings.includeCaptures
-    this.persist({ ...this.stored, settings, encryptedSecret, lastSuccess: sameTarget ? this.stored.lastSuccess : null })
-    this.error = ''
-    if (settings.automatic) void this.run()
+    const uploadError = sameTarget ? this.stored.uploadError : undefined
+    this.persist({ ...this.stored, settings, encryptedSecret, uploadError,
+      lastSuccess: sameTarget ? this.stored.lastSuccess : null,
+      version: sameTarget ? this.stored.version : undefined, snapshot: sameTarget ? this.stored.snapshot : undefined })
+    this.error = uploadError || ''
+    if (settings.automatic) void this.run('automatic')
     return this.status()
   }
 
@@ -84,30 +108,58 @@ export class JournalS3Sync {
     if (typeof enabled !== 'boolean') throw new Error('无效的自动同步设置。')
     if (this.stored.settings.automatic !== enabled) {
       this.persist({ ...this.stored, settings: { ...this.stored.settings, automatic: enabled } })
-      if (enabled) void this.run()
+      if (enabled) void this.run('automatic')
     }
     return this.status()
   }
 
-  run(): Promise<JournalSyncStatus> {
+  run(trigger: 'manual' | 'automatic' = 'manual'): Promise<JournalSyncStatus> {
     if (this.flight) return this.flight
     if (this.closed || !this.stored.encryptedSecret) return Promise.reject(new Error('请先保存 S3 配置。'))
     this.error = ''
     const controller = new AbortController()
     this.controller = controller
-    this.flight = this.upload(controller.signal).then(() => {
-      this.persist({ ...this.stored, lastSuccess: Date.now() })
+    const uploaded = { days: 0, captures: 0 }
+    const startedAt = Date.now()
+    const progress: JournalSyncProgress = { startedAt, lastActivityAt: startedAt, trigger, stage: 'preparing',
+      initialCaptures: 0, totalDays: 0, completedDays: 0, reusedCaptures: 0, uploaded }
+    this.progress = progress
+    const log = (state: string) => console.info('[journal:s3]', state, {
+      trigger, stage: syncStageLabels[progress.stage], completedDays: progress.completedDays, totalDays: progress.totalDays,
+      initialCaptures: progress.initialCaptures, reusedCaptures: progress.reusedCaptures, uploadedCaptures: uploaded.captures,
+      lastActivityAt: new Date(progress.lastActivityAt).toISOString()
+    })
+    log('开始同步')
+    const heartbeat = setInterval(() => log('同步中'), 30_000)
+    const target = remoteTarget(this.stored.settings)
+    const history = (finishedAt: number, error?: string): JournalUploadRecord[] =>
+      [{ id: randomUUID(), finishedAt, trigger, target, uploaded, error }, ...(this.stored.history ?? [])].slice(0, 100)
+    this.flight = this.upload(controller.signal, progress).then(({ version, snapshot }) => {
+      const finishedAt = Date.now()
+      this.persist({ ...this.stored, lastSuccess: finishedAt, version, snapshot, uploadError: '', history: history(finishedAt) })
     }).catch(error => {
       this.error = error instanceof Error ? error.message : '上传失败，请检查 S3 配置。'
+      try { this.persist({ ...this.stored, uploadError: this.error, history: history(Date.now(), this.error) }) }
+      catch { this.error += '；同步状态无法保存到本机。' }
     }).then(() => {
+      clearInterval(heartbeat)
+      log(this.error ? '同步失败' : '索引已提交')
+      this.progress = undefined
       this.flight = undefined
       return this.status()
     })
     return this.flight
   }
 
-  private async upload(signal: AbortSignal) {
+  private async upload(signal: AbortSignal, progress: JournalSyncProgress) {
     const { settings, device, encryptedSecret } = this.stored
+    const version = await this.source.syncVersion(settings.includeCaptures)
+    const plannedDays = await this.source.syncDays(settings.includeCaptures)
+    progress.totalDays = plannedDays.length
+    progress.initialCaptures = settings.includeCaptures ? await this.source.syncCaptureCount() : 0
+    const { uploaded } = progress
+    progress.stage = 'listing'
+    progress.lastActivityAt = Date.now()
     const client = new S3Client({ endpoint: settings.endpoint, region: settings.region, forcePathStyle: true,
       credentials: { accessKeyId: settings.accessKeyId, secretAccessKey: safeStorage.decryptString(Buffer.from(encryptedSecret, 'base64')) },
       requestHandler: { connectionTimeout: 10_000, requestTimeout: 90_000, throwOnRequestTimeout: true } })
@@ -120,24 +172,39 @@ export class JournalS3Sync {
       const existing = new Set<string>()
       for await (const page of paginateListObjectsV2({ client }, { Bucket: settings.bucket, Prefix: root }, options)) {
         for (const object of page.Contents || []) if (object.Key) existing.add(object.Key.slice(root.length))
+        progress.lastActivityAt = Date.now()
       }
       const days: string[] = []
-      for (const day of await this.source.syncDays(settings.includeCaptures)) {
+      let captures = 0
+      progress.stage = 'transferring'
+      for (const day of plannedDays) {
         signal.throwIfAborted()
         const records = await this.source.syncDay(day, settings.includeCaptures)
+        captures += records.captures.length
         for (const capture of records.captures) {
           if (!/^[a-f0-9-]{36}$/.test(capture.id)) throw new Error('截图标识无效。')
           const key = 'media/' + capture.id + '.jpg'
-          if (!existing.has(key)) await put(key, await readFile(join(this.directory, 'journal', key)), 'image/jpeg')
+          if (!existing.has(key)) {
+            await put(key, await readFile(join(this.directory, 'journal', key)), 'image/jpeg')
+            uploaded.captures++
+          } else { progress.reusedCaptures++ }
+          progress.lastActivityAt = Date.now()
         }
         const json = Buffer.from(JSON.stringify(records))
         const date = new Date(day * 86400000).toISOString().slice(0, 10)
         const key = 'days/' + date + '-' + createHash('sha256').update(json).digest('hex') + '.json.gz'
-        if (!existing.has(key)) await put(key, await compress(json), 'application/gzip')
+        if (!existing.has(key)) {
+          await put(key, await compress(json), 'application/gzip')
+          uploaded.days++
+        }
         days.push(key)
+        progress.completedDays++
+        progress.lastActivityAt = Date.now()
       }
       const index = { version: 1, device, includesCaptures: settings.includeCaptures, days }
+      progress.stage = 'publishing'
       await put('index.json', Buffer.from(JSON.stringify(index)), 'application/json')
+      return { version, snapshot: { days: days.length, captures } }
     } finally { client.destroy() }
   }
 

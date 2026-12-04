@@ -221,11 +221,45 @@
 }
 @media (prefers-reduced-motion: reduce) { .journal-task-card { transition: none !important; } }
 
-.journal-settings-dialog { width: min(820px, 94vw); padding: 0 24px 24px; }
-.journal-settings-dialog > header { position: sticky; top: 0; z-index: 1; background: var(--bg-panel); padding: 18px 0; align-items: center; border-bottom: 1px solid var(--border); }
-.journal-settings-dialog > header h2 { margin: 0; font-size: 18px; }
-.journal-settings-dialog .journal-settings { border: 0; padding: 0; margin: 0; }
-.journal-sync { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border); }
+.journal-settings-dialog { box-sizing: border-box; width: min(820px, 94vw); height: min(640px, 92vh); padding: 0 24px; overflow: hidden; }
+.journal-settings-dialog[open] { display: flex; flex-direction: column; }
+.journal-settings-dialog > :not(.journal-settings-body) { flex: none; }
+.journal-settings-body { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable; }
+.journal-sync-status { padding: 12px 16px; margin: 14px 0; background: var(--bg-secondary); border-radius: 8px; overflow-wrap: anywhere; }
+.journal-sync-status dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 8px 0 0; font-size: 13px; }
+.journal-sync-status dt { color: var(--text-secondary); }
+.journal-sync-status dd { margin: 0; }
+.journal-upload-history { margin-bottom: 20px; }
+.journal-upload-current { padding: 10px 14px; margin: 8px 0; border-left: 2px solid var(--accent); background: var(--bg-secondary); font-size: 13px; }
+.journal-upload-history ol { margin: 0; padding: 0; list-style: none; max-height: 240px; overflow: auto; }
+.journal-upload-history li { padding: 8px 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.journal-upload-history li > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; }
+.journal-upload-history time { margin-left: auto; color: var(--text-secondary); }
+.journal-upload-history li p { font-size: 12px; margin: 3px 0; }
+.journal-upload-history .journal-upload-error { color: var(--error); }
+.journal-settings-dialog > header { position: sticky; top: 0; z-index: 1; background: var(--bg-panel); padding: 16px 0; margin: 0; align-items: center; }
+.journal-settings-dialog > header h2 { margin: 0; font-size: 16px; }
+.journal-settings-nav { display: flex; gap: 4px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.journal-settings-nav button { border-color: transparent; background: transparent; color: var(--text-secondary); }
+.journal-settings-nav button[aria-current] { background: var(--bg-secondary); border-color: var(--border); color: var(--text-primary); font-weight: 600; }
+.journal-settings-dialog .journal-settings { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); border: 0; padding: 20px 0; margin: 0; }
+.journal-settings p { font-size: 12px; }
+.journal-settings p + label { margin-top: 12px; }
+.journal-settings .journal-setting-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: center; }
+.journal-settings select, .journal-settings textarea { box-sizing: border-box; min-width: 0; }
+.journal-settings input[type=checkbox] { accent-color: var(--accent); }
+.journal-settings h2 + .journal-capture-toggle { margin-top: 0; }
+.journal-settings .journal-storage-heading { border-top: 1px solid var(--border); padding-top: 16px; margin-top: 16px; }
+.journal-settings-help { margin-top: 10px; color: var(--text-secondary); font-size: 12px; }
+.journal-settings-help summary { cursor: pointer; }
+.journal-settings-actions { position: sticky; bottom: 0; padding: 12px 0; border-top: 1px solid var(--border); background: var(--bg-panel); justify-content: flex-end; }
+.journal-settings-actions .journal-stop-recording { margin-right: auto; color: var(--text-secondary); border-color: transparent; }
+.journal-settings-dialog :is(select, textarea, input):focus { outline: none; box-shadow: none; }
+.journal-settings-dialog .journal-sync { margin: 0; padding: 20px 0; }
+@media (max-width: 680px) {
+  .journal-settings-dialog { padding-inline: 16px; }
+  .journal-settings-dialog .journal-settings { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+}
 .journal-sync fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 12px; }
 .journal-sync label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
 .journal-sync input:not([type=checkbox]) { box-sizing: border-box; width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 8px; color: var(--text-primary); background: var(--bg-secondary); }
