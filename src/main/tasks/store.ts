@@ -5,7 +5,7 @@ import { existsSync, renameSync } from 'node:fs'
 import type {
   TaskGroup, TaskCreateInput, TaskListOptions, TaskSelectFieldUpdateInput, TaskDueRange, TaskFieldOption, TaskListResult, TaskPriority, TaskProject, TaskRecord, TaskSelectField, TaskSelectFieldInput, TaskUpdateInput, TaskRecurrence, TaskView, TaskViewInput
 } from '../../shared/tasks'
-import { DUE_RANGE_LABELS, taskScheduleBounds, validateTaskChecklist, validateTaskSource } from '../../shared/tasks'
+import { isOverdue, DUE_RANGE_LABELS, taskScheduleBounds, validateTaskChecklist, validateTaskSource } from '../../shared/tasks'
 import { countDoneGroups } from './group-counts'
 import { dashboardDays, type DashboardRange, type TaskStatistics } from '../../shared/dashboard'
 import { captureDeleted, listTrash, restoreTrash } from './recovery'
@@ -787,6 +787,22 @@ export class TasksStore {
         }
       }
       return generated
+    })()
+  }
+
+  completeOverdue(seriesId: string, ids: string[]): void {
+    if (!seriesId || !Array.isArray(ids) || !ids.length) throw new Error('缺少逾期记录。')
+    this.database.transaction(() => {
+      const now = Date.now()
+      for (const id of new Set(ids)) {
+        const task = this.getTask(id)
+        if (!task || task.recurrenceSeriesId !== seriesId || repeatRuleFor(task.recurrence, task.repeatRule)?.basis !== 'scheduled') {
+          throw new Error('任务系列已变更，请重新查看逾期明细。')
+        }
+        if (task.status === 'done') continue
+        if (!isOverdue(task, now)) throw new Error('任务截止日期已变更，请重新查看逾期明细。')
+        this.completeTask(id)
+      }
     })()
   }
 

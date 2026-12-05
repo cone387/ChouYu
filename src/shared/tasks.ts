@@ -385,6 +385,7 @@ export interface TasksAPI {
   create(input: TaskCreateInput): Promise<TaskRecord>
   update(id: string, patch: TaskUpdateInput): Promise<TaskRecord>
   setChecklistItemDone(id: string, itemId: string, done: boolean): Promise<TaskRecord>
+  completeOverdue(seriesId: string, ids: string[]): Promise<void>
   complete(id: string): Promise<TaskRecord>
   reopen(id: string): Promise<TaskRecord>
   remove(id: string): Promise<void>

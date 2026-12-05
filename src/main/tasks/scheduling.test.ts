@@ -12,6 +12,22 @@ const settings = { preferences: '{}', layoutOrder: '{}', selection: 'all' }
 
 const day = (date: number, hour = 9) => new Date(2030, 0, date, hour).getTime()
 
+test('completing the overdue snapshot is atomic and preserves the current occurrence', () => {
+  vi.spyOn(Date, 'now').mockReturnValue(day(4))
+  const store = open()
+  const root = store.createTask({ title: 'Read', dueAt: day(1), recurrence: 'daily' })
+  store.generateScheduledOccurrences(day(4))
+  const tasks = store.listTasks().open.sort((a, b) => a.dueAt! - b.dueAt!)
+  const overdue = tasks.slice(0, 3).map(task => task.id)
+  expect(() => store.completeOverdue(root.id, [...overdue, tasks[3].id])).toThrow()
+  expect(store.listTasks().open).toHaveLength(4)
+  store.completeOverdue(root.id, overdue)
+  store.completeOverdue(root.id, overdue)
+  expect(store.listTasks().open.map(task => task.id)).toEqual([tasks[3].id])
+  expect(store.listTasks().done).toHaveLength(3)
+  expect(store.generateScheduledOccurrences(day(5))).toBe(1)
+})
+
 test('series identity survives backup and distinguishes identical schedules; v12 recovers only distinct chains', () => {
   const store = open()
   const create = (title: string) => store.createTask({ title, dueAt: day(1), recurrence: 'daily' })

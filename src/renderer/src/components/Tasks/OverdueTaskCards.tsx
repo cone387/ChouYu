@@ -38,28 +38,50 @@ export function OverdueCount({ count, onClick }: { count: number; onClick(): voi
     title={`${count} 次逾期，点击查看明细`} onClick={onClick}>×{count}</button>
 }
 
-export function OverdueDetails({ members, onClose, onEdit, onComplete, error, busy }: {
-  members: TaskRecord[]; onClose(): void; onEdit(task: TaskRecord): void; onComplete(id: string): void; error: string; busy: boolean
+export function OverdueDetails({ members, onClose, onEdit, onComplete, onCompleteAll, error, busy }: {
+  members: TaskRecord[]; onClose(): void; onEdit(task: TaskRecord): void; onComplete(id: string): void; onCompleteAll(): void; error: string; busy: boolean
 }) {
   const ordered = [...members].sort((a, b) => b.dueAt! - a.dueAt!)
+  const months = new Map<string, TaskRecord[]>()
+  for (const task of ordered) {
+    const month = occurrenceMonth.format(task.dueAt!)
+    const group = months.get(month)
+    if (group) group.push(task)
+    else months.set(month, [task])
+  }
   const title = ordered[0].title
-  return <TaskUtilityDialog title="逾期明细" onClose={onClose}>
+  return <TaskUtilityDialog title="逾期明细" busy={busy} onClose={onClose}>
     <div className="tasks-series-summary">
-      <strong>{title}</strong><span aria-live="polite">{ordered.length} 期未完成</span>
+      <div className="tasks-series-symbol"><TaskIcon name="week" /></div>
+      <div className="tasks-series-heading">
+        <div className="tasks-series-title"><strong>{title}</strong><span aria-live="polite">{ordered.length} 期未完成</span></div>
+        <small>{occurrenceDate.formatRange(ordered[ordered.length - 1].dueAt!, ordered[0].dueAt!)}</small>
+      </div>
+      <button type="button" className="tasks-series-complete-all" title="完成后可在「已完成」中查看" disabled={busy} onClick={onCompleteAll}><TaskIcon name="done" />完成全部 {ordered.length} 期</button>
     </div>
     {error && <p className="tasks-error" role="alert">{error}</p>}
-    <ul className="tasks-series-details">{ordered.map(task => {
-      const date = new Date(task.dueAt!)
-      const label = occurrenceDate.format(date)
-      return <li key={task.id}>
-        <button type="button" className="tasks-complete" disabled={busy} title="完成这期任务" aria-label={`完成 ${task.title} ${label}`} onClick={() => onComplete(task.id)} />
-        <time dateTime={date.toISOString()}><strong>{label}</strong><small>{occurrenceTime.format(date)} 截止</small></time>
-        {task.title !== title && <span className="tasks-occurrence-title">{task.title}</span>}
-        <button type="button" className="tasks-occurrence-edit" aria-label={`编辑 ${label} 的任务`} onClick={() => { onClose(); onEdit(task) }}><TaskIcon name="edit" />编辑</button>
-      </li>
-    })}</ul>
+    <div className="tasks-series-details">{Array.from(months, ([month, tasks]) =>
+      <section key={month} aria-label={month}>
+        <h3>{month}<span>{tasks.length} 期</span></h3>
+        <ul>{tasks.map(task => {
+          const date = new Date(task.dueAt!)
+          const label = occurrenceDate.format(date)
+          return <li key={task.id}>
+            <button type="button" className="tasks-complete" disabled={busy} title="完成这期任务" aria-label={`完成 ${task.title} ${label}`} onClick={() => onComplete(task.id)} />
+            <time dateTime={date.toISOString()}>
+              <strong>{date.getDate()}日</strong><small>{occurrenceWeekday.format(date)}</small>
+              <small>{occurrenceTime.format(date)} 截止</small>
+            </time>
+            {task.title !== title && <span className="tasks-occurrence-title">{task.title}</span>}
+            <button type="button" className="tasks-occurrence-edit" disabled={busy} title="编辑这期任务" aria-label={`编辑 ${label} 的任务`} onClick={() => { onClose(); onEdit(task) }}><TaskIcon name="edit" /></button>
+          </li>
+        })}</ul>
+      </section>
+    )}</div>
   </TaskUtilityDialog>
 }
 
 const occurrenceDate = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })
-const occurrenceTime = new Intl.DateTimeFormat('zh-CN', { weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
+const occurrenceMonth = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'long' })
+const occurrenceWeekday = new Intl.DateTimeFormat('zh-CN', { weekday: 'short' })
+const occurrenceTime = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })

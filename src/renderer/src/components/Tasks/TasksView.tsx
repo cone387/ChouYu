@@ -880,7 +880,7 @@ export default function TasksView({ active, focusTaskId, searchRequest, conversi
         onEditView={view => { setManageViewsOpen(false); setViewDraft({ id: view.id, groupId: view.groupId ?? null, name: view.name, projectIds: [...view.projectIds], priorities: [...view.priorities], dueRange: view.dueRange }) }}
         onDeleteView={view => { void removeView(view) }}
       />}
-      {detailMembers && detailMembers.length >= 2 && <OverdueDetails members={detailMembers} busy={actionPending} error={error} onClose={() => setDetailSeries(null)} onComplete={complete} onEdit={task => setDraft(draftFromTask(task))} />}
+      {detailMembers && detailMembers.length >= 2 && <OverdueDetails onCompleteAll={() => void performAction(() => window.electronAPI.tasks.completeOverdue(detailSeries!, detailMembers.map(task => task.id)))} members={detailMembers} busy={actionPending} error={error} onClose={() => setDetailSeries(null)} onComplete={complete} onEdit={task => setDraft(draftFromTask(task))} />}
       {sourcePreview && <TaskSourceDialog source={sourcePreview} onClose={() => setSourcePreview(null)} onChat={onOpenChat} />}
 
       {(mode === 'board' || listGrouped) && boardGroupMode === 'week' && <p className="tasks-view-description">跨天任务单独展示；单日任务可拖到其他日期改期，跨天任务请编辑起止时间。</p>}
