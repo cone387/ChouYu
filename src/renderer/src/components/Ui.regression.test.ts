@@ -23,4 +23,15 @@ describe('UI regression guardrails', () => {
   it('keeps coarse-pointer controls touchable', () => {
     expect(globalStyles).toMatch(/@media \(pointer: coarse\)[\s\S]*min-width: 44px[\s\S]*min-height: 44px/)
   })
+
+  /*
+   * Form controls must not gain a coloured border, ring or glow on focus
+   * (user requirement, 2026-09-30). Keyboard users still get an outline from the
+   * global :focus-visible rule, so this only forbids the decorative ring.
+   */
+  it('keeps memory form controls free of coloured focus decoration', () => {
+    const decorated = memoryStyles.match(/[^{}]*(?:input|select|textarea|label)[^{}]*:focus(?:-within|-visible)?\s*\{[^}]*\}/g) || []
+    const offenders = decorated.filter((rule) => /box-shadow:\s*(?!none)/.test(rule) || /border-color:\s*var\(--accent\)/.test(rule))
+    expect(offenders, `memory form controls with coloured focus decoration:\n${offenders.join('\n')}`).toEqual([])
+  })
 })

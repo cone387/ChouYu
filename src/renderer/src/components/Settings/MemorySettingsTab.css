@@ -59,7 +59,7 @@
 .memory-engine-fields { display:grid; grid-template-columns:1fr 1fr; gap: var(--space-3); }
 .memory-engine-fields label > span { display:block; margin-bottom: var(--space-2); color:var(--text-secondary); font-size: var(--font-sm); }
 .memory-engine-fields input { width:100%; min-height:31px; border:1px solid var(--input-border); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); background:var(--input-bg); color:var(--text-primary); font-size: var(--font-sm); outline:0; }
-.memory-engine-fields input:focus { border-color:var(--accent); box-shadow:0 0 0 3px var(--focus-ring); }
+.memory-engine-fields input:focus { border-color:var(--input-border); box-shadow:none; }
 .memory-engine-key-field { grid-column:1 / -1; }
 .memory-engine-key-field > div { display:flex; gap: var(--space-2); }
 .memory-engine-key-field input { min-width:0; flex:1; }
@@ -79,7 +79,7 @@
 .memory-toolbar { display:grid; grid-template-columns:minmax(120px,1fr) 92px 92px 92px; gap: var(--space-3); margin-bottom: var(--space-3); }
 .memory-toolbar label { display:flex; align-items:center; gap: var(--space-3); padding: 0 var(--space-4); border:1px solid var(--input-border); border-radius: var(--radius-md); background:var(--input-bg); color:var(--text-muted); }
 .memory-toolbar input { min-width:0; flex:1; border:0; outline:0; background:transparent; color:var(--text-primary); font-size: var(--font-sm); }
-.memory-toolbar label:focus-within { border-color:var(--accent); box-shadow:0 0 0 3px var(--focus-ring); color:var(--accent); }
+.memory-toolbar label:focus-within { border-color:var(--input-border); box-shadow:none; color:var(--accent); }
 .memory-toolbar input:focus,
 .memory-toolbar input:focus-visible { border:0; outline:none !important; box-shadow:none !important; }
 .memory-toolbar select { min-width:0; border:1px solid var(--border); border-radius: var(--radius-lg); padding: var(--space-3) var(--space-4); background:var(--bg-primary); color:var(--text-primary); font-size: var(--font-sm); cursor:pointer; }
@@ -215,7 +215,7 @@
 .memory-embedding-fields > label:first-child { grid-column:1 / -1; }
 .memory-embedding-privacy { grid-column:1 / -1; padding: var(--space-3) var(--space-4); border:1px solid var(--warning-border); border-radius: var(--radius-md); background:var(--warning-bg); color:var(--warning); font-size: var(--font-sm); line-height:1.45; }
 .memory-embedding-fields input { width:100%; min-height:31px; border:1px solid var(--input-border); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); background:var(--input-bg); color:var(--text-primary); font-size: var(--font-sm); outline:0; }
-.memory-embedding-fields input:focus { border-color:var(--accent); box-shadow:0 0 0 3px var(--focus-ring); }
+.memory-embedding-fields input:focus { border-color:var(--input-border); box-shadow:none; }
 .memory-embedding-key { display:flex; gap: var(--space-2); }
 .memory-embedding-key input { min-width:0; flex:1; }
 .memory-embedding-key button { flex:0 0 auto; border:1px solid var(--input-border); border-radius: var(--radius-md); padding: var(--space-3) var(--space-3); background:var(--input-bg); color:var(--text-secondary); cursor:pointer; font-size: var(--font-sm); }
@@ -238,7 +238,7 @@
 .memory-lifecycle-fields label > span,.memory-lifecycle-fields small { display:block; }
 .memory-lifecycle-fields label > span { margin-bottom: var(--space-2); color:var(--text-secondary); font-size: var(--font-sm); }
 .memory-lifecycle-fields input,.memory-lifecycle-fields select { width:100%; min-height:31px; border:1px solid var(--input-border); border-radius: var(--radius-md); padding: var(--space-3) var(--space-3); background:var(--input-bg); color:var(--text-primary); font-size: var(--font-sm); outline:0; }
-.memory-lifecycle-fields input:focus,.memory-lifecycle-fields select:focus { border-color:var(--accent); box-shadow:0 0 0 3px var(--focus-ring); }
+.memory-lifecycle-fields input:focus,.memory-lifecycle-fields select:focus { border-color:var(--input-border); box-shadow:none; }
 .memory-lifecycle-fields small { margin-top: var(--space-2); color:var(--text-muted); font-size: var(--font-sm); line-height:1.35; }
 .memory-lifecycle-actions { display:flex; justify-content:flex-end; gap: var(--space-3); margin-top: var(--space-4); }
 .memory-lifecycle-actions button,.memory-cleanup-actions button { border:1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); background:transparent; color:var(--text-secondary); cursor:pointer; font-size: var(--font-sm); }

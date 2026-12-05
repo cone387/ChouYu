@@ -27,7 +27,7 @@
   width: 28px;
   height: 28px;
   place-items: center;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   background: color-mix(in srgb, var(--accent) 13%, transparent);
   color: var(--accent);
 }
@@ -61,7 +61,7 @@
 }
 
 .memory-candidate-copy p {
-  margin: 4px 0 2px;
+  margin: var(--space-2) 0 var(--space-1);
   color: var(--text-secondary);
   font-size: var(--font-sm);
   line-height: 1.45;
@@ -76,7 +76,7 @@
   display: flex;
   align-items: flex-start;
   gap: 5px;
-  margin: 6px 0 4px;
+  margin: var(--space-3) 0 var(--space-2);
   padding: 6px 7px;
   border-radius: 7px;
   background: var(--warning-bg);
@@ -90,21 +90,21 @@
   margin: 7px 0 5px;
   padding: 7px;
   border: 1px solid var(--warning-border);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   background: var(--bg-panel);
 }
 
 .memory-candidate-conflict-title {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: var(--space-3);
   margin-bottom: 5px;
 }
 
 .memory-candidate-conflict-title strong { color: var(--warning); font-size: var(--font-sm); }
 .memory-candidate-conflict-title span { padding: 0; background: transparent; color: var(--text-secondary); font-size: var(--font-sm); }
 .memory-candidate-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
-.memory-candidate-compare > div { min-width: 0; padding: 5px 6px; border-radius: 6px; background: var(--bg-secondary); }
+.memory-candidate-compare > div { min-width: 0; padding: 5px 6px; border-radius: var(--radius-md); background: var(--bg-secondary); }
 .memory-candidate-compare span { padding: 0; background: transparent; color: var(--text-muted); font-size: var(--font-sm); }
 .memory-candidate-compare p { margin: 3px 0 0; color: var(--text-primary); font-size: var(--font-sm); overflow-wrap: anywhere; }
 

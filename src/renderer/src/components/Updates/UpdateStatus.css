@@ -7,9 +7,9 @@
 .update-status-button {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-2);
   height: 26px;
-  padding: 0 6px;
+  padding: 0 var(--space-3);
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -25,7 +25,7 @@
 .update-status-about { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .update-status-detail { margin: 0; max-width: 340px; font-size: 12px; line-height: 1.6; color: var(--text-secondary); text-align: center; }
 @container workspace (max-width: 650px) {
-  .workspace-header:has(.update-status-compact) .workspace-search-trigger { left: 100px; transform: none; width: 28px; padding: 6px; }
+  .workspace-header:has(.update-status-compact) .workspace-search-trigger { left: 100px; transform: none; width: 28px; padding: var(--space-3); }
   .workspace-header:has(.update-status-compact) .workspace-search-trigger span,
   .workspace-header:has(.update-status-compact) .workspace-search-trigger kbd { display: none; }
 }

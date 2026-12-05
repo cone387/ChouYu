@@ -1,20 +1,20 @@
-.contact-analytics { padding: 20px; min-width: 0; }
+.contact-analytics { padding: var(--space-7); min-width: 0; }
 .agent-tabs { flex-wrap: wrap; }
-.contact-analytics header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.contact-analytics h3, .contact-analytics h4 { margin: 0 0 8px; }
+.contact-analytics header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-5); }
+.contact-analytics h3, .contact-analytics h4 { margin: 0 0 var(--space-4); }
 .contact-analytics header p, .usage-note, .usage-chart-detail { color: var(--text-secondary); font-size: 12px; margin: 6px 0 14px; }
-.usage-filters { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; margin: 16px 0; }
-.usage-filters label { display: grid; gap: 4px; min-width: 0; max-width: 240px; }
-.usage-filters select, .usage-filters input { min-width: 0; max-width: 100%; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border); border-radius: 6px; padding: 7px; font: inherit; }
-.usage-date, .usage-range, .usage-mode { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.usage-filters { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; margin: var(--space-6) 0; }
+.usage-filters label { display: grid; gap: var(--space-2); min-width: 0; max-width: 240px; }
+.usage-filters select, .usage-filters input { min-width: 0; max-width: 100%; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 7px; font: inherit; }
+.usage-date, .usage-range, .usage-mode { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
 .contact-analytics button[aria-pressed=true] { color: var(--accent); border-color: var(--accent); }
 .usage-summary { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; }
-.usage-summary > div { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+.usage-summary > div { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 10px; padding: var(--space-5); }
 .usage-summary span { display: block; color: var(--text-secondary); font-size: 12px; }
 .usage-summary strong { display: block; margin-top: 5px; font-size: 20px; font-variant-numeric: tabular-nums; }
 .contact-analytics h4 small { font-size: 11px; color: var(--text-secondary); font-weight: 400; }
 .usage-timeline, .usage-chart { border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin: 14px 0; }
-.usage-legend { display: flex; gap: 12px; flex-wrap: wrap; color: var(--text-secondary); font-size: 11px; }
+.usage-legend { display: flex; gap: var(--space-5); flex-wrap: wrap; color: var(--text-secondary); font-size: 11px; }
 .usage-timeline-axis { display: flex; justify-content: space-between; margin: 12px 0 5px 100px; font-size: 10px; color: var(--text-secondary); }
 .usage-timeline-row { display: grid; grid-template-columns: 90px minmax(0,1fr); gap: 10px; align-items: center; min-height: 42px; }
 .usage-timeline-row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
@@ -45,4 +45,4 @@
 .usage-table th:first-child, .usage-table td:first-child { text-align: left; min-width: 130px; max-width: 240px; white-space: normal; }
 .contact-analytics .usage-table button { border: 0; padding: 0; min-height: 28px; text-align: left; background: transparent; color: var(--accent); }
 .contact-analytics summary { cursor: pointer; color: var(--text-secondary); }
-@media(max-width:600px) { .contact-analytics { padding: 12px; } .usage-summary { grid-template-columns: repeat(2,minmax(0,1fr)); } .usage-summary strong { font-size: 17px; } .usage-timeline-row { grid-template-columns: 64px minmax(0,1fr); } .usage-timeline-axis { margin-left: 74px; } }
+@media(max-width:600px) { .contact-analytics { padding: var(--space-5); } .usage-summary { grid-template-columns: repeat(2,minmax(0,1fr)); } .usage-summary strong { font-size: 17px; } .usage-timeline-row { grid-template-columns: 64px minmax(0,1fr); } .usage-timeline-axis { margin-left: 74px; } }

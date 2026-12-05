@@ -1,23 +1,23 @@
 .contact-home { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; min-width: 0; }
 .contact-home > section { min-width: 0; }
-.contact-home h3 { font-size: 15px; margin: 0 0 12px; }
-.contact-home [data-home-pending] { display: grid; gap: 12px; }
+.contact-home h3 { font-size: 15px; margin: 0 0 var(--space-5); }
+.contact-home [data-home-pending] { display: grid; gap: var(--space-5); }
 .contact-home [data-home-pending] > h3 { margin-bottom: 0; }
-.contact-home .contact-interaction { width: 100%; box-sizing: border-box; padding: 16px; border: 1px solid var(--border); border-radius: 8px; }
+.contact-home .contact-interaction { width: 100%; box-sizing: border-box; padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-lg); }
 .contact-home .contact-interaction p { margin: 10px 0; }
 .contact-home .contact-home-tasks .topic-list-card { height: 100%; margin-bottom: 0; border-color: var(--border); background: var(--bg-secondary); }
 .contact-home-deliveries { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .contact-home-deliveries button { width: 100%; text-align: left; padding: 14px; }
-.contact-home-deliveries p { margin: 8px 0; line-height: 1.7; color: var(--text-secondary); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.contact-home-deliveries p { margin: var(--space-4) 0; line-height: 1.7; color: var(--text-secondary); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .contact-home-tasks { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(230px,100%),1fr)); gap: 10px; }
 .contact-home details > summary { cursor: pointer; color: var(--text-secondary); }
-.contacts-card-highlights { display: grid; gap: 6px; min-width: 0; font-size: 12px; line-height: 1.6; }
+.contacts-card-highlights { display: grid; gap: var(--space-3); min-width: 0; font-size: 12px; line-height: 1.6; }
 .contacts-card-highlights > :is(span, button) { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .contacts-card-highlights strong { margin-right: 5px; font-weight: 600; }
-.contacts-card-highlights > button { width: 100%; min-height: 36px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: var(--text-primary); text-align: left; font: inherit; cursor: pointer; }
+.contacts-card-highlights > button { width: 100%; min-height: 36px; padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); background: transparent; color: var(--text-primary); text-align: left; font: inherit; cursor: pointer; }
 .contacts-card-highlights > button:hover { background: var(--bg-secondary); }
 .contacts-card-highlights > button:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 2px; }
 .contacts-card-source-error { margin: 0; color: var(--text-secondary); overflow-wrap: anywhere; }
-.contacts-card-container:has(> .contacts-card-highlights) { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-primary); }
+.contacts-card-container:has(> .contacts-card-highlights) { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--bg-primary); }
 .contacts-card-container:has(> .contacts-card-highlights) > .contacts-card { height: auto; flex: 1; border: 0; background: transparent; }
 .contacts-card-container > .contacts-card-highlights { padding: 0 14px 14px; }

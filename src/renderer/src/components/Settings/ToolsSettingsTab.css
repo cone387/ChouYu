@@ -6,7 +6,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-5);
   margin-bottom: 10px;
   padding: 11px 12px;
   border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border));
@@ -35,7 +35,7 @@
   margin-bottom: 10px;
   padding: 7px 9px;
   border: 1px solid var(--warning-border);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   background: var(--warning-bg);
   color: var(--warning);
   font-size: var(--font-sm);
@@ -45,7 +45,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-5);
   margin-bottom: 10px;
   padding: 10px 12px;
   border: 1px solid var(--border);
@@ -60,7 +60,7 @@
 
 .tool-permission-card strong { color: var(--text-primary); font-size: var(--font-sm); }
 .tool-permission-card span { margin-top: 3px; color: var(--text-secondary); font-size: var(--font-sm); line-height: 1.45; }
-.tool-permission-card select { min-width: 112px; min-height: 34px; border: 1px solid var(--input-border); border-radius: 7px; padding: 6px 8px; background: var(--input-bg); color: var(--text-primary); font-size: var(--font-sm); }
+.tool-permission-card select { min-width: 112px; min-height: 34px; border: 1px solid var(--input-border); border-radius: 7px; padding: var(--space-3) var(--space-4); background: var(--input-bg); color: var(--text-primary); font-size: var(--font-sm); }
 
 .tool-settings-error {
   border-color: var(--error-border);
@@ -75,8 +75,8 @@
 .tool-settings-group h3 {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin: 0 0 6px;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
   color: var(--text-secondary);
   font-size: var(--font-sm);
   font-weight: 650;
@@ -87,7 +87,7 @@
   min-width: 17px;
   height: 17px;
   place-items: center;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   background: var(--hover-bg);
   color: var(--text-muted);
   font-size: var(--font-sm);
@@ -95,7 +95,7 @@
 
 .tool-settings-list {
   display: grid;
-  gap: 6px;
+  gap: var(--space-3);
 }
 
 .tool-catalog-card {
@@ -123,7 +123,7 @@
   height: 30px;
   flex: 0 0 auto;
   place-items: center;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   background: var(--hover-bg);
   color: var(--accent);
 }
@@ -139,7 +139,7 @@
 .tool-catalog-title {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-3);
 }
 
 .tool-catalog-title strong {
@@ -168,7 +168,7 @@
 .tool-catalog-meta {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-3);
   color: var(--text-muted);
   font-size: var(--font-sm);
 }
@@ -183,7 +183,7 @@
 
 .tool-toggle {
   flex: 0 0 auto;
-  margin-top: 4px;
+  margin-top: var(--space-2);
 }
 
 .tool-settings-empty {

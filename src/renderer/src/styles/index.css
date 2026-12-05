@@ -291,8 +291,8 @@ html, body, #root {
   position: absolute;
   background: var(--bg-panel);
   border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 8px 12px;
+  border-radius: var(--radius-xl);
+  padding: var(--space-4) var(--space-5);
   box-shadow: var(--shadow-sm);
   font-size: 12px;
   color: var(--text-primary);
@@ -312,7 +312,7 @@ html, body, #root {
 }
 
 .clipboard-bubble-text {
-  margin-bottom: 6px;
+  margin-bottom: var(--space-3);
   word-break: break-all;
   color: var(--text-secondary);
   line-height: 1.4;
@@ -320,13 +320,13 @@ html, body, #root {
 
 .clipboard-bubble-actions {
   display: flex;
-  gap: 4px;
+  gap: var(--space-2);
 }
 
 .clipboard-bubble-actions button {
   border: none;
   background: var(--hover-bg);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   padding: 3px 8px;
   font-size: 11px;
   color: var(--text-secondary);
@@ -343,7 +343,7 @@ html, body, #root {
   display: flex;
   max-width: 280px;
   align-items: flex-start;
-  gap: 8px;
+  gap: var(--space-4);
   border-color: var(--error-border);
   color: var(--error);
 }
