@@ -45,7 +45,8 @@ export default defineConfig({
         output: {
           manualChunks: {
             react: ['react', 'react-dom'],
-            markdown: ['react-markdown', 'remark-gfm']
+            markdown: ['react-markdown', 'remark-gfm'],
+            calendar: ['react-day-picker', 'lunar-typescript']
           }
         }
       }

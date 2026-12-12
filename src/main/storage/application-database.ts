@@ -32,6 +32,21 @@ export function openApplicationDatabase(directory: string): ApplicationDatabase 
       for (const row of db.prepare('SELECT id FROM sessions ORDER BY position').all() as { id: string }[]) conversations.saveSession(conversations.readSession(row.id)!)
       db.pragma('user_version = 2')
     })()
+    if ((db.pragma('user_version', { simple: true }) as number) < 3) db.transaction(() => {
+      db.exec(`CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(search_text, content='messages', content_rowid='rowid', tokenize='trigram');
+        CREATE TRIGGER IF NOT EXISTS messages_fts_ai AFTER INSERT ON messages BEGIN
+          INSERT INTO messages_fts(rowid, search_text) VALUES (new.rowid, new.search_text);
+        END;
+        CREATE TRIGGER IF NOT EXISTS messages_fts_ad AFTER DELETE ON messages BEGIN
+          INSERT INTO messages_fts(messages_fts, rowid, search_text) VALUES('delete', old.rowid, old.search_text);
+        END;
+        CREATE TRIGGER IF NOT EXISTS messages_fts_au AFTER UPDATE OF search_text ON messages BEGIN
+          INSERT INTO messages_fts(messages_fts, rowid, search_text) VALUES('delete', old.rowid, old.search_text);
+          INSERT INTO messages_fts(rowid, search_text) VALUES (new.rowid, new.search_text);
+        END;`)
+      db.exec("INSERT INTO messages_fts(messages_fts) VALUES('rebuild')")
+      db.pragma('user_version = 3')
+    })()
     let backingUp: Promise<void> | null = null
     let closing = false
     return { db, metadata, conversations, notice, filename,

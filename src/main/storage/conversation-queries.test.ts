@@ -42,7 +42,7 @@ it('migrates search/projections atomically and retries a failed version-one upgr
   const app = fixture(), filename = app.filename
   app.conversations.saveSession(session()); await app.close()
   const old = new Database(filename)
-  old.exec("ALTER TABLE sessions DROP COLUMN projection; ALTER TABLE messages DROP COLUMN search_text; PRAGMA user_version=1; CREATE TRIGGER fail BEFORE UPDATE ON messages BEGIN SELECT RAISE(ABORT,'upgrade locked'); END")
+  old.exec("DROP TRIGGER IF EXISTS messages_fts_ai; DROP TRIGGER IF EXISTS messages_fts_ad; DROP TRIGGER IF EXISTS messages_fts_au; DROP TABLE IF EXISTS messages_fts; ALTER TABLE sessions DROP COLUMN projection; ALTER TABLE messages DROP COLUMN search_text; PRAGMA user_version=1; CREATE TRIGGER fail BEFORE UPDATE ON messages BEGIN SELECT RAISE(ABORT,'upgrade locked'); END")
   old.close()
   expect(() => openApplicationDatabase(path.dirname(filename))).toThrow('upgrade locked')
   const preserved = new Database(filename)
@@ -51,8 +51,31 @@ it('migrates search/projections atomically and retries a failed version-one upgr
   preserved.exec('DROP TRIGGER fail'); preserved.close()
   const upgraded = openApplicationDatabase(path.dirname(filename))
   try {
-    expect(upgraded.db.pragma('user_version', { simple: true })).toBe(2)
+    expect(upgraded.db.pragma('user_version', { simple: true })).toBe(3)
     expect(upgraded.conversations.search('历史3')).toHaveLength(1)
     expect(upgraded.conversations.readSession('s')).toEqual(session())
   } finally { await upgraded.close() }
+})
+
+it('keeps FTS5 trigram index synced across inserts, edits, deletes and literal syntax characters', () => {
+  const app = fixture()
+  const s: ChatSession = {
+    id: 'fts', title: 'Trigram Test', characterId: 'a', createdAt: 1, updatedAt: 1,
+    messages: [
+      { id: 'm1', role: 'user', content: '排查 "needle-99-499" OR foo* 登录失败原因', timestamp: 1 },
+      { id: 'm2', role: 'assistant', content: '建议检查数据库连接池超时设置', timestamp: 2 }
+    ]
+  }
+  app.conversations.saveSession(s)
+  for (const query of ['"needle-99-499"', 'OR foo*', '登录失败', '连接池超时', 'Trigram Test']) {
+    expect(app.conversations.search(query).map(r => r.id), query).toEqual(['fts'])
+  }
+  // Editing a message updates the FTS5 index so old terms stop matching and new terms match.
+  s.messages[0].content = '已修复网关超时问题'
+  app.conversations.saveSession(s)
+  expect(app.conversations.search('needle-99-499')).toEqual([])
+  expect(app.conversations.search('已修复网关').map(r => r.id)).toEqual(['fts'])
+  // Deleting a session cleans up its FTS5 entries.
+  app.conversations.deleteSession('fts')
+  expect(app.conversations.search('已修复网关')).toEqual([])
 })

@@ -37,13 +37,31 @@ export class ConversationRepository {
     return row ? JSON.parse(row.value) : undefined
   }
   search(query: string): ChatSessionSummary[] {
+    const trimmed = query.trim()
     // SQLite LIKE/NOCASE do not share JavaScript's Unicode /iu substring semantics.
     this.db.function('chouyu_text_match', { deterministic: true }, (value: unknown) => Number(Boolean(findTextMatch(String(value), query))))
-    const rows = this.db.prepare(`SELECT s.projection,
-      (SELECT m.search_text FROM messages m WHERE m.session_id=s.id AND chouyu_text_match(m.search_text) ORDER BY m.position LIMIT 1) AS match
-      FROM sessions s WHERE chouyu_text_match(json_extract(s.value,'$.title')) OR EXISTS
-      (SELECT 1 FROM messages m WHERE m.session_id=s.id AND chouyu_text_match(m.search_text)) ORDER BY s.position`)
-      .all() as { projection: string; match: string | null }[]
+    // Trigram FTS5 accelerates >=3-char ASCII/CJK substring queries by orders of magnitude,
+    // while chouyu_text_match still verifies exact Unicode /iu semantics on the narrow candidate set.
+    const canUseTrigram = [...trimmed].length >= 3 && /^[\x20-\x7e\u4e00-\u9fff\u3000-\u303f\uff00-\uffef\s]+$/u.test(trimmed)
+    const ftsQuery = canUseTrigram ? `"${trimmed.replace(/"/g, '""')}"` : ''
+    const rows = canUseTrigram
+      ? this.db.prepare(`WITH hits AS (
+          SELECT m.session_id, m.search_text, ROW_NUMBER() OVER (PARTITION BY m.session_id ORDER BY m.position) AS rn
+          FROM messages_fts f JOIN messages m ON m.rowid=f.rowid
+          WHERE messages_fts MATCH ? AND chouyu_text_match(m.search_text)
+        )
+        SELECT s.projection, h.search_text AS match
+        FROM sessions s LEFT JOIN hits h ON h.session_id=s.id AND h.rn=1
+        WHERE h.session_id IS NOT NULL OR chouyu_text_match(json_extract(s.value,'$.title'))
+        ORDER BY s.position`).all(ftsQuery) as { projection: string; match: string | null }[]
+      : this.db.prepare(`WITH hits AS (
+          SELECT m.session_id, m.search_text, ROW_NUMBER() OVER (PARTITION BY m.session_id ORDER BY m.position) AS rn
+          FROM messages m WHERE chouyu_text_match(m.search_text)
+        )
+        SELECT s.projection, h.search_text AS match
+        FROM sessions s LEFT JOIN hits h ON h.session_id=s.id AND h.rn=1
+        WHERE h.session_id IS NOT NULL OR chouyu_text_match(json_extract(s.value,'$.title'))
+        ORDER BY s.position`).all() as { projection: string; match: string | null }[]
     return rows.map(row => { const { summary } = JSON.parse(row.projection) as ConversationProjection
       return { ...summary, preview: row.match === null ? summary.preview : searchExcerpt(row.match, query) } })
   }

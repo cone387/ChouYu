@@ -3,10 +3,8 @@ import { useWorkspaceOverlays } from './useWorkspaceOverlays'
 import { useWorkspaceNavigation } from './useWorkspaceNavigation'
 import ChatPanel from '../ChatPanel/ChatPanel'
 import type { AgentFocusRequest } from '../../../../shared/agents'
-import { useState, useRef, useEffect, useCallback, useMemo } from 'react'
-import GlobalSearch, { type SearchSnapshot } from './GlobalSearch'
-import Journal from '../Journal/Journal'
-import TasksView from '../Tasks/TasksView'
+import { lazy, Suspense, useState, useRef, useEffect, useCallback, useMemo } from 'react'
+import type { SearchSnapshot } from './GlobalSearch'
 import type { TaskConversionDraft } from '../Tasks/taskNavigation'
 import WorkspaceNav, { type WorkspacePage } from './WorkspaceNav'
 import WorkspaceHeader from './WorkspaceHeader'
@@ -15,13 +13,17 @@ import { getWorkspaceGeometry, type WorkspaceMode } from '../../core/workspace-s
 import ContactWorkToolbar from '../ChatPanel/ContactWorkToolbar'
 
 import type { AgentDiscussion } from '../Contacts/agentDiscussion'
-import Settings from '../Settings/Settings'
 import ConversationSidebar from '../ConversationSidebar/ConversationSidebar'
-import ContactsView from '../Contacts/ContactsView'
-import DashboardView from '../Dashboard/DashboardView'
 import ToolApprovalDialog from '../ToolApproval/ToolApprovalDialog'
-import MemorySettingsTab from '../Settings/MemorySettingsTab'
 import type { ToolApprovalRequest, ToolExecutionEvent } from '../../../../shared/tools'
+
+const GlobalSearch = lazy(() => import('./GlobalSearch'))
+const Journal = lazy(() => import('../Journal/Journal'))
+const TasksView = lazy(() => import('../Tasks/TasksView'))
+const Settings = lazy(() => import('../Settings/Settings'))
+const ContactsView = lazy(() => import('../Contacts/ContactsView'))
+const DashboardView = lazy(() => import('../Dashboard/DashboardView'))
+const MemorySettingsTab = lazy(() => import('../Settings/MemorySettingsTab'))
 import type { MemoryConflictAction, MemoryFeedbackValue, MemoryRecord } from '../../../../shared/memory'
 import { isAIConfigured } from '../../../../shared/config'
 
@@ -536,46 +538,46 @@ export default function Workspace({ visible, position, onPositionChange, petStat
             handleModelChange, onScreenshot, onScrollScreenshot, plugins, pluginCommands,
             activePluginForInput, setActivePluginForInput, pendingAttachment, onPendingAttachmentConsumed, inputHistory
           }} />
-          {showContactDetail && visible && isChat && <ContactsView active config={config} detailOnly
+          {showContactDetail && visible && isChat && <Suspense fallback={null}><ContactsView active config={config} detailOnly
             focusCharacterId={contactsFocusId} onFocusConsumed={clearContactsFocus} onDismiss={closeContactDetail}
             onOpenChat={(characterId) => { void openCharacterChat(characterId) }}
-            onDeleted={handleCharactersDeleted} />}
+            onDeleted={handleCharactersDeleted} /></Suspense>}
         </div>
         <section className="workspace-page workspace-memory" hidden={!showMemoryWorkspace} aria-label="记忆工作区">
           {visitedPages.memory && <>
             <div className="memory-workspace-content">
-              <MemorySettingsTab workspace active={visible && showMemoryWorkspace}
+              <Suspense fallback={null}><MemorySettingsTab workspace active={visible && showMemoryWorkspace}
                 enabled={config.memoryEnabled} onEnabledChange={enabled => { void saveMemoryWorkspaceConfig({ memoryEnabled: enabled }) }}
-                config={config} onSaveConfig={saveMemoryWorkspaceConfig} focusMemoryId={memoryCorrectionId || undefined} />
+                config={config} onSaveConfig={saveMemoryWorkspaceConfig} focusMemoryId={memoryCorrectionId || undefined} /></Suspense>
             </div>
           </>}
         </section>
         <section className="workspace-page workspace-dashboard" hidden={activePage !== 'dashboard'} aria-label="看板工作区">
-          {visitedPages.dashboard && <DashboardView active={visible && activePage === 'dashboard'} config={config}
+          {visitedPages.dashboard && <Suspense fallback={null}><DashboardView active={visible && activePage === 'dashboard'} config={config}
             onNavigate={page => { void navigate(page) }}
             onOpenChat={characterId => { void openCharacterChat(characterId).catch(error => setNavigationError(error.message)) }}
-            onDeleted={handleCharactersDeleted} />}
+            onDeleted={handleCharactersDeleted} /></Suspense>}
         </section>
         <section className="workspace-page workspace-contacts" hidden={activePage !== 'contacts'} aria-label="通讯录工作区">
-          {visitedPages.contacts && <ContactsView active={visible && activePage === 'contacts'} config={config} focusCharacterId={contactsFocusId} onFocusConsumed={clearContactsFocus}
+          {visitedPages.contacts && <Suspense fallback={null}><ContactsView active={visible && activePage === 'contacts'} config={config} focusCharacterId={contactsFocusId} onFocusConsumed={clearContactsFocus}
             onOpenChat={(characterId) => { void openCharacterChat(characterId) }}
-            onDeleted={handleCharactersDeleted} />}
+            onDeleted={handleCharactersDeleted} /></Suspense>}
         </section>
         <section className="workspace-page workspace-journal" hidden={activePage !== 'journal'} aria-label="活动工作区">
           {visitedPages.journal && <>
-            <Journal active={visible && activePage === 'journal'} searchRequest={journalSearch} />
+            <Suspense fallback={null}><Journal active={visible && activePage === 'journal'} searchRequest={journalSearch} /></Suspense>
           </>}
         </section>
         <section className="workspace-page workspace-tasks" hidden={activePage !== 'tasks'} aria-label="任务工作区">
           {visitedPages.tasks && <>
-            <TasksView active={visible && activePage === 'tasks'} focusTaskId={taskFocusId} searchRequest={taskSearchRequest} taskOpenRequest={taskOpenRequest} conversionRequest={taskConversionRequest} onRequestConsumed={() => { setTaskOpenRequest(undefined); setTaskConversionRequest(undefined) }} onOpenChat={async id => { await selectSession(id); navigate('chat') }} />
+            <Suspense fallback={null}><TasksView active={visible && activePage === 'tasks'} focusTaskId={taskFocusId} searchRequest={taskSearchRequest} taskOpenRequest={taskOpenRequest} conversionRequest={taskConversionRequest} onRequestConsumed={() => { setTaskOpenRequest(undefined); setTaskConversionRequest(undefined) }} onOpenChat={async id => { await selectSession(id); navigate('chat') }} /></Suspense>
           </>}
         </section>
         <section className="workspace-page workspace-settings" hidden={!showSettings} aria-label="设置工作区">
           {visitedPages.settings && <>
             {returnToken && <button type="button" data-contact-return onClick={() => void restoreContactOrigin()}>返回原联系人事项</button>}
-            <Settings active={visible && showSettings} onClose={() => returnToken ? void restoreContactOrigin() : navigate('chat')} petVisible={petVisible} onPetVisibleChange={onPetVisibleChange}
-              onOpenMemoryWorkspace={() => openMemoryWorkspace()} onOpenJournalWorkspace={() => navigate('journal')} embedded />
+            <Suspense fallback={null}><Settings active={visible && showSettings} onClose={() => returnToken ? void restoreContactOrigin() : navigate('chat')} petVisible={petVisible} onPetVisibleChange={onPetVisibleChange}
+              onOpenMemoryWorkspace={() => openMemoryWorkspace()} onOpenJournalWorkspace={() => navigate('journal')} embedded /></Suspense>
           </>}
         </section>
       </div>
@@ -591,10 +593,10 @@ export default function Workspace({ visible, position, onPositionChange, petStat
       {visible && panelReady && toolApprovalRequest && <ToolApprovalDialog request={toolApprovalRequest} onResolve={resolveToolApproval} />}
       {navigationError && <div className="memory-candidate-error" role="alert">{navigationError}<button type="button" onClick={() => setNavigationError('')}>关闭</button></div>}
       {[...parkedTasks.map(item => ({ task: item.task, parked: true })), ...(linkedTask ? [{ task: linkedTask, parked: false }] : [])].map(({ task, parked }) => <ContactWorkToolbar key={`${task.characterId}:${task.focus?.nonce ?? task.nonce}`} standalone suspended={parked || !visible} characterId={task.characterId} name={task.name} initialTab={task.initialTab ?? 'work'} focusRequest={task.focus} deliveryFocus={task.deliveryFocus} onReturn={!parked && returnToken ? () => void restoreContactOrigin() : undefined} onClose={() => { if (!parked) { if (returnToken) void restoreContactOrigin(); else setLinkedTask(null) } }} onChat={() => { void openCharacterChat(task.characterId).catch(error => setNavigationError(error.message)) }} />)}
-      {showGlobalSearch && visible && <GlobalSearch searchHotkey={config.searchHotkey} onContact={id => { setContactsFocusId(id); navigate('contacts') }} onTask={(id, done, query) => { setTaskFocusId(id); setTaskSearchRequest({ id, done, query, nonce: Date.now() }); navigate('tasks') }} snapshot={searchSnapshot} onClose={() => setShowGlobalSearch(false)}
+      {showGlobalSearch && visible && <Suspense fallback={null}><GlobalSearch searchHotkey={config.searchHotkey} onContact={id => { setContactsFocusId(id); navigate('contacts') }} onTask={(id, done, query) => { setTaskFocusId(id); setTaskSearchRequest({ id, done, query, nonce: Date.now() }); navigate('tasks') }} snapshot={searchSnapshot} onClose={() => setShowGlobalSearch(false)}
         onSession={async (id, query) => { await selectSession(id); navigate('chat'); setNarrowSessionsOpen(false); setMessageSearchQuery(query); setShowMessageSearch(true) }}
         onMemory={openMemoryWorkspace}
-        onJournal={(date, query, sourceId) => { setJournalSearch({ date, query, sourceId, id: Date.now() }); navigate('journal') }} />}
+        onJournal={(date, query, sourceId) => { setJournalSearch({ date, query, sourceId, id: Date.now() }); navigate('journal') }} /></Suspense>}
     </div>
   )
 }

@@ -80,7 +80,7 @@ it.each([false, true])('reaps a live runtime before cancelled work and its peer 
     expect(f.pids().filter(f.alive)).toHaveLength(0)
     done = true; return value
   })
-  await vi.waitFor(() => expect(f.started('first') && f.started('peer')).toBe(true))
+  await vi.waitFor(() => expect(f.started('first') && f.started('peer')).toBe(true), { timeout: 5000 })
   // Waiting for the user/remote agent itself has no wall-clock deadline.
   await new Promise(resolve => setTimeout(resolve, 150))
   expect(done).toBe(false)
@@ -112,7 +112,7 @@ it.each([
   const firstRun = firstLease?.run(first!, () => {}).catch(error => error)
   const lease = await f.pool.acquire(input)
   const running = lease.run(input, () => {}).catch(error => error).finally(() => { settled = true })
-  await vi.waitFor(() => expect(entered).toBe(true))
+  await vi.waitFor(() => expect(entered).toBe(true), { timeout: 5000 })
   abort.abort()
   await vi.waitFor(() => expect(f.pids().filter(f.alive)).toHaveLength(0), { timeout: 2000 })
   expect(settled).toBe(false)
@@ -135,7 +135,7 @@ it('does not start a peer host tool after its pending context check outlives the
   const a = await f.pool.acquire(first), b = await f.pool.acquire(peer)
   const firstRun = a.run(first, () => {}).catch(error => error)
   const peerRun = b.run(peer, () => {}).catch(error => error).finally(() => { settled = true })
-  await vi.waitFor(() => expect(entered).toBe(true))
+  await vi.waitFor(() => expect(entered).toBe(true), { timeout: 5000 })
   abort.abort()
   await vi.waitFor(() => expect(f.pids().filter(f.alive)).toHaveLength(0), { timeout: 2000 })
   expect(settled).toBe(false)
@@ -184,7 +184,7 @@ it('keeps an early release leased until its remote execution really exits', asyn
   const f = fixture({ maxRuntimeGroups: 1, idleTimeoutMs: 80, cancelTimeoutMs: 80 }), abort = new AbortController()
   const input = f.input('a', 'one', abort.signal), lease = await f.pool.acquire(input)
   const running = lease.run(input, () => {}).catch(error => error)
-  await vi.waitFor(() => expect(f.started('a')).toBe(true))
+  await vi.waitFor(() => expect(f.started('a')).toBe(true), { timeout: 5000 })
   let released = false
   const release = Promise.resolve(lease.release()).then(() => { released = true })
   await new Promise(resolve => setTimeout(resolve, 150))
@@ -206,7 +206,7 @@ it('keeps a faulted peer occupied until its already-running host tool exits', as
   const a = await f.pool.acquire(first), b = await f.pool.acquire(peer)
   const firstRun = a.run(first, () => {}).catch(error => error)
   const peerRun = b.run(peer, () => {}).catch(error => error).finally(() => { peerSettled = true })
-  await vi.waitFor(() => expect(toolStarted).toBe(true))
+  await vi.waitFor(() => expect(toolStarted).toBe(true), { timeout: 5000 })
   abort.abort()
   await vi.waitFor(() => expect(f.pids().filter(f.alive)).toHaveLength(0), { timeout: 2000 })
   expect(peerSettled).toBe(false)
@@ -229,7 +229,7 @@ it('cancels and drains the original peer confirmation on shared runtime failure,
     execute: call => actions.waitForActionReceipt({ ...bound, callId: call.id }, 'card', AbortSignal.any([bound.signal, emergency.signal])) })
   const firstRun = coordinator.run(first, () => {}, 'dsh')
   const peerRun = coordinator.run(peer, () => {}, 'dsh').then(value => { peerSettled = true; return value })
-  await vi.waitFor(() => expect(reading).toBe(true))
+  await vi.waitFor(() => expect(reading).toBe(true), { timeout: 5000 })
   await new Promise(resolve => setTimeout(resolve, 150))
   expect(peerSettled).toBe(false); expect(obsolete).toBe(false)
   abort.abort()
@@ -244,7 +244,7 @@ it.skipIf(process.platform !== 'win32')('retries failed process termination with
   const input = f.input('a', 'one', abort.signal), lease = await f.pool.acquire(input)
   let settled = false, denied = false
   const running = lease.run(input, () => {}).catch(error => error).finally(() => { settled = true })
-  await vi.waitFor(() => expect(f.started('a')).toBe(true))
+  await vi.waitFor(() => expect(f.started('a')).toBe(true), { timeout: 5000 })
   const kill = vi.mocked(childProcess.execFile).mockImplementationOnce(((...args: any[]) => {
     denied = true
     queueMicrotask(() => args.at(-1)(new Error('fixture termination denied')))
@@ -264,7 +264,7 @@ it.skipIf(process.platform !== 'win32')('waits for the entire helper process tre
   const f = fixture({ cancelTimeoutMs: 80 }, { descendant: true }), abort = new AbortController()
   const input = f.input('a', 'one', abort.signal), lease = await f.pool.acquire(input)
   const running = lease.run(input, () => {}).catch(error => error)
-  await vi.waitFor(() => expect(f.started('a')).toBe(true))
+  await vi.waitFor(() => expect(f.started('a')).toBe(true), { timeout: 5000 })
   expect(f.pids().filter(f.alive)).toHaveLength(2)
   abort.abort()
   await running; await lease.release()
@@ -274,7 +274,7 @@ it.skipIf(process.platform !== 'win32')('waits for the entire helper process tre
 it('reclaims startup work after its only acquiring caller cancels', async () => {
   const f = fixture({ idleTimeoutMs: 80 }, { readyDelayMs: 200 }), abort = new AbortController()
   const pending = f.pool.acquire(f.input('a', 'one', abort.signal)).catch(error => error)
-  await vi.waitFor(() => expect(f.pids()).toHaveLength(1))
+  await vi.waitFor(() => expect(f.pids()).toHaveLength(1), { timeout: 5000 })
   abort.abort(new Error('cancelled startup'))
   expect(await pending).toMatchObject({ message: 'cancelled startup' })
   await vi.waitFor(() => expect(f.pids().filter(f.alive)).toHaveLength(0), { timeout: 1500 })

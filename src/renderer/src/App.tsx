@@ -1,10 +1,10 @@
 import type { TaskConversionDraft, TaskNavigation } from './components/Tasks/taskNavigation'
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { lazy, Suspense, useState, useEffect, useCallback, useRef } from 'react'
 import StorageNotice from './components/StorageNotice/StorageNotice'
 import Pet from './components/Pet/Pet'
 import Workspace from './components/Workspace/Workspace'
 import type { WorkspacePage } from './components/Workspace/WorkspaceNav'
-import ScreenCapture from './components/ScreenCapture/ScreenCapture'
+const ScreenCapture = lazy(() => import('./components/ScreenCapture/ScreenCapture'))
 import { AppConfig, PetState } from './shared/types'
 import { DEFAULT_CONFIG, PANEL_WIDTH } from './shared/constants'
 import { proactiveEngine } from './core/proactive'
@@ -592,15 +592,17 @@ function App() {
         />
       )}
       {screenshotImage && (
-        <ScreenCapture
-          imageDataUrl={screenshotImage}
-          mode={captureMode}
-          busy={scrollCaptureBusy}
-          progress={scrollCaptureProgress}
-          onCapture={handleScreenshotCapture}
-          onScrollCapture={handleScrollCapture}
-          onCancel={handleScreenshotCancel}
-        />
+        <Suspense fallback={null}>
+          <ScreenCapture
+            imageDataUrl={screenshotImage}
+            mode={captureMode}
+            busy={scrollCaptureBusy}
+            progress={scrollCaptureProgress}
+            onCapture={handleScreenshotCapture}
+            onScrollCapture={handleScrollCapture}
+            onCancel={handleScreenshotCancel}
+          />
+        </Suspense>
       )}
     </div>
   )

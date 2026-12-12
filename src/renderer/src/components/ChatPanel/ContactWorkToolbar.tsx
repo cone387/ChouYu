@@ -1,9 +1,10 @@
 import ContactPending from './ContactPending'
 import ContactCurrentTask from './ContactCurrentTask'
-import { useEffect, useId, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useId, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { activatePanel } from '../../core/panel-layer'
-import { CONTACT_TABS, ContactAgentPanel, type ContactAgentTab } from '../Contacts/ContactAgentPanel'
+import { CONTACT_TABS, type ContactAgentTab } from '../Contacts/contactAgentTabs'
+const ContactAgentPanel = lazy(() => import('../Contacts/ContactAgentPanel').then(module => ({ default: module.ContactAgentPanel })))
 import TaskIcon, { type IconName } from '../Tasks/TaskIcon'
 import './ContactWorkToolbar.css'
 import type { AgentFocusRequest } from '../../../../shared/agents'
@@ -152,7 +153,7 @@ export default function ContactWorkToolbar({ characterId, name, onClose, onChat,
       <div className="contact-work-sheet-content" ref={content}>
         {/* Keep the inline strip stable; hidden chat details still unmount so
             their nested body portals and subscriptions cannot outlive it. */}
-        {(!suspended || standalone) && <ContactAgentPanel visible={open && !suspended} characterId={characterId} name={name} profile={profile} deliveryFocus={deliveryFocus} analyticsReset={analyticsReset} compact selectedTab={tab} onTabChange={select} focusRequest={taskFocus ?? focusRequest} onDiscuss={onDiscuss ? reference => { onDiscuss(reference); close() } : undefined} onChat={() => { close(); onChat?.() }} />}
+        {(!suspended || standalone) && <Suspense fallback={<p role="status">正在加载联系人工作台…</p>}><ContactAgentPanel visible={open && !suspended} characterId={characterId} name={name} profile={profile} deliveryFocus={deliveryFocus} analyticsReset={analyticsReset} compact selectedTab={tab} onTabChange={select} focusRequest={taskFocus ?? focusRequest} onDiscuss={onDiscuss ? reference => { onDiscuss(reference); close() } : undefined} onChat={() => { close(); onChat?.() }} /></Suspense>}
       </div>
       {(['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'] as const).map(edge => <div key={edge} className={`contact-work-resize contact-work-resize-${edge}`} data-resize-edge={edge} aria-label={`调整窗口大小 ${edge}`} role="separator" tabIndex={0}
         onPointerDown={event => beginGesture(event, edge)} onPointerMove={moveGesture} onPointerUp={endGesture} onPointerCancel={endGesture} onLostPointerCapture={endGesture}
