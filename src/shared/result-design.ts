@@ -35,7 +35,7 @@ export interface ResultDesignAPI {
 }
 export type DesignEnvironment = { version: string; font: string; tokens: Record<string, string>; width: number; height: number; theme: 'light'|'dark' }
 export type PreviewAction = { kind: 'click'; target: string } | { kind: 'scroll'; y: number } | {kind:'scroll';fraction:number} | { kind: 'key'; key: 'Tab'|'Enter'|'Escape'|'ArrowDown'|'ArrowUp' }
-export type PreviewObservation = DesignObservation & { imageUrl: string; controls: { id: string; label: string }[]; contentIntact?:boolean; reachedSections?:string[]; scroll?:{y:number;maxY:number} }
+export type PreviewObservation = DesignObservation & { imageUrl: string; controls: { id: string; label: string; targets?: string[] }[]; contentIntact?:boolean; reachedSections?:string[]; scroll?:{y:number;maxY:number} }
 
 export const designHash = (value: unknown) => bytesToHex(sha256(new TextEncoder().encode(JSON.stringify(value))))
 export const taskKey = (task: ResultTaskRef) => JSON.stringify([task.domain, task.ownerId, task.taskId])

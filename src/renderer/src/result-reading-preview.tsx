@@ -1,4 +1,5 @@
 import { createRoot } from 'react-dom/client'
+import './styles/tokens.css'
 import ResultA2uiReader from './components/Contacts/ResultA2uiReader'
 import type { ResultSourceSnapshot } from '../../shared/result-design'
 import type { ResultReadingLayout } from '../../shared/result-reading-layout'

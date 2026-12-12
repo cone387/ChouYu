@@ -98,3 +98,67 @@ it('accepts intact chapter tabs only after actual navigation reaches every secti
   expect(store.designs.view(source.ref).active).toBeDefined();expect(images).toBe(9)
   expect(store.db.prepare('SELECT * FROM result_design_reads').all()).toHaveLength(2)
 })
+it('prioritizes controls targeting unreached sections when publishing composable A2UI groups', async () => {
+  const store = new ContactTaskStore(':memory:'); stores.push(store)
+  const source = sourceSnapshot({ domain: 'contact', ownerId: 'a', taskId: 'composed' }, '1', '组合报告', [
+    { id: 'verdict', title: '结论', body: '结论正文', sources: [] },
+    { id: 'tab1', title: '方案一', body: '方案一正文', sources: [] },
+    { id: 'tab2', title: '方案二', body: '方案二正文', sources: [] },
+    { id: 'appendix', title: '依据', body: '依据正文', sources: [] }
+  ], [])
+  const a2ui = {
+    kind: 'report' as const,
+    sections: [
+      { id: 'verdict', treatment: 'emphasis' as const },
+      { id: 'tab1', treatment: 'body' as const },
+      { id: 'tab2', treatment: 'body' as const },
+      { id: 'appendix', treatment: 'body' as const }
+    ],
+    groups: [
+      { layout: 'stack' as const, sections: ['verdict'] },
+      { layout: 'tabs' as const, title: '备选方案', sections: ['tab1', 'tab2'] },
+      { layout: 'disclosure' as const, title: '支撑依据', sections: ['appendix'] }
+    ]
+  }
+  const job = store.designs.claim(store.designs.accept(source, 'result-ui-v1').requestId, 'run')
+  const clicked: string[] = []
+  let calls = 0
+  await runResultDesign(job, {
+    store: store.designs,
+    source: { read: async () => source, latest: async () => source, assertCurrent: async () => {} },
+    model: async () => ({ requestId: `call-${++calls}`, text: calls === 1 ? JSON.stringify({ title: '组合报告', a2ui }) : JSON.stringify({ accepted: true, feedback: '组合布局完整可读' }) }),
+    preview: {
+      open: async input => {
+        let tab = 'tab1', disclosed = false
+        const inspect = async () => {
+          const reached = ['verdict', tab, ...(disclosed ? ['appendix'] : [])]
+          return {
+            ...input.environment, screenshotId: `${tab}-${disclosed}`, imageUrl: 'data:image/png;base64,image',
+            contentComplete: reached.length === 4, contentIntact: true, reachedSections: reached, interactionsPassed: true, errors: [],
+            controls: [
+              { id: '0', label: '目录' },
+              { id: '1', label: '方案一', targets: ['tab1'] },
+              { id: '2', label: '方案二', targets: ['tab2'] },
+              { id: '3', label: '支撑依据', targets: ['appendix'] }
+            ]
+          }
+        }
+        return {
+          inspect,
+          act: async action => {
+            if (action.kind === 'click') {
+              clicked.push(action.target)
+              if (action.target === '2') tab = 'tab2'
+              if (action.target === '3') disclosed = true
+            }
+            return inspect()
+          },
+          close: async () => {}
+        }
+      }
+    }
+  }, new AbortController().signal)
+  expect(store.designs.view(source.ref).active?.code.a2ui).toEqual(a2ui)
+  // Must click only the controls targeting unreached sections ('2' and '3'), skipping redundant '0'/'1'.
+  expect(clicked).toEqual(['2', '3', '2', '3', '2', '3', '2', '3'])
+})

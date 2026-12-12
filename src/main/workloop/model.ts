@@ -97,24 +97,45 @@ export function createWorkModel(context: {
         if (method !== 'readMaterial') throw new Error('后台资料工具操作无效。')
         return request('readMaterial', owner, [{ query: '', topicId: run.topic_id || undefined }, reference, args[2] as number | undefined])
       } })
+      const fullContextRefs = new Set<string>()
+      const contextRefKey = (ref?: { kind?: string; id?: string; version?: number }) =>
+        ref?.kind && ref.id !== undefined && ref.version !== undefined ? `${ref.kind}:${ref.id}:${ref.version}` : ''
       const executionEnabled = options?.tools !== false && options?.tools !== 'context' && identity.skillToolsEnabled
       const tools = options?.tools !== false ? { definitions: [...(run.topic_id ? taskContextTools : []), ...(executionEnabled ? [...skillRuntime.definitions, ...materialTools] : [])], execute: withMaterialReferenceRepair(async (call: import('../../shared/tools').AIToolCall) => {
         signal.throwIfAborted(); store.assertLive(run.id)
         store.recovery.assertRun(run.character_id, run.topic_id, run.id)
         store.endings.assertRun(run.id)
         if (call.name === 'search_task_context' || call.name === 'read_task_context') {
-          let result: object
+          let result: Record<string, unknown>
+          let alreadyReturnedInFull = false
           try {
             let args: any
             try { args = JSON.parse(call.arguments) } catch { throw new TaskContextInputError('回查参数必须是有效 JSON。') }
-            result = call.name === 'search_task_context' ? taskContext.search(args) : taskContext.read({ ref: args, offset: args?.offset })
+            if (call.name === 'search_task_context') {
+              const found = taskContext.search(args)
+              for (const item of found.items) {
+                if (!item.truncated) fullContextRefs.add(contextRefKey(item.ref))
+              }
+              result = found
+            } else {
+              const read = taskContext.read({ ref: args, offset: args?.offset })
+              const key = contextRefKey(read.ref)
+              alreadyReturnedInFull = (args?.offset ?? 0) === 0 && Boolean(key && fullContextRefs.has(key))
+              if (read.offset === 0 && read.nextOffset === undefined && key) fullContextRefs.add(key)
+              result = read
+            }
           } catch (error) {
             if (!(error instanceof TaskContextInputError)) throw error
             result = { error: { code: 'invalid_task_context_request', message: error.message }, instruction: '本次未取得内容。使用真实目录或检索结果中的 kind/id/version，不猜测或改写引用；按错误说明纠正参数。' }
           }
           signal.throwIfAborted(); store.assertLive(run.id)
           const remainingResponses = Math.max(0, MAX_TOOL_ROUNDS - modelRound - 1)
-          return JSON.stringify({ ...result, remainingResponses, ...(remainingResponses <= 1 ? { nextAction: '下一次必须按当前输出协议给出最终回复，不再调用工具。根据已读取内容形成计划或交付，证据不足之处如实说明，不编造。' } : {}) })
+          const nextAction = remainingResponses <= 1
+            ? '这是最后一次回复机会，严禁再调用任何工具（再次调用将触及安全上限导致失败）。请立即按当前输出协议直接返回最终完整 JSON 或正文，证据不足之处如实说明，不编造。'
+            : alreadyReturnedInFull
+              ? '该条目的完整全文此前已返回，无需重复调用 read_task_context；请直接使用已有内容按当前输出协议返回最终结果。'
+              : undefined
+          return JSON.stringify({ ...result, remainingResponses, ...(alreadyReturnedInFull ? { alreadyReturnedInFull: true } : {}), ...(nextAction ? { nextAction } : {}) })
         }
         const material = materialTools.find(t => t.name === call.name)
         if (!material) return skillRuntime.execute(call)

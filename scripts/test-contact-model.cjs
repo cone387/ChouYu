@@ -20,12 +20,13 @@ if (!process.versions.electron) {
   const { app, safeStorage } = require('electron')
   const directory = process.argv.find(value => value.startsWith('--acceptance-profile='))?.slice('--acceptance-profile='.length)
   if (!directory) throw new Error('Run this acceptance through the Node launcher')
-  const localState = join(process.env.APPDATA, 'chouyu', 'Local State')
+  app.setName('chouyu')
+  const realHome = join(app.getPath('appData'), 'chouyu')
+  const localState = join(realHome, 'Local State')
   if (existsSync(localState)) copyFileSync(localState, join(directory, 'Local State'))
   app.setPath('userData', directory)
   const finish = code => app.exit(code)
   app.whenReady().then(() => {
-    const realHome = join(process.env.APPDATA, 'chouyu')
     let source = JSON.parse(readFileSync(join(realHome, 'chouyu-data.json'), 'utf8'))
     if (source.version >= 5) {
       const { DatabaseSync } = require('node:sqlite')
@@ -38,7 +39,10 @@ if (!process.versions.electron) {
     const prefix = 'safe:v1:'
     const unprotect = value => { try { return typeof value === 'string' && value.startsWith(prefix) ? safeStorage.decryptString(Buffer.from(value.slice(prefix.length), 'base64')) : value } catch { return '' } }
     const config = { ...source.config, apiKey: unprotect(source.config.apiKey), providerProfiles: source.config.providerProfiles?.map(profile => ({ ...profile, apiKey: unprotect(profile.apiKey) })) }
-    const characters = source.characters.filter(character => character.id === 'preset-copywriter-bi')
+    const modelOverride = process.argv.find(value => value.startsWith('--model='))?.slice('--model='.length)
+    const characters = source.characters
+      .filter(character => character.id === 'preset-copywriter-bi')
+      .map(character => modelOverride ? { ...character, model: modelOverride === 'default' ? '' : modelOverride } : character)
     const chatChanges = process.argv.includes('--chat-changes')
     const chapters = process.argv.includes('--chapter-continuation')
     const experience = process.argv.includes('--experience')

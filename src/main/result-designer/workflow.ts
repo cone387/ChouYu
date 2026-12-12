@@ -54,7 +54,11 @@ export async function runResultDesign(job:DesignJob,ports:DesignWorkflowPorts,ou
         }
         await sampleReading(first)
         for(let count=0;count<100;count++){
-          const state=JSON.stringify(checked.reachedSections??[]),control=checked.controls.find(c=>!visited.has(`${c.id}:${state}`));if(!control)break
+          if(code.a2ui&&source.sections.every(s=>reached.has(s.id)))break
+          const state=JSON.stringify(checked.reachedSections??[])
+          const unvisited=checked.controls.filter(c=>!visited.has(`${c.id}:${state}`))
+          const control=unvisited.find(c=>c.targets?.some(id=>!reached.has(id)))??unvisited[0]
+          if(!control)break
           visited.add(`${control.id}:${state}`);checked=await session.act({kind:'click',target:control.id})
           if(checked.reachedSections?.some(id=>!reached.has(id))){interactionImages.push(checked);await sampleReading(checked)}
           record(checked)

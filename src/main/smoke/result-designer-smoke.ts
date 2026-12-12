@@ -82,6 +82,65 @@ export async function runResultDesignerSmoke(window:BrowserWindow){
     }
     const readingScreens=(report as {evidence:{observations:{readingSamples?:unknown[]}[]}}[]).reduce((sum,row)=>sum+row.evidence.observations.reduce((n,o)=>n+(o.readingSamples?.length??0),0),0)
     assert.equal(screenshots,20+readingScreens);assert.equal(calls,8);assert.ok(store.tokens.usage(designer).today>0)
+    // Exercise composable A2UI groups (stack + columns + tabs + disclosure) through real preview & workflow.
+    {
+      store.ensure('author')
+      const composedTopic=store.topics.create('author',{title:'多方案综合评审',goal:'多方案对比与依据归档',constraints:''})
+      const composedSections=[
+        {id:'verdict',title:'核心结论',body:'建议优先推进轻量化方案甲，并在两周内完成小范围验证。'},
+        {id:'compare_a',title:'现状痛点',body:'团队缺少统一追踪视图，排查成本高。'},
+        {id:'compare_b',title:'改进目标',body:'在不增加配置表单的前提下提供清晰阅读层级。'},
+        {id:'plan_a',title:'方案甲：渐进增强',body:'复用现有宿主组件与版本快照，上线风险最低。'},
+        {id:'plan_b',title:'方案乙：独立视图',body:'需要额外同步阅读位置与来源权限，维护成本更高。'},
+        {id:'appendix',title:'访谈与核对依据',body:'共核对四组真实视口与主题，所有分节正文均来自保存版本。'}
+      ]
+      for(const sec of composedSections){
+        const r=store.createRun('author','',Date.now(),composedTopic.id)
+        store.finish(r,{runId:r,title:sec.title,body:sec.body,nextStep:'继续',evidence:[],createdAt:Date.now()},[],{status:'researching',judgement:'已保存',reason:'正式交付',nextStep:'继续',openQuestions:''},{completionCriteria:'完整交付',summary:'多方案评审',stages:[{id:'s1',title:'评审',status:'active'}],section:{id:sec.id,title:sec.title,body:sec.body}})
+      }
+      const composedSource=new ContactResultSources(store),composedSnapshot=(await composedSource.latest({domain:'contact',ownerId:'author',taskId:composedTopic.id},new AbortController().signal))!
+      assert.equal(composedSnapshot.sections.length,6)
+      code={title:'多方案综合评审',html:'',css:'',script:'',a2ui:{
+        kind:'report',
+        sections:composedSnapshot.sections.map((s,i)=>({id:s.id,treatment:i===0?'emphasis':'body'})),
+        groups:[
+          {layout:'stack',sections:['verdict']},
+          {layout:'columns',title:'背景对照',sections:['compare_a','compare_b']},
+          {layout:'tabs',title:'候选方案',sections:['plan_a','plan_b']},
+          {layout:'disclosure',title:'补充依据',sections:['appendix']}
+        ]
+      }}
+      // Direct isolated preview check: hidden tab and collapsed disclosure must be unreached until clicked.
+      const probe=await preview.open({jobId:'composed-probe',snapshot:composedSnapshot,code,environment:designEnvironment(375,'light')},new AbortController().signal)
+      try{
+        const initial=await probe.inspect()
+        assert.equal(initial.contentIntact,true);assert.equal(initial.contentComplete,false)
+        assert.ok(initial.reachedSections?.includes('verdict')&&initial.reachedSections?.includes('plan_a'))
+        assert.ok(!initial.reachedSections?.includes('plan_b')&&!initial.reachedSections?.includes('appendix'))
+        const tabBtn=initial.controls.find(c=>c.targets?.includes('plan_b'))
+        assert.ok(tabBtn,'必须存在指向隐藏标签分节的控件')
+        const afterTab=await probe.act({kind:'click',target:tabBtn.id})
+        assert.ok(afterTab.reachedSections?.includes('plan_b'),'点击标签后隐藏分节必须可见')
+        const disclosureBtn=afterTab.controls.find(c=>c.targets?.includes('appendix'))
+        assert.ok(disclosureBtn,'必须存在指向折叠分节的展开控件')
+        const afterDisclosure=await probe.act({kind:'click',target:disclosureBtn.id})
+        assert.ok(afterDisclosure.reachedSections?.includes('appendix'),'点击折叠标题后依据分节必须可见')
+        assert.equal(afterDisclosure.contentIntact,true)
+      }finally{await probe.close()}
+      const pendingComposed=store.designs.pending().find(p=>p.task.taskId===composedTopic.id)!
+      const composedRun=createDesignRun(store),composedJob=store.designs.claim(pendingComposed.requestId,composedRun)
+      const composedModel=createDesignModel({id:designer,soul:'设计师',conversation:'',config:{provider:'openai',baseUrl:`http://127.0.0.1:${port}/v1`,apiKey:'isolated-fixture',model:'vision-fixture',thinkingDisabledModels:[]}},createBackgroundHarnesses(),new DesignBudget(store,composedRun),async()=>{store.assertLive(composedRun)})
+      await runResultDesign(composedJob,{store:store.designs,source:composedSource,model:composedModel,preview},AbortSignal.timeout(90000))
+      const composedActive=store.designs.view(composedSnapshot.ref).active
+      assert.ok(composedActive?.evidence);assert.equal(composedActive.evidence.observations.length,4)
+      assert.deepEqual(composedActive.code.a2ui,code.a2ui)
+      for(const observation of composedActive.evidence.observations){
+        assert.ok(observation.contentComplete&&observation.interactionsPassed&&!observation.errors.length)
+        copyFileSync(join(directory,`${observation.screenshotId}.png`),join(directory,`adaptive-composed-${observation.width}-${observation.theme}.png`))
+      }
+      report.push({kind:'composed',design:composedActive.id,evidence:composedActive.evidence})
+    }
+    const beforeWorkerCalls=calls,beforeWorkerScreenshots=screenshots
     const original=getConfig(),originalSession=getActiveSession().id,author=createCharacter({...listCharacters()[0],name:'设计师隔离验收作者',model:'vision-fixture'})
     const chat=createChatSession('成果界面验收',author.id).activeSession.id
     const task={domain:'contact' as const,ownerId:author.id,taskId:''}
@@ -105,7 +164,7 @@ export async function runResultDesignerSmoke(window:BrowserWindow){
         console.error('DESIGN_WORKER_VIEW',JSON.stringify(await window.webContents.executeJavaScript(expression)));throw error
       }
       const active=await window.webContents.executeJavaScript(expression)
-      assert.ok(active.active.evidence);assert.equal(calls,10);assert.equal(screenshots,25+readingScreens+active.active.evidence.observations.reduce((n:number,o:{readingSamples?:unknown[]})=>n+(o.readingSamples?.length??0),0))
+      assert.ok(active.active.evidence);assert.equal(calls,beforeWorkerCalls+2);assert.equal(screenshots,beforeWorkerScreenshots+5+active.active.evidence.observations.reduce((n:number,o:{readingSamples?:unknown[]})=>n+(o.readingSamples?.length??0),0))
       const navigation=`new Promise((resolve,reject)=>window.dispatchEvent(new CustomEvent('chouyu:contact-navigation',{detail:{target:{kind:'task',characterId:${JSON.stringify(author.id)},topicId:${JSON.stringify(task.taskId)}},handled:false,resolve,reject}})))`
       await window.webContents.executeJavaScript("window.__resultReady=false;window.addEventListener('message',event=>{if(event.data?.type==='result-design-ready')window.__resultReady=true})")
       await window.webContents.executeJavaScript(navigation)

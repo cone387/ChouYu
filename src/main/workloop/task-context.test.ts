@@ -87,6 +87,7 @@ it.each((['native', 'dsh'] as const).flatMap(engine => [false, true].map(corrupt
     expect(planCalls).toHaveLength(4)
     expect(planCalls[1].results.every(result => result.remainingResponses === 5)).toBe(true)
     expect(planCalls[2].results.slice(3).every(result => result.remainingResponses === 4)).toBe(true)
+    expect(planCalls[2].results.slice(3, 5).every(result => result.alreadyReturnedInFull === true && typeof result.nextAction === 'string')).toBe(true)
     expect(planCalls[2].results.at(-1)).toMatchObject({ error: { code: 'invalid_task_context_request' } })
     expect(writeCalls).toHaveLength(2)
     expect(writeCalls[0].prompt).toContain('entry1')

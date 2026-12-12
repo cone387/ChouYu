@@ -1,5 +1,5 @@
 import { designHash, sourceSnapshot, type ResultSourceSnapshot } from './result-design'
-import { validateReadingLayout, type ResultReadingKind, type ResultReadingLayout } from './result-reading-layout'
+import { orderedLayoutSectionIds, validateReadingLayout, type ResultReadingKind, type ResultReadingLayout } from './result-reading-layout'
 
 export const RESULT_READING_CATALOG = 'https://chouyu.local/catalogs/result-reading/v1'
 
@@ -27,13 +27,27 @@ export function createResultReadingSurface(input: ResultSourceSnapshot, requeste
   if (saved.ref.contentHash !== input.ref.contentHash) throw new Error('成果正文与保存版本不一致，请重新打开。')
   const layout = requestedLayout === undefined ? defaultResultLayout(saved) : validateResultLayout(requestedLayout, saved)
   const surfaceId = `result-${designHash({ ref: saved.ref, layout })}`
+  const indexById = new Map(saved.sections.map((section, index) => [section.id, index]))
+  const treatmentById = new Map(layout.sections.map(section => [section.id, section.treatment]))
+  const orderedIds = orderedLayoutSectionIds(layout)
+  const sectionNodes = orderedIds.map(id => {
+    const sectionIndex = indexById.get(id)!
+    return { id: `section_${sectionIndex}`, component: 'SavedSection', sectionIndex, treatment: treatmentById.get(id)! }
+  })
+  const groupNodes = layout.groups?.map((group, groupIndex) => ({
+    id: `group_${groupIndex}`,
+    component: 'ReadingGroup',
+    groupIndex,
+    layout: group.layout,
+    title: group.title ?? '',
+    children: group.sections.map(id => `section_${indexById.get(id)!}`)
+  })) ?? []
   const components = [
     { id: 'root', component: 'ReadingDocument', children: ['contents', 'sections'] },
     { id: 'contents', component: 'ReadingContents' },
-    { id: 'sections', component: 'ReadingSections', children: layout.sections.map(s => `section_${saved.sections.findIndex(original => original.id === s.id)}`) },
-    ...layout.sections.map(s => { const sectionIndex = saved.sections.findIndex(original => original.id === s.id)
-      return { id: `section_${sectionIndex}`, component: 'SavedSection', sectionIndex, treatment: s.treatment }
-    })
+    { id: 'sections', component: 'ReadingSections', children: groupNodes.length ? groupNodes.map(group => group.id) : sectionNodes.map(node => node.id) },
+    ...groupNodes,
+    ...sectionNodes
   ]
   return {
     ...saved, surfaceId, layout,

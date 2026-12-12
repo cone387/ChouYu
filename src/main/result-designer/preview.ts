@@ -64,9 +64,9 @@ export class ElectronDesignPreview implements DesignPreviewPort {
         const semanticText=${resultReadingDOMText.toString()};
         const reached=[],intact=sections.every(s=>{const nodes=semantic?[...document.querySelectorAll('[data-result-section]')].filter(el=>el.getAttribute('data-result-section')===s.id).map(el=>el.querySelector('.contact-markdown')):[...document.querySelectorAll('[data-result-body]')].filter(el=>el.getAttribute('data-result-body')===s.id);if(nodes.length!==1||!nodes[0]||normalize(semantic?semanticText(nodes[0]):nodes[0].textContent)!==normalize(s.body))return false;if(visible(nodes[0]))reached.push(s.id);return true});
         const all=[...document.querySelectorAll('button,a[href],input,select,summary')];
-        const controls=all.map((el,i)=>{el.setAttribute('data-preview-control',String(i));return {el,id:String(i),label:el.getAttribute('aria-label')||el.textContent?.trim()||''}}).filter(c=>visible(c.el)).slice(0,100).map(({el,...c})=>c);
+        const controls=all.map((el,i)=>{el.setAttribute('data-preview-control',String(i));const targets=(el.getAttribute('data-reading-targets')||'').split(',').filter(Boolean);return {el,id:String(i),label:el.getAttribute('aria-label')||el.textContent?.trim()||'',...(targets.length?{targets}:{})}}).filter(c=>visible(c.el)).slice(0,100).map(({el,...c})=>c);
         return {complete:intact&&reached.length===sections.length,intact,reached,controls,overflow:document.documentElement.scrollWidth>innerWidth+2,scroll:{y:scrollY,maxY:Math.max(0,document.documentElement.scrollHeight-innerHeight)}};
-      })()`}]) as {complete:boolean;intact:boolean;reached:string[];controls:{id:string;label:string}[];overflow:boolean;scroll:{y:number;maxY:number}}
+      })()`}]) as {complete:boolean;intact:boolean;reached:string[];controls:{id:string;label:string;targets?:string[]}[];overflow:boolean;scroll:{y:number;maxY:number}}
       const screenshot=await window.webContents.capturePage(),screenshotId=randomUUID()
       mkdirSync(this.directory,{recursive:true});writeFileSync(join(this.directory,`${screenshotId}.png`),screenshot.toPNG())
       return {width,height,theme,screenshotId,imageUrl:screenshot.toDataURL(),contentComplete:observations.complete,
