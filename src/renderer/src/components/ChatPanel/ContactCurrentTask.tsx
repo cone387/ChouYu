@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import type { AgentFocusRequest, AgentOverview } from '../../../../shared/agents'
+import { DEFAULT_CHARACTER_ID } from '../../../../shared/characters'
 import { contactTaskExecution, currentTaskChoices, selectCurrentTask } from '../Contacts/contactTaskExecution'
+import { useAssistantTasks } from '../Contacts/useAssistantTasks'
 import ContactTaskRunButton from '../Contacts/ContactTaskRunButton'
 import ContactTaskStatusIcon from './ContactTaskStatusIcon'
 import { useContactVisible } from '../Contacts/useContactVisible'
 
 export default function ContactCurrentTask({ characterId, active: surfaceActive = true, onOpen }: { characterId: string; active?: boolean; onOpen: (focus: AgentFocusRequest) => void }) {
   const active = useContactVisible(surfaceActive)
+  const isAssistant = characterId === DEFAULT_CHARACTER_ID
+  const assistant = useAssistantTasks(isAssistant, active)
   const [data, setData] = useState<AgentOverview>()
   const [selected, setSelected] = useState('')
   const [readError, setReadError] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false)
@@ -35,14 +39,32 @@ export default function ContactCurrentTask({ characterId, active: surfaceActive 
     const timer = setInterval(() => { void refresh() }, 30000)
     return () => { alive = false; off(); clearTimeout(pending); clearInterval(timer) }
   }, [characterId, active])
-  const choices = data ? currentTaskChoices(data) : []
+  const effectiveReadError = readError || (isAssistant ? assistant.error : '')
+  const choices = data ? currentTaskChoices(data, isAssistant ? assistant.entries : []) : []
   const current = selectCurrentTask(choices, selected)
-  useEffect(() => { if (!selected && current) setSelected(current.topic.id) }, [selected, current?.topic.id])
+  useEffect(() => { if (!selected && current) setSelected(current.id) }, [selected, current?.id])
   const open = () => {
-    if (current) onOpen({ topicId: current.topic.id, runId: current.run?.id ?? current.latestRun?.id ?? '', kind: current.action === 'reply' ? 'question' : 'progress', tab: current.action === 'inspect' ? 'history' : 'work', nonce: Date.now() })
+    if (!current) return
+    if (current.kind === 'assistant') {
+      onOpen({ topicId: current.id, runId: '', kind: 'progress', tab: 'work', nonce: Date.now() })
+      return
+    }
+    onOpen({ topicId: current.topic.id, runId: current.run?.id ?? current.latestRun?.id ?? '', kind: current.action === 'reply' ? 'question' : 'progress', tab: current.action === 'inspect' ? 'history' : 'work', nonce: Date.now() })
   }
   const act = async () => {
-    if (!current || submitting.current || readError) return
+    if (!current || submitting.current || effectiveReadError) return
+    if (current.kind === 'assistant') {
+      const routine = current.entry.routine
+      if (!routine || !current.action) { open(); return }
+      submitting.current = true; setBusy(true); setError(''); setSelected(current.id)
+      try {
+        const latest = (await window.electronAPI.assistantRoutines.list()).find(item => item.id === routine.id)
+        if (!latest || latest.revision !== routine.revision || latest.enabled !== routine.enabled) throw new Error('任务状态已变化，请核对最新状态后再操作。')
+        await window.electronAPI.assistantRoutines.save({ ...latest, enabled: current.action === 'continue' }, latest.id, latest.revision)
+      } catch (e) { setError(e instanceof Error ? e.message : '操作失败，请重试') }
+      finally { await assistant.refresh(); submitting.current = false; setBusy(false) }
+      return
+    }
     const { topic, action } = current
     if (action === 'reply' || action === 'inspect') { open(); return }
     submitting.current = true; setBusy(true); setError(''); setSelected(topic.id)
@@ -56,21 +78,26 @@ export default function ContactCurrentTask({ characterId, active: surfaceActive 
     } catch (e) { setError(e instanceof Error ? e.message : '操作失败，请重试') }
     finally { await refreshRef.current(); submitting.current = false; setBusy(false) }
   }
-  if (!choices.length && !readError && !error) return null
+  if (!choices.length && !effectiveReadError && !error) return null
   return <div className="contact-current-task" data-contact-current-task={characterId} aria-busy={busy}>
     <div className="contact-current-task-controls">
-      {current && <ContactTaskStatusIcon state={readError ? { code: 'unavailable', label: '状态读取失败', description: '重新读取后确认任务状态。' } : current.state} />}
-      {choices.length > 1 || selected && !current ? <select aria-label="当前操作的任务" title={current ? `${current.topic.title} · ${current.state.label}：${current.state.description}` : '原任务已结束或删除，请选择任务'} value={current?.topic.id ?? ''} disabled={busy || Boolean(readError)}
+      {current && <ContactTaskStatusIcon state={effectiveReadError ? { code: 'unavailable', label: '状态读取失败', description: '重新读取后确认任务状态。' } : current.state} />}
+      {choices.length > 1 || selected && !current ? <select aria-label="当前操作的任务" title={current ? `${current.title} · ${current.state.label}：${current.state.description}` : '原任务已结束或删除，请选择任务'} value={current?.id ?? ''} disabled={busy || Boolean(effectiveReadError)}
         onChange={e => { setSelected(e.target.value); setError('') }}>
         {!current && <option value="" disabled>原任务已结束或删除，请选择任务</option>}
-        {choices.map(item => <option key={item.topic.id} value={item.topic.id}>{item.topic.title} · {item.state.label}</option>)}
-      </select> : current && <button type="button" className="contact-current-task-name" title={`${current.topic.title} · ${current.state.label}：${current.state.description}`} onClick={() => onOpen({ topicId: current.topic.id, runId: current.run?.id ?? current.latestRun?.id ?? '', kind: 'progress', tab: 'work', nonce: Date.now() })} disabled={busy}>{current.topic.title}</button>}
+        {choices.map(item => <option key={item.id} value={item.id}>{item.title} · {item.state.label}</option>)}
+      </select> : current && <button type="button" className="contact-current-task-name" title={`${current.title} · ${current.state.label}：${current.state.description}`} onClick={open} disabled={busy}>{current.title}</button>}
       {current && <>
-        {!current.action || current.action === 'reply' || current.action === 'inspect' ? <button type="button" onClick={open} disabled={busy || Boolean(readError)}>{!current.action ? '查看结束条件' : current.action === 'reply' ? '回复问题' : '处理样式失败'}</button>
-          : <ContactTaskRunButton toolbar recovery={current.state.recovery} pause={current.action === 'pause'} disabled={busy || Boolean(readError)} title={`${current.action === 'pause' ? '暂停' : '继续'}「${current.topic.title}」`}
-            label={busy ? '处理中…' : current.action === 'pause' ? '暂停' : current.state.code === 'failed' ? '重试' : '继续'} onClick={() => void act()} />}
+        {current.kind === 'assistant'
+          ? (current.action
+            ? <ContactTaskRunButton toolbar pause={current.action === 'pause'} disabled={busy || Boolean(effectiveReadError)} title={`${current.action === 'pause' ? '暂停' : '启用'}「${current.title}」`}
+              label={busy ? '处理中…' : current.action === 'pause' ? '暂停' : '启用'} onClick={() => void act()} />
+            : <button type="button" onClick={open} disabled={busy || Boolean(effectiveReadError)}>{current.state.label}</button>)
+          : !current.action || current.action === 'reply' || current.action === 'inspect' ? <button type="button" onClick={open} disabled={busy || Boolean(effectiveReadError)}>{!current.action ? '查看结束条件' : current.action === 'reply' ? '回复问题' : '处理样式失败'}</button>
+            : <ContactTaskRunButton toolbar recovery={current.state.recovery} pause={current.action === 'pause'} disabled={busy || Boolean(effectiveReadError)} title={`${current.action === 'pause' ? '暂停' : '继续'}「${current.title}」`}
+              label={busy ? '处理中…' : current.action === 'pause' ? '暂停' : current.state.code === 'failed' ? '重试' : '继续'} onClick={() => void act()} />}
       </>}
     </div>
-    {(readError || error) && <div className="contact-current-task-error" role="alert">{readError || error}{readError && <button type="button" onClick={() => void refreshRef.current()}>重新读取</button>}</div>}
+    {(effectiveReadError || error) && <div className="contact-current-task-error" role="alert">{effectiveReadError || error}{effectiveReadError && <button type="button" onClick={() => { void refreshRef.current(); if (isAssistant) void assistant.refresh() }}>重新读取</button>}</div>}
   </div>
 }

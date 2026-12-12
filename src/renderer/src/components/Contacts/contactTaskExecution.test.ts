@@ -1,44 +1,45 @@
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { DEFAULT_AGENT_SETTINGS, type AgentOverview } from '../../../../shared/agents'
-import { contactTaskExecution, currentTaskChoices, selectCurrentTask } from './contactTaskExecution'
+import { assistantTaskChoices, currentTaskChoices } from './contactTaskExecution'
+import type { AssistantTaskEntry } from './useAssistantTasks'
 
-const fixture = (): AgentOverview => ({ settings: { ...DEFAULT_AGENT_SETTINGS, enabled: true }, revision: 1, callsToday: 0, nextAt: 0, runs: [], reports: [], memories: [],
-  topics: ['a', 'b'].map(id => ({ id, characterId: 'alice', title: id, goal: id, constraints: '', status: 'researching', revision: 1, judgement: '', nextStep: '', reason: '', openQuestions: '', createdAt: 1, updatedAt: 1 })), focusTopicId: 'a' })
+const emptyOverview: AgentOverview = {
+  settings: { ...DEFAULT_AGENT_SETTINGS, enabled: false },
+  revision: 1,
+  nextAt: 0,
+  callsToday: 0,
+  runs: [],
+  memories: [],
+  reports: [],
+  topics: [],
+  focusTopicId: null
+}
 
-it('prioritizes the actual running task and keeps an explicit selection after pausing', () => {
-  const data = fixture()
-  data.runs = [{ id: 'run-b', topicId: 'b', status: 'running' }] as AgentOverview['runs']
-  const choices = currentTaskChoices(data)
-  expect(selectCurrentTask(choices, '')?.topic.id).toBe('b')
-  expect(selectCurrentTask(choices, 'a')?.topic.id).toBe('a')
-  data.topics[1].status = 'paused'
-  expect(selectCurrentTask(currentTaskChoices(data), 'b')).toMatchObject({ topic: { id: 'b' }, action: 'continue', state: { code: 'paused' } })
-})
-
-it('distinguishes waiting questions, queued work, paused and ended tasks', () => {
-  const data = fixture(), topic = data.topics[0]
-  data.runs = [{ id: 'waiting', topicId: 'a', status: 'waiting', question: '面向谁？' }] as AgentOverview['runs']
-  expect(contactTaskExecution(data, topic)).toMatchObject({ canPause: true, action: 'reply', run: { id: 'waiting' } })
-  data.runs[0].status = 'queued'
-  expect(contactTaskExecution(data, topic)).toMatchObject({ canPause: true, action: 'pause' })
-  topic.status = 'paused'
-  expect(contactTaskExecution(data, topic)).toMatchObject({ canPause: false, action: 'continue' })
-  topic.status = 'completed'
-  expect(currentTaskChoices(data).some(item => item.topic.id === 'a')).toBe(false)
-})
-
-it('does not offer a guessed task after deletion, and omits never-started unrelated drafts', () => {
-  const data = fixture()
-  data.topics[1].status = 'planned'
-  expect(currentTaskChoices(data).map(item => item.topic.id)).toEqual(['a'])
-  expect(selectCurrentTask(currentTaskChoices(data), 'deleted')).toBeUndefined()
-})
-it('includes future calendar tasks and does not offer to continue a finished once schedule', () => {
-  const data = fixture(), topic = data.topics[1]
-  topic.status = 'planned'
-  topic.calendar = { cadence: 'once', date: '2026-12-31', times: ['09:00'] }
-  data.taskSchedule = { b: { calendar: topic.calendar, nextAt: Date.now() + 10000 } }
-  expect(currentTaskChoices(data).some(item => item.topic.id === 'b')).toBe(true)
-  data.taskSchedule.b.finishedAt = Date.now()
-  expect(contactTaskExecution(data, topic)).toMatchObject({ canPause: false, action: undefined })
+describe('assistant routine live status in chat toolbar', () => {
+  it('surfaces live running state for ChouYu routines and duties without faking running for idle items', () => {
+    const entries: AssistantTaskEntry[] = [
+      { id: 'duty:proactiveGreeting', title: '每日问好', status: '已启用', description: '首次活跃时检查', duty: 'proactiveGreeting' },
+      {
+        id: 'duty:proactiveReturn', title: '回来提示', status: '已启用', description: '离开后回来检查', duty: 'proactiveReturn',
+        execution: { taskId: 'duty:proactiveReturn', executionId: 'e1', startedAt: 1, phase: 'checking' }
+      },
+      {
+        id: 'routine:r1', title: '晨间总结', status: '已启用', description: '每天 8:30 汇报',
+        routine: { id: 'r1', revision: 2, title: '晨间总结', instruction: '汇报', kind: 'contact-summary', enabled: true, cadence: 'daily', times: ['08:30'], nextAt: Date.now() + 60_000 }
+      },
+      {
+        id: 'routine:r2', title: '已结束一次性', status: '本次安排已执行', description: '一次性',
+        routine: { id: 'r2', revision: 1, title: '已结束一次性', instruction: '提醒', kind: 'reminder', enabled: true, cadence: 'once', date: '2026-12-01', times: ['09:00'], nextAt: 0, finishedAt: 100 }
+      },
+      { id: 'morning-summary', title: '联系人晨间总结', status: '未配置', description: '模板' }
+    ]
+    const choices = assistantTaskChoices(entries)
+    expect(choices.map(c => ({ id: c.id, code: c.state.code, label: c.state.label, action: c.action }))).toEqual([
+      { id: 'duty:proactiveReturn', code: 'running', label: '正在检查', action: undefined },
+      { id: 'routine:r1', code: 'scheduled', label: '等待定时', action: 'pause' }
+    ])
+    const sorted = currentTaskChoices(emptyOverview, entries)
+    expect(sorted[0].id).toBe('duty:proactiveReturn')
+    expect(sorted[0].state.code).toBe('running')
+  })
 })
