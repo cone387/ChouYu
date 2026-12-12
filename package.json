@@ -84,7 +84,9 @@
     "@langchain/langgraph-checkpoint-sqlite": {
       "better-sqlite3": "$better-sqlite3"
     },
+    "cross-spawn": "^7.1.1",
     "js-yaml": "^4.3.1",
+    "tar": "^8.1.7",
     "zod": "4.6.7"
   },
   "engines": {
