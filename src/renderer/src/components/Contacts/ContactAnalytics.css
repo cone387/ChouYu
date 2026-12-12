@@ -2,21 +2,21 @@
 .agent-tabs { flex-wrap: wrap; }
 .contact-analytics header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-5); }
 .contact-analytics h3, .contact-analytics h4 { margin: 0 0 var(--space-4); }
-.contact-analytics header p, .usage-note, .usage-chart-detail { color: var(--text-secondary); font-size: 12px; margin: 6px 0 14px; }
-.usage-filters { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; margin: var(--space-6) 0; }
+.contact-analytics header p, .usage-note, .usage-chart-detail { color: var(--text-secondary); font-size: 12px; margin: var(--space-3) 0 var(--space-5-5); }
+.usage-filters { display: flex; align-items: end; flex-wrap: wrap; gap: var(--space-4-5); margin: var(--space-6) 0; }
 .usage-filters label { display: grid; gap: var(--space-2); min-width: 0; max-width: 240px; }
 .usage-filters select, .usage-filters input { min-width: 0; max-width: 100%; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 7px; font: inherit; }
 .usage-date, .usage-range, .usage-mode { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
 .contact-analytics button[aria-pressed=true] { color: var(--accent); border-color: var(--accent); }
-.usage-summary { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; }
-.usage-summary > div { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 10px; padding: var(--space-5); }
+.usage-summary { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: var(--space-4-5); }
+.usage-summary > div { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius-card); padding: var(--space-5); }
 .usage-summary span { display: block; color: var(--text-secondary); font-size: 12px; }
 .usage-summary strong { display: block; margin-top: 5px; font-size: 20px; font-variant-numeric: tabular-nums; }
-.contact-analytics h4 small { font-size: 11px; color: var(--text-secondary); font-weight: 400; }
-.usage-timeline, .usage-chart { border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin: 14px 0; }
-.usage-legend { display: flex; gap: var(--space-5); flex-wrap: wrap; color: var(--text-secondary); font-size: 11px; }
+.contact-analytics h4 small { font-size: var(--font-xs); color: var(--text-secondary); font-weight: 400; }
+.usage-timeline, .usage-chart { border: 1px solid var(--border); border-radius: var(--radius-card); padding: var(--space-5-5); margin: var(--space-5-5) 0; }
+.usage-legend { display: flex; gap: var(--space-5); flex-wrap: wrap; color: var(--text-secondary); font-size: var(--font-xs); }
 .usage-timeline-axis { display: flex; justify-content: space-between; margin: 12px 0 5px 100px; font-size: 10px; color: var(--text-secondary); }
-.usage-timeline-row { display: grid; grid-template-columns: 90px minmax(0,1fr); gap: 10px; align-items: center; min-height: 42px; }
+.usage-timeline-row { display: grid; grid-template-columns: 90px minmax(0,1fr); gap: var(--space-4-5); align-items: center; min-height: 42px; }
 .usage-timeline-row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .usage-track { position: relative; height: 38px; background: repeating-linear-gradient(to right, var(--border) 0 1px, transparent 1px 25%); border-bottom: 1px solid var(--border); }
 .contact-analytics .usage-span { position: absolute; top: 3px; height: 14px; min-height: 14px; min-width: 3px; padding: 0; border: 0; border-radius: 3px; background: var(--accent); }
@@ -39,7 +39,7 @@
 .usage-chart [role=button] { cursor: pointer; }
 .usage-chart [role=button]:focus-visible { outline: 2px solid var(--accent); }
 .usage-chart-detail { min-height: 18px; margin-bottom: 0; }
-.usage-table { overflow: auto; margin-bottom: 18px; }
+.usage-table { overflow: auto; margin-bottom: var(--space-6-5); }
 .usage-table table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
 .usage-table th, .usage-table td { padding: 9px 8px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
 .usage-table th:first-child, .usage-table td:first-child { text-align: left; min-width: 130px; max-width: 240px; white-space: normal; }

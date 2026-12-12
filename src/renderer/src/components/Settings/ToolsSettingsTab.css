@@ -7,10 +7,10 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-5);
-  margin-bottom: 10px;
+  margin-bottom: var(--space-4-5);
   padding: 11px 12px;
   border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border));
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   background: color-mix(in srgb, var(--accent) 6%, var(--bg-panel));
 }
 
@@ -32,7 +32,7 @@
 
 .tool-global-notice,
 .tool-settings-error {
-  margin-bottom: 10px;
+  margin-bottom: var(--space-4-5);
   padding: 7px 9px;
   border: 1px solid var(--warning-border);
   border-radius: var(--radius-lg);
@@ -46,10 +46,10 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-5);
-  margin-bottom: 10px;
-  padding: 10px 12px;
+  margin-bottom: var(--space-4-5);
+  padding: var(--space-4-5) var(--space-5);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   background: var(--bg-secondary);
 }
 

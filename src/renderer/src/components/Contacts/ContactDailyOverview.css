@@ -3,22 +3,22 @@
 .daily-heading, .daily-timeline > header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-5); flex-wrap: wrap; }
 .daily-heading h3, .daily-timeline h4, .daily-logs h4 { margin: 0 0 var(--space-2); font-size: 14px; }
 .daily-heading time, .daily-heading span, .daily-note, .daily-timeline > header > span { color: var(--text-secondary); font-size: 12px; }
-.daily-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin: 18px 0; }
-.daily-metrics > div { --metric-color: var(--accent); padding: var(--space-5); border: 1px solid var(--border); border-radius: 10px; background: color-mix(in srgb, var(--metric-color) 7%, var(--bg-primary)); }
+.daily-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: var(--space-4-5); margin: var(--space-6-5) 0; }
+.daily-metrics > div { --metric-color: var(--accent); padding: var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-card); background: color-mix(in srgb, var(--metric-color) 7%, var(--bg-primary)); }
 .daily-metrics [data-metric=tasks] { --metric-color: var(--hljs-title); }
 .daily-metrics [data-metric=calls] { --metric-color: var(--warning); }
 .daily-metrics [data-metric=reports] { --metric-color: var(--success); }
 .daily-metrics dt { color: var(--text-secondary); font-size: 12px; }
 .daily-metrics dd { margin: var(--space-3) 0 0; color: var(--metric-color); font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .daily-metrics small { font-size: 12px; font-weight: 400; }
-.daily-timeline { container-type: inline-size; min-width: 0; padding: 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg-primary); }
+.daily-timeline { container-type: inline-size; min-width: 0; padding: var(--space-5-5); border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--bg-primary); }
 .daily-key-running, .daily-key-heartbeat { display: inline-block; width: 8px; height: 8px; border-radius: 3px; background: var(--accent); }
 .daily-key-heartbeat { background: var(--warning); }
-.daily-gantt-scroll { margin-top: 14px; max-height: 440px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.daily-gantt-scroll { margin-top: var(--space-5-5); max-height: 440px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-lg); }
 .daily-gantt { min-width: 0; width: 100%; }
 .daily-gantt-heading, .daily-lane { display: block; }
-.daily-gantt-heading { position: sticky; bottom: 0; z-index: 3; background: var(--bg-primary); color: var(--text-secondary); font-size: 11px; border-top: 1px solid var(--border); }
-.daily-gantt-heading > span { padding: 10px; }
+.daily-gantt-heading { position: sticky; bottom: 0; z-index: 3; background: var(--bg-primary); color: var(--text-secondary); font-size: var(--font-xs); border-top: 1px solid var(--border); }
+.daily-gantt-heading > span { padding: var(--space-4-5); }
 .daily-axis { position: relative; height: 38px; margin: 0 var(--space-3); font: 10px monospace; }
 .daily-axis span { position: absolute; top: 12px; transform: translateX(-50%); white-space: nowrap; }
 .daily-axis span:first-child { transform: none; }
@@ -37,11 +37,11 @@
 .daily-segment span { display: block; height: 3px; width: 100%; border-radius: 1px; background: currentColor; }
 .contact-agent .daily-segment[aria-pressed=true] span { filter: brightness(.8); }
 .contact-agent .daily-segment:hover:not(:disabled) { background: transparent; }
-.daily-note { margin: 10px 0 0; }
+.daily-note { margin: var(--space-4-5) 0 0; }
 .daily-logs ol { list-style: none; padding: 0; margin: var(--space-4) 0 0; }
-.daily-logs li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-5); padding: 10px 0; border-bottom: 1px solid var(--border); }
-.daily-logs time { font-size: 11px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
-.daily-trends { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px; margin: 18px 0; }
+.daily-logs li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-5); padding: var(--space-4-5) 0; border-bottom: 1px solid var(--border); }
+.daily-logs time { font-size: var(--font-xs); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.daily-trends { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: var(--space-5-5); margin: var(--space-6-5) 0; }
 .daily-trends > * { min-width: 0; }
 .daily-logs p { margin: 3px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .daily-logs strong { font-size: 12px; }

@@ -16,6 +16,7 @@
   --divider: rgba(0, 0, 0, 0.05);
   --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.06);
   --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.12);
+  --dialog-backdrop: rgba(0, 0, 0, 0.36);
   --user-msg-bg: #f1f3f5;
   --ai-msg-bg: transparent;
   --code-bg: #f4f4f4;
@@ -68,6 +69,7 @@
     --divider: rgba(255, 255, 255, 0.05);
     --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.2);
     --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.4);
+    --dialog-backdrop: rgba(0, 0, 0, 0.56);
     --user-msg-bg: #303030;
     --ai-msg-bg: transparent;
     --code-bg: #2a2a2a;
@@ -114,6 +116,7 @@
   --divider: rgba(255, 255, 255, 0.05);
   --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.2);
   --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.4);
+  --dialog-backdrop: rgba(0, 0, 0, 0.56);
   --user-msg-bg: #303030;
   --ai-msg-bg: transparent;
   --code-bg: #2a2a2a;
@@ -328,7 +331,7 @@ html, body, #root {
   background: var(--hover-bg);
   border-radius: var(--radius-sm);
   padding: 3px 8px;
-  font-size: 11px;
+  font-size: var(--font-xs);
   color: var(--text-secondary);
   cursor: pointer;
   transition: background 100ms;

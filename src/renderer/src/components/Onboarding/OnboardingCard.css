@@ -1,7 +1,7 @@
 .onboarding-card {
   position: relative;
-  margin: 12px 14px 4px;
-  padding: 14px;
+  margin: var(--space-5) var(--space-5-5) var(--space-2);
+  padding: var(--space-5-5);
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border));
   border-radius: var(--radius-xl);
@@ -106,7 +106,7 @@
 .onboarding-actions button {
   min-height: 30px;
   border-radius: var(--radius-lg);
-  padding: 6px 10px;
+  padding: var(--space-3) var(--space-4-5);
   cursor: pointer;
   font-size: var(--font-sm);
 }

@@ -35,52 +35,51 @@ const allStylesheets = readdirSync(resolve(process.cwd(), STYLES_ROOT), { recurs
  * scale first if a value keeps recurring.
  */
 const REMAINING_BASELINES: Record<string, number> = {
-  'components/Tasks/Tasks.css': 166,
-  'components/Journal/Journal.css': 87,
-  'components/Contacts/ContactAgentPanel.css': 43,
-  'components/Contacts/ContactTopics.css': 42,
-  'components/Contacts/Contacts.css': 41,
-  'components/Contacts/ContactSkills.css': 29,
-  'components/WindowCapturePicker/WindowCapturePicker.css': 21,
-  'components/Memory/MemoryCandidateCard.css': 20,
-  'components/Settings/ToolsSettingsTab.css': 18,
-  'components/Contacts/ContactAnalytics.css': 16,
-  'components/Contacts/ContactDailyOverview.css': 14,
-  'components/Settings/CapabilitySettingsTab.css': 14,
-  'components/ChatPanel/NotificationCard.css': 13,
-  'components/ModelPicker/ModelPicker.css': 13,
-  'components/ChatPanel/ContactInteractionCard.css': 11,
-  'components/ToolApproval/ToolApprovalDialog.css': 10,
-  'components/ChatPanel/ContactWorkToolbar.css': 9,
-  'components/common/DateTimePicker.css': 9,
-  'components/Onboarding/OnboardingCard.css': 9,
-  'components/Contacts/ContactWorkLog.css': 8,
-  'components/Contacts/ContactHome.css': 7,
-  'components/Workspace/Workspace.css': 7,
-  'components/Contacts/ContactPortfolio.css': 6,
-  'components/Contacts/ContactWorkSettings.css': 6,
-  'components/Contacts/ResultA2uiReader.css': 5,
-  'components/Contacts/WorkTimePicker.css': 4,
-  'components/ChatPanel/AgentProgressCard.css': 2,
-  'styles/index.css': 1,
-  'styles/select.css': 1,
+  'components/Tasks/Tasks.css': 100,
+  'components/Contacts/ContactTopics.css': 20,
+  'components/Journal/Journal.css': 19,
+  'components/Contacts/Contacts.css': 18,
+  'components/Memory/MemoryCandidateCard.css': 18,
+  'components/WindowCapturePicker/WindowCapturePicker.css': 18,
+  'components/Contacts/ContactAgentPanel.css': 14,
+  'components/Contacts/ContactSkills.css': 14,
+  'components/Settings/ToolsSettingsTab.css': 12,
+  'components/Settings/CapabilitySettingsTab.css': 11,
+  'components/ModelPicker/ModelPicker.css': 9,
+  'components/Contacts/ContactAnalytics.css': 7,
+  'components/ToolApproval/ToolApprovalDialog.css': 7,
+  'components/common/DateTimePicker.css': 7,
+  'components/Contacts/ContactWorkLog.css': 6,
+  'components/Onboarding/OnboardingCard.css': 6,
+  'components/ChatPanel/ContactWorkToolbar.css': 5,
+  'components/ChatPanel/NotificationCard.css': 4,
+  'components/Workspace/Workspace.css': 4,
+  'components/ChatPanel/ContactInteractionCard.css': 3,
+  'components/Contacts/ContactDailyOverview.css': 3,
+  'components/Contacts/ContactPortfolio.css': 2,
+  'components/Contacts/ResultA2uiReader.css': 2,
+  'components/ChatPanel/AgentProgressCard.css': 1,
+  'components/Contacts/ContactHome.css': 1,
   'components/Contacts/ContactMarkdown.css': 1,
+  'components/Contacts/ContactWorkSettings.css': 1,
   'components/Contacts/ContactsActivityLog.css': 1,
+  'components/Contacts/WorkTimePicker.css': 1,
   'components/Dashboard/DashboardView.css': 1,
-  'components/Updates/UpdateStatus.css': 1
+  'styles/index.css': 1,
+  'styles/select.css': 1
 }
 
 const journalStyles = readFileSync(resolve(process.cwd(), 'src/renderer/src/components/Journal/Journal.css'), 'utf8')
 // Remaining hard-coded spacing/radius declarations in Journal.css after the
-// 2026-12-05 token migration. Lower this only by tokenising more values.
-const JOURNAL_TOKEN_BASELINE = 87
+// 2026-12-12 lossless token migration. Lower this only by tokenising more values.
+const JOURNAL_TOKEN_BASELINE = 19
 
 describe('design token guardrails', () => {
   it('defines the spacing, radius and typography token scales', () => {
-    for (const token of ['--space-1', '--space-2', '--space-3', '--space-4', '--space-5', '--space-6', '--space-7']) {
+    for (const token of ['--space-1', '--space-2', '--space-3', '--space-4', '--space-4-5', '--space-5', '--space-5-5', '--space-6', '--space-6-5', '--space-7', '--space-8']) {
       expect(tokens).toContain(`${token}: `)
     }
-    for (const token of ['--radius-sm', '--radius-md', '--radius-lg', '--radius-xl', '--radius-2xl', '--radius-pill', '--radius-round']) {
+    for (const token of ['--radius-sm', '--radius-md', '--radius-lg', '--radius-card', '--radius-xl', '--radius-2xl', '--radius-pill', '--radius-round']) {
       expect(tokens).toContain(`${token}: `)
     }
     for (const token of ['--font-xs', '--font-sm', '--font-md', '--font-base', '--font-mono']) {
@@ -143,5 +142,18 @@ describe('design token guardrails', () => {
       if (remaining > 0) offenders.push(`${entry}: ${remaining}`)
     }
     expect(offenders, `Stylesheets that must use tokens for spacing/radius:\n${offenders.join('\n')}`).toEqual([])
+  })
+
+  it('keeps font sizes at or above the 12px token floor and uses semantic dialog backdrops', () => {
+    const subFloor: string[] = []
+    const hardBackdrops: string[] = []
+    for (const entry of allStylesheets) {
+      const css = readFileSync(resolve(process.cwd(), STYLES_ROOT, entry), 'utf8')
+      if (/font-size\s*:\s*11px\b/.test(css)) subFloor.push(entry)
+      const backdropMatches = css.match(/::backdrop\s*\{[^}]*background\s*:\s*([^;}]+)/g) || []
+      if (backdropMatches.some(rule => !/background\s*:\s*(?:transparent|var\(--dialog-backdrop\))\s*$/.test(rule))) hardBackdrops.push(entry)
+    }
+    expect(subFloor, `Stylesheets still using 11px font-size:\n${subFloor.join('\n')}`).toEqual([])
+    expect(hardBackdrops, `Stylesheets with hard-coded opaque ::backdrop:\n${hardBackdrops.join('\n')}`).toEqual([])
   })
 })

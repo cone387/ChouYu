@@ -1,8 +1,8 @@
 .agent-work-log { margin: var(--space-5) 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); font-size: 12px; }
-.agent-work-log > header, .agent-work-log > footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: var(--space-4) 0; flex-wrap: wrap; }
+.agent-work-log > header, .agent-work-log > footer { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4-5); padding: var(--space-4) 0; flex-wrap: wrap; }
 .agent-work-log > header span, .agent-work-log > footer { color: var(--text-secondary); }
 .agent-work-log > header strong { margin-right: auto; }
-.agent-work-log .agent-log-follow { padding: 2px 7px; font-size: 11px; background: transparent; }
+.agent-work-log .agent-log-follow { padding: 2px 7px; font-size: var(--font-xs); background: transparent; }
 .agent-work-log .agent-log-follow[aria-pressed=true] { color: var(--accent); }
 .agent-work-log-scroll { height: 216px; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; overflow-anchor: none; background: var(--bg-primary); border-radius: 5px; }
 .agent-work-log-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -15,10 +15,10 @@
 .agent-work-log-scroll li[data-kind=completed] summary { color: var(--accent); font-weight: 500; }
 .agent-work-log .agent-log-new { display: block; margin: var(--space-3) auto; color: var(--accent); padding: 3px 10px; }
 .agent-work-log > footer button { padding: 3px 8px; }
-.agent-log-live { display: flex; align-items: center; gap: var(--space-4); padding: 10px; margin-bottom: var(--space-3); background: var(--bg-secondary); border-radius: 5px; font-variant-numeric: tabular-nums; }
+.agent-log-live { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-4-5); margin-bottom: var(--space-3); background: var(--bg-secondary); border-radius: 5px; font-variant-numeric: tabular-nums; }
 .agent-log-live > i { width: 10px; height: 10px; flex: none; border: 2px solid var(--border); border-top-color: var(--text-secondary); border-radius: 50%; }
 .agent-log-live[data-active=true] > i { border-top-color: var(--accent); animation: agent-log-spin 1s linear infinite; }
-.agent-log-live > strong { font-size: 11px; color: var(--accent); }
+.agent-log-live > strong { font-size: var(--font-xs); color: var(--accent); }
 .agent-log-live > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .agent-log-live > time { color: var(--text-secondary); flex: none; }
 .agent-log-heartbeat { color: var(--text-secondary); overflow-wrap: anywhere; }

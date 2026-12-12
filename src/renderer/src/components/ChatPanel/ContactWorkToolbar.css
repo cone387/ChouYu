@@ -15,8 +15,8 @@
 .contact-current-task button { flex-shrink: 0; white-space: nowrap; }
 .contact-current-task button:disabled { opacity: .5; cursor: default; }
 .contact-current-task-error { color: var(--danger, #c43b3b); overflow-wrap: anywhere; margin-top: 5px; }
-.contact-work-count { min-width: 15px; padding: 0 var(--space-2); border-radius: var(--radius-sm); background: var(--bg-secondary); color: var(--accent); font-size: 11px; font-variant-numeric: tabular-nums; text-align: center; }
-.contact-work-usage { font-size: 11px; font-variant-numeric: tabular-nums; }
+.contact-work-count { min-width: 15px; padding: 0 var(--space-2); border-radius: var(--radius-sm); background: var(--bg-secondary); color: var(--accent); font-size: var(--font-xs); font-variant-numeric: tabular-nums; text-align: center; }
+.contact-work-usage { font-size: var(--font-xs); font-variant-numeric: tabular-nums; }
 .contact-work-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: 5px 14px; border-top: 1px solid var(--border); }
 .contact-work-buttons button, .contact-work-sheet-heading button { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; padding: var(--space-2) var(--space-4); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text-secondary); font: inherit; font-size: 12px; cursor: pointer; }
 .contact-work-buttons button:hover, .contact-work-buttons button[aria-expanded=true], .contact-work-buttons button[aria-pressed=true], .contact-work-sheet-heading button:hover { color: var(--accent); background: var(--bg-secondary); }
@@ -35,14 +35,14 @@
 .contact-work-sheet .contact-agent-compact:not([data-selected-tab=work]) { padding: var(--space-7); }
 .contact-work-sheet .contact-agent-compact :is(.contact-portfolio, .contact-skills, .contact-analytics) { padding: 0; }
 @container contact-work-sheet (max-width: 520px) {
-  .contact-work-sheet .contact-agent-compact:not([data-selected-tab=work]) { padding: 14px; }
+  .contact-work-sheet .contact-agent-compact:not([data-selected-tab=work]) { padding: var(--space-5-5); }
 }
 .contact-work-sheet .agent-heading h3 { font-size: 14px; }
 .agent-message-links { display: flex; flex-wrap: wrap; gap: var(--space-4); margin-top: var(--space-4); }
-.agent-message-links button { font: inherit; font-size: 12px; color: var(--accent); background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 6px 10px; cursor: pointer; }
+.agent-message-links button { font: inherit; font-size: 12px; color: var(--accent); background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4-5); cursor: pointer; }
 .agent-message-links button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.message-assistant .message-bubble.agent-confirmation-card { border: 1px solid var(--warning-border); border-left: 3px solid var(--warning); border-radius: var(--radius-xl); padding: 14px 16px; background: var(--warning-bg); }
-.agent-confirmation-heading { display: block; color: var(--warning); font-size: 12px; margin-bottom: 10px; }
+.message-assistant .message-bubble.agent-confirmation-card { border: 1px solid var(--warning-border); border-left: 3px solid var(--warning); border-radius: var(--radius-xl); padding: var(--space-5-5) var(--space-6); background: var(--warning-bg); }
+.agent-confirmation-heading { display: block; color: var(--warning); font-size: 12px; margin-bottom: var(--space-4-5); }
 .agent-confirmation-card .agent-message-links { padding-top: 8px; }
 
 .contact-work-dialog-tabs .contact-work-settings-link { margin-left: auto; }

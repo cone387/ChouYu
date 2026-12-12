@@ -343,6 +343,7 @@ export default function Settings({ onClose, petVisible, onPetVisibleChange, drag
               type="button"
               data-settings-nav
               className={`settings-nav-item${activeNav === item.key ? ' active' : ''}`}
+              title={item.key === 'memory' ? '打开记忆工作区（与主导航「记忆」同一入口）' : item.key === 'journal' ? '打开工作日志工作区（与主导航「活动」同一入口）' : undefined}
               onClick={() => {
                 if (item.key === 'journal') { if (onOpenJournalWorkspace) onOpenJournalWorkspace(); else void window.electronAPI.journal.open() }
                 else if (item.key === 'memory' && onOpenMemoryWorkspace) onOpenMemoryWorkspace()

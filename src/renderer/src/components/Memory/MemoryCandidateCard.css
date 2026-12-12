@@ -3,10 +3,10 @@
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: start;
   gap: 9px;
-  margin: 8px 10px 0;
+  margin: var(--space-4) var(--space-4-5) 0;
   padding: 9px 10px;
   border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--border));
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   background: color-mix(in srgb, var(--accent) 6%, var(--bg-panel));
   animation: memory-candidate-in 180ms ease-out;
 }

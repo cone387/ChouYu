@@ -15,10 +15,10 @@
 .contacts-activity-viewport li[data-kind=heartbeat] > span { color: var(--text-secondary); }
 .contacts-activity-viewport li[data-kind=failed] > span { color: var(--error); }
 .contacts-activity-viewport b { font-size: 10px; color: var(--accent); font-weight: 500; margin-right: var(--space-3); }
-.contacts-activity footer { padding-top: 8px; font-size: 11px; line-height: 1.5; }
+.contacts-activity footer { padding-top: 8px; font-size: var(--font-xs); line-height: 1.5; }
 @keyframes contacts-live-pulse { 50% { opacity: .4; } }
 @keyframes contacts-log-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 
 @media (prefers-reduced-motion: reduce) { .contacts-activity *, .contacts-activity header i[data-live=true] { animation: none; } }
 .contacts-activity button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.contacts-activity-viewport li > .contacts-activity-task { grid-column: 1 / -1; font-size: 11px; }
+.contacts-activity-viewport li > .contacts-activity-task { grid-column: 1 / -1; font-size: var(--font-xs); }

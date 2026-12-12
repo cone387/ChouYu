@@ -15,14 +15,14 @@
   background: transparent;
   color: var(--text-secondary);
   font: inherit;
-  font-size: 11px;
+  font-size: var(--font-xs);
   white-space: nowrap;
   cursor: pointer;
 }
 .update-status-button:hover:not(:disabled) { background: var(--hover-bg); color: var(--text-primary); }
 .update-status-button:disabled { cursor: default; }
 .update-status-compact[data-update-phase="ready"] .update-status-button { color: var(--accent); }
-.update-status-about { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.update-status-about { display: flex; flex-direction: column; align-items: center; gap: var(--space-4-5); }
 .update-status-detail { margin: 0; max-width: 340px; font-size: 12px; line-height: 1.6; color: var(--text-secondary); text-align: center; }
 @container workspace (max-width: 650px) {
   .workspace-header:has(.update-status-compact) .workspace-search-trigger { left: 100px; transform: none; width: 28px; padding: var(--space-3); }

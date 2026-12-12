@@ -4,14 +4,14 @@
 .app-datetime-trigger:hover { background: var(--hover-bg); }
 .app-datetime-trigger:disabled { opacity: .5; cursor: default; }
 .app-datetime-dialog { margin: auto; padding: 0; width: min(336px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); box-sizing: border-box; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--bg-primary); color: var(--text-primary); box-shadow: 0 16px 48px #0003; font: inherit; }
-.app-datetime-dialog::backdrop { background: #0004; }
+.app-datetime-dialog::backdrop { background: var(--dialog-backdrop); }
 .app-datetime-dialog * { box-sizing: border-box; }
 .app-datetime-dialog form { margin: 0; }
 .app-datetime-controls { min-width: 0; padding: 0; margin: 0; border: 0; }
 .app-datetime-dialog header > div { min-width: 0; }
 .app-datetime-subtitle { margin: 5px 0 0; color: var(--text-muted); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.app-datetime-hint { margin: 10px 0 0; color: var(--text-muted); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
-.app-datetime-dialog header { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 8px; gap: var(--space-5); }
+.app-datetime-hint { margin: var(--space-4-5) 0 0; color: var(--text-muted); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.app-datetime-dialog header { display: flex; align-items: center; justify-content: space-between; padding: var(--space-5-5) var(--space-6) var(--space-4); gap: var(--space-5); }
 .app-datetime-dialog h2 { margin: 0; font-size: 14px; font-weight: 600; }
 .app-datetime-dialog button { font: inherit; font-size: 13px; color: var(--text-primary); border: 0; background: transparent; border-radius: 5px; cursor: pointer; }
 .app-datetime-dialog header > button { flex: none; align-self: flex-start; width: 28px; height: 28px; color: var(--text-muted); font-size: 20px; }
@@ -26,7 +26,7 @@
 .app-datetime-dialog .rdp-day_button { margin: auto; max-width: 100%; }
 .app-datetime-dialog .rdp-caption_label { font-size: 13px; font-weight: 500; }
 .app-datetime-dialog .rdp-chevron { fill: var(--text-secondary); width: 16px; height: 16px; }
-.app-datetime-dialog .rdp-weekday { color: var(--text-muted); font-size: 11px; font-weight: 400; }
+.app-datetime-dialog .rdp-weekday { color: var(--text-muted); font-size: var(--font-xs); font-weight: 400; }
 .app-datetime-dialog .rdp-selected .rdp-day_button { background: var(--accent); color: white; }
 /* Keep the selected date and time in one compact row below the calendar. */
 .app-datetime-inputs { display: flex; align-items: center; gap: var(--space-5); margin-top: var(--space-4); padding-top: 10px; border-top: 1px solid var(--border); }

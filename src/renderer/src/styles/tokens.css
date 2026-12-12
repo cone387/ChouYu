@@ -17,15 +17,20 @@
   --space-2: 4px;
   --space-3: 6px;
   --space-4: 8px;
+  --space-4-5: 10px;
   --space-5: 12px;
+  --space-5-5: 14px;
   --space-6: 16px;
+  --space-6-5: 18px;
   --space-7: 20px;
+  --space-8: 24px;
 
   /* Corner radii */
   --radius-none: 0;
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 8px;
+  --radius-card: 10px;
   --radius-xl: 12px;
   --radius-2xl: 16px;
   --radius-pill: 999px;

@@ -2,9 +2,9 @@
 .portfolio-reader-toolbar { position: sticky; top: var(--portfolio-sticky-offset, 0px); z-index: 2; padding: var(--space-4) 0; background: var(--bg-primary); }
 .contact-work-sheet .contact-portfolio { padding: var(--space-6) var(--space-7); }
 .citation-quote { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 220px; overflow: auto; margin: var(--space-5) 0; padding: var(--space-5); border-left: 2px solid var(--border); font-size: 14px; line-height: 1.7; }
-.contact-citation { margin: var(--space-5) 0; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.contact-citation { margin: var(--space-5) 0; padding: var(--space-4-5); border: 1px solid var(--border); border-radius: var(--radius-lg); }
 .portfolio-filters { display: grid; gap: var(--space-5); margin: var(--space-6) 0; }
-.portfolio-search-row, .portfolio-filter-row { display: flex; align-items: end; gap: 10px; min-width: 0; }
+.portfolio-search-row, .portfolio-filter-row { display: flex; align-items: end; gap: var(--space-4-5); min-width: 0; }
 .portfolio-filter-row { flex-wrap: wrap; }
 .portfolio-filters label { display: grid; gap: var(--space-3); min-width: 0; margin: 0; font-weight: 500; }
 .portfolio-search-row > label { flex: 1; }
@@ -14,9 +14,9 @@
 .portfolio-filters input[type=search], .portfolio-filters select { width: 100%; max-width: 100%; min-width: 0; height: 36px; box-sizing: border-box; padding: 7px 10px; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border); border-radius: 7px; font: inherit; }
 .portfolio-filters .portfolio-favorite-filter { display: flex; flex-direction: row; align-items: center; gap: var(--space-3); min-height: 36px; white-space: nowrap; font-weight: 400; }
 .portfolio-favorite-filter input { margin: 0; }
-.portfolio-list { list-style: none; padding: 0; display: grid; gap: 14px; }
+.portfolio-list { list-style: none; padding: 0; display: grid; gap: var(--space-5-5); }
 .portfolio-list > li { border: 1px solid var(--border); border-radius: var(--radius-xl); padding: var(--space-6); min-width: 0; }
-.contact-agent .portfolio-open { display: grid; gap: 10px; text-align: left; width: 100%; background: transparent; border: 0; padding: 0; color: inherit; }
+.contact-agent .portfolio-open { display: grid; gap: var(--space-4-5); text-align: left; width: 100%; background: transparent; border: 0; padding: 0; color: inherit; }
 .portfolio-open strong { font-size: 17px; }
 .portfolio-open span { line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .portfolio-open small { color: var(--text-secondary); }

@@ -2,14 +2,14 @@
 .work-setting-section { padding: var(--space-6) 0; border-bottom: 1px solid var(--border); }
 .work-setting-section:first-child { padding-top: 0; }
 .work-setting-section:last-child { border-bottom: 0; }
-.work-setting-section h3 { margin: 0 0 14px; font-size: 15px; font-weight: 600; }
-.work-setting-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-6); margin: 10px 0; min-width: 0; }
+.work-setting-section h3 { margin: 0 0 var(--space-5-5); font-size: 15px; font-weight: 600; }
+.work-setting-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-6); margin: var(--space-4-5) 0; min-width: 0; }
 .work-setting-row > label, .work-setting-row > span:first-child { flex: 1 1 200px; font-size: 14px; }
 .work-setting-editor { display: flex; align-items: center; gap: var(--space-4); flex: 0 1 340px; min-width: 0; max-width: 100%; }
-.work-settings-flat input:not([type=checkbox]):not([type=radio]), .work-settings-flat textarea { min-width: 0; width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-secondary); color: var(--text-primary); font: inherit; }
+.work-settings-flat input:not([type=checkbox]):not([type=radio]), .work-settings-flat textarea { min-width: 0; width: 100%; box-sizing: border-box; padding: var(--space-4) var(--space-4-5); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-secondary); color: var(--text-primary); font: inherit; }
 .work-settings-flat input:not([type=checkbox]):not([type=radio]):focus, .work-settings-flat textarea:focus { border-color: var(--border); outline: none; box-shadow: none; }
 .work-settings-flat textarea { resize: vertical; }
-.work-settings-flat select { min-width: 0; width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-secondary); color: var(--text-primary); font: inherit; }
+.work-settings-flat select { min-width: 0; width: 100%; padding: var(--space-4) var(--space-4-5); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-secondary); color: var(--text-primary); font: inherit; }
 .work-settings-flat select:focus { border-color: var(--border); outline: none; box-shadow: none; }
 .work-settings-flat input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); flex: 0 0 auto; cursor: pointer; }
 .work-setting-switch-row > label { display: flex; justify-content: space-between; align-items: center; gap: var(--space-6); cursor: pointer; min-height: 34px; }
@@ -27,7 +27,7 @@
 
 .contact-agent .work-setting-row > label { margin: 0; font-weight: 400; }
 
-.work-setting-choices { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 24px; min-height: 34px; }
+.work-setting-choices { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-5) var(--space-8); min-height: 34px; }
 .work-settings-flat .work-setting-choices label { display: inline-flex; align-items: center; gap: var(--space-4); margin: 0; font-size: 14px; font-weight: 400; cursor: pointer; }
 .work-settings-flat .work-setting-choices input[type=radio] { width: 16px; height: 16px; margin: 0; accent-color: var(--text-primary); flex: 0 0 auto; box-shadow: none; }
 .work-setting-choices label:has(input:disabled) { color: var(--text-secondary); cursor: default; }

@@ -136,6 +136,8 @@ export default function MemorySettingsTab({ enabled, onEnabledChange, config, on
   }, [])
 
   useEffect(() => {
+    const activeButton = workspaceNavRef.current?.querySelector<HTMLButtonElement>('button.active')
+    activeButton?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
     if (!workspace || !active) return
     const frame = requestAnimationFrame(() => workspaceNavRef.current?.querySelector<HTMLButtonElement>('button.active')?.focus({ preventScroll: true }))
     return () => cancelAnimationFrame(frame)
@@ -364,7 +366,7 @@ export default function MemorySettingsTab({ enabled, onEnabledChange, config, on
         <div>
           <h3 id="memory-remote-overview-title">Mem0 正在管理记忆</h3>
           <p>当前使用 Mem0 作为唯一主记忆中心。ChouYu 会在聊天时将相关内容交给 Mem0 处理，不在本地维护记忆索引、聚类或生命周期。</p>
-          <span className="memory-remote-overview-note">日常使用无需额外操作；如需修改连接信息，请前往“连接”。</span>
+          <span className="memory-remote-overview-note">日常使用无需额外操作；仅本地 SQLite 引擎提供「待处理」与「整理」分区，远程模式下已自动隐藏。如需修改连接信息，请前往“连接”。</span>
           <div className="memory-remote-toggle"><span>允许在聊天中使用长期记忆</span><label className="settings-switch"><input type="checkbox" checked={enabled} onChange={(event) => onEnabledChange(event.target.checked)} aria-label="允许在聊天中使用长期记忆" /><span className="settings-switch-slider" /></label></div>
         </div>
       </section> : <>
