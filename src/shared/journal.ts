@@ -23,6 +23,9 @@ export interface JournalSample {
   pid: number
   idleSeconds: number
   hwnd: string
+  url?: string
+  gitRepo?: string
+  gitBranch?: string
 }
 
 export interface JournalActivity {
@@ -31,6 +34,9 @@ export interface JournalActivity {
   title: string
   startedAt: number
   endedAt: number
+  url?: string
+  gitRepo?: string
+  gitBranch?: string
 }
 
 export interface JournalStatus {

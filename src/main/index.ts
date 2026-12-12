@@ -191,6 +191,8 @@ function createWindow(): void {
           await runTaskViewsUISmoke(mainWindow!)
         } else if (process.env.CHOUYU_SMOKE_TASK_SCHEDULING_ONLY === '1') {
           await runTaskSchedulingUISmoke(mainWindow!)
+        } else if (process.env.CHOUYU_SMOKE_JOURNAL_ONLY === '1') {
+          await stage('journal', () => runJournalSmoke(mainWindow!))
         } else if (process.env.CHOUYU_SMOKE_NAVIGATION_ONLY === '1' || process.env.CHOUYU_SMOKE_CHAT_ONLY === '1') {
           await stage('chat', () => runChatRuntimeSmoke(mainWindow!))
         } else {

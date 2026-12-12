@@ -53,7 +53,7 @@ export function buildTasks(activities: JournalActivity[], captures: Pick<Journal
 }
 
 export function readTaskData(db: Database.Database, from: number, to: number) {
-  const activities = db.prepare('SELECT id,app,title,MAX(startedAt,?) startedAt,MIN(endedAt,?) endedAt FROM activities WHERE endedAt >= ? AND startedAt < ? ORDER BY startedAt DESC,id DESC').all(from, to, from, to) as JournalActivity[]
+  const activities = db.prepare("SELECT id,app,title,MAX(startedAt,?) startedAt,MIN(endedAt,?) endedAt,NULLIF(url,'') url,NULLIF(gitRepo,'') gitRepo,NULLIF(gitBranch,'') gitBranch FROM activities WHERE endedAt >= ? AND startedAt < ? ORDER BY startedAt DESC,id DESC").all(from, to, from, to) as JournalActivity[]
   // OCR is loaded only for the selected frame, not for every frame in a long day.
   const captures = db.prepare("SELECT id,activityId,app,title,capturedAt,width,height,bytes,ocrStatus,ocrError,'' ocrText FROM captures WHERE capturedAt >= ? AND capturedAt < ? ORDER BY capturedAt,id").all(from, to) as JournalCapture[]
   const row = db.prepare('SELECT value FROM summaries WHERE fromTs=? AND toTs=?').get(from, to) as { value: string } | undefined

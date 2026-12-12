@@ -3,6 +3,7 @@ import { createInterface } from 'readline'
 import { join } from 'path'
 import { app } from 'electron'
 import type { JournalSample } from '../../shared/journal'
+import { extractJournalActivityContext } from './context'
 import { MacJournalHelper } from './mac-helper'
 
 export class ActivityHelper {
@@ -14,7 +15,8 @@ export class ActivityHelper {
     if (process.platform === 'darwin') return this.mac.read('journal-activity-mac.js').then(text => {
       const value = JSON.parse(text)
       if (!value.ok || typeof value.app !== 'string' || typeof value.title !== 'string' || !Number.isSafeInteger(value.pid) || typeof value.hwnd !== 'string' || !/^\d+$/.test(value.hwnd)) throw new Error('macOS 前台应用信息无效。')
-      return { app: value.app.slice(0, 120), title: value.title.slice(0, 512), pid: value.pid, hwnd: value.hwnd }
+      const title = value.title.slice(0, 512)
+      return { app: value.app.slice(0, 120), title, pid: value.pid, hwnd: value.hwnd, ...extractJournalActivityContext({ url: value.url, cwd: value.cwd, title }) }
     })
     if (this.pending) return Promise.reject(new Error('已有活动读取请求。'))
     if (!this.child) {
@@ -37,7 +39,8 @@ export class ActivityHelper {
           if (!value.ok || typeof value.app !== 'string' || typeof value.title !== 'string' || !Number.isSafeInteger(value.pid)) throw new Error('暂时无法读取前台窗口。')
           if (typeof value.hwnd !== 'string' || !/^\d+$/.test(value.hwnd)) throw new Error('前台窗口标识无效。')
           clearTimeout(pending.timer); this.pending = undefined
-          pending.resolve({ app: value.app.slice(0, 120), title: value.title.slice(0, 512), pid: value.pid, hwnd: value.hwnd })
+          const title = value.title.slice(0, 512)
+          pending.resolve({ app: value.app.slice(0, 120), title, pid: value.pid, hwnd: value.hwnd, ...extractJournalActivityContext({ url: value.url, cwd: value.cwd, title }) })
         } catch (error) { this.stop(error instanceof Error ? error.message : '活动读取失败。') }
       })
     }

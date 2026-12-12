@@ -90,7 +90,7 @@ export async function runJournalSmoke(main: BrowserWindow): Promise<void> {
     if (filtered.total !== 1) throw new Error('Journal literal wildcard search failed')
     await main.webContents.executeJavaScript('window.electronAPI.journal.open()')
     journal = main
-    await waitForRenderer(journal, "document.querySelector('[data-workspace-page=journal]')")
+    await waitForRenderer(journal, "document.querySelector('[data-workspace-page=journal]') && document.querySelector('.journal-view-nav button')")
     // 打开后默认停在概览视图，模式切换与任务卡片只在活动轨迹视图渲染。
     await journal.webContents.executeJavaScript("[...document.querySelectorAll('.journal-view-nav button')].find((button) => button.textContent === '活动轨迹').click()")
     await waitForRenderer(journal, "document.querySelector('.journal-mode-switch button:last-child')")
@@ -258,12 +258,13 @@ export async function runJournalSmoke(main: BrowserWindow): Promise<void> {
     const directory = process.env.CHOUYU_JOURNAL_ARTIFACTS || process.env.CHOUYU_SMOKE_ARTIFACTS
     if (directory) {
       mkdirSync(directory, { recursive: true })
+      const originalStyle = await journal.webContents.executeJavaScript("document.querySelector('.app-workspace').style.cssText")
+      const originalTheme = await journal.webContents.executeJavaScript("document.documentElement.dataset.theme || ''")
       for (const theme of ['light', 'dark']) {
         for (const width of [1024, 560]) {
-          journal.setSize(width, 760)
-          await journal.webContents.executeJavaScript(`document.documentElement.dataset.theme='${theme}'; new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))`)
-          const overflow = await journal.webContents.executeJavaScript("document.querySelector('.journal-shell').scrollWidth > innerWidth + 1")
-          if (overflow) throw new Error('Journal horizontal overflow')
+          await journal.webContents.executeJavaScript(`document.documentElement.dataset.theme='${theme}'; document.querySelector('.app-workspace').style.width='${width}px'; new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))`)
+          const overflow = await journal.webContents.executeJavaScript("document.querySelector('.journal-shell').scrollWidth > document.querySelector('.journal-shell').clientWidth + 1")
+          if (overflow) throw new Error(`Journal horizontal overflow (${theme}/${width})`)
           const screenshot = await journal.webContents.capturePage()
           writeFileSync(join(directory, `journal-summary-${theme}-${width}.png`), screenshot.toPNG())
           await journal.webContents.executeJavaScript("document.querySelector('[aria-label=记录设置]').focus(); document.querySelector('[aria-label=记录设置]').click()")
@@ -285,6 +286,11 @@ export async function runJournalSmoke(main: BrowserWindow): Promise<void> {
           await journal.webContents.executeJavaScript("[...document.querySelectorAll('.journal-view-nav button')].find((button) => button.textContent === '活动轨迹').click()")
           await waitForRenderer(journal, "document.querySelector('.journal-view-nav button[aria-current=page]')?.textContent === '活动轨迹' && [...document.querySelectorAll('.journal-task-card')].some(button => button.textContent.includes('手动修正') && button.getClientRects().length)")
           writeFileSync(join(directory, `journal-tasks-${theme}-${width}.png`), (await journal.webContents.capturePage()).toPNG())
+          await journal.webContents.executeJavaScript("(() => { const more = document.querySelector('.journal-more'); if (more) more.open = true; return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))) })()")
+          const moreClipped = await journal.webContents.executeJavaScript("(() => { const menu = document.querySelector('.journal-more > div')?.getBoundingClientRect(), shell = document.querySelector('.journal-shell')?.getBoundingClientRect(); return Boolean(menu && shell && (menu.left < shell.left - 1 || menu.right > shell.right + 1)) })()")
+          if (moreClipped) throw new Error(`Journal more menu clipped (${theme}/${width})`)
+          writeFileSync(join(directory, `journal-more-${theme}-${width}.png`), (await journal.webContents.capturePage()).toPNG())
+          await journal.webContents.executeJavaScript("(() => { const more = document.querySelector('.journal-more'); if (more) more.open = false })()")
           await journal.webContents.executeJavaScript("[...document.querySelectorAll('.journal-task-card')].find(button => button.textContent.includes('手动修正')).click()")
           await waitForRenderer(journal, "document.querySelector('.journal-detail-panel[open] img') && document.querySelector('.journal-ocr-text pre')")
           if (await journal.webContents.executeJavaScript("document.querySelector('.journal-detail-panel').scrollWidth > document.querySelector('.journal-detail-panel').clientWidth + 1")) throw new Error('Journal detail horizontal overflow')
@@ -298,6 +304,7 @@ export async function runJournalSmoke(main: BrowserWindow): Promise<void> {
           await waitForRenderer(journal, "document.querySelector('.journal-summary-items li')")
         }
       }
+      await journal.webContents.executeJavaScript(`document.querySelector('.app-workspace').style.cssText=${JSON.stringify(originalStyle)}; document.documentElement.dataset.theme=${JSON.stringify(originalTheme)}`)
     }
     await journal.webContents.executeJavaScript("[...document.querySelectorAll('.journal-view-nav button')].find((button) => button.textContent === '活动轨迹').click()")
     await journal.webContents.executeJavaScript("[...document.querySelectorAll('.journal-view-nav button')].find((button) => button.textContent === '日志问答').click()")
@@ -337,7 +344,7 @@ export async function runJournalSmoke(main: BrowserWindow): Promise<void> {
     await new Promise<void>(resolve => { journal!.webContents.once('did-finish-load', () => resolve()); journal!.webContents.reload() })
     await waitForRenderer(journal, "document.querySelector('.app-container')")
     await journal.webContents.executeJavaScript('window.electronAPI.journal.open()')
-    await waitForRenderer(journal, "document.querySelector('[data-workspace-page=journal]')")
+    await waitForRenderer(journal, "document.querySelector('[data-workspace-page=journal]') && document.querySelector('.journal-view-nav button')")
     // 重载后回到默认概览视图，单条删除断言需要活动轨迹的任务卡片。
     await journal.webContents.executeJavaScript("[...document.querySelectorAll('.journal-view-nav button')].find((button) => button.textContent === '活动轨迹').click()")
     await waitForRenderer(journal, "document.querySelector('.journal-task-card')?.textContent.includes('单条删除测试')")
@@ -356,7 +363,7 @@ export async function runJournalSmoke(main: BrowserWindow): Promise<void> {
     await new Promise<void>(resolve => { journal!.webContents.once('did-finish-load', () => resolve()); journal!.webContents.reload() })
     await waitForRenderer(journal, "document.querySelector('.app-container')")
     await journal.webContents.executeJavaScript('window.electronAPI.journal.open()')
-    await waitForRenderer(journal, "document.querySelector('[data-workspace-page=journal]')")
+    await waitForRenderer(journal, "document.querySelector('[data-workspace-page=journal]') && document.querySelector('.journal-view-nav button')")
     // 重载后回到默认概览视图，分页断言需要活动轨迹的事项列表。
     await journal.webContents.executeJavaScript("[...document.querySelectorAll('.journal-view-nav button')].find((button) => button.textContent === '活动轨迹').click()")
     // 后端 list/tasks 页大小为 50，101 条记录首页渲染 50 条。

@@ -164,7 +164,7 @@ export class JournalService {
           this.foregroundKey = ''; this.capturedKey = ''
           this.state = 'excluded'; await this.request('cut')
         } else {
-          const activityId = await this.request<number>('sample', { app: sample.app, title: sample.title, at: Date.now() })
+          const activityId = await this.request<number>('sample', { app: sample.app, title: sample.title, at: Date.now(), url: sample.url, gitRepo: sample.gitRepo, gitBranch: sample.gitBranch })
           if (epoch !== this.epoch) return
           this.state = 'recording'; this.lastCapturedAt = Date.now()
           const key = JSON.stringify([sample.pid, sample.hwnd, sample.title])

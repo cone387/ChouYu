@@ -20,9 +20,10 @@ db.pragma('journal_mode = WAL')
 db.pragma('busy_timeout = 3000')
 db.pragma('secure_delete = ON')
 const previousVersion = Number(db.pragma('user_version', { simple: true }))
-if (previousVersion > 12) throw new Error('工作日志由更新版本创建，请升级应用。')
+if (previousVersion > 13) throw new Error('工作日志由更新版本创建，请升级应用。')
 db.exec(`CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL);
-  CREATE TABLE IF NOT EXISTS activities (id INTEGER PRIMARY KEY, app TEXT NOT NULL, title TEXT NOT NULL, startedAt INTEGER NOT NULL, endedAt INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS activities (id INTEGER PRIMARY KEY, app TEXT NOT NULL, title TEXT NOT NULL, startedAt INTEGER NOT NULL, endedAt INTEGER NOT NULL,
+    url TEXT NOT NULL DEFAULT '', gitRepo TEXT NOT NULL DEFAULT '', gitBranch TEXT NOT NULL DEFAULT '');
   CREATE INDEX IF NOT EXISTS activities_time ON activities(endedAt, startedAt);
   CREATE TABLE IF NOT EXISTS captures (id TEXT PRIMARY KEY, activityId INTEGER NOT NULL, app TEXT NOT NULL, title TEXT NOT NULL, capturedAt INTEGER NOT NULL,
     width INTEGER NOT NULL, height INTEGER NOT NULL, bytes INTEGER NOT NULL, hash TEXT NOT NULL, ocrText TEXT NOT NULL DEFAULT '', ocrStatus TEXT NOT NULL DEFAULT 'pending', ocrError TEXT NOT NULL DEFAULT '', UNIQUE(activityId,hash));
@@ -36,6 +37,10 @@ db.exec(`CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY CHECK(id=1)
   CREATE INDEX IF NOT EXISTS analysis_records_range ON analysis_records(fromTs,toTs,createdAt);
   `)
 db.transaction(() => {
+  const columns = new Set((db.prepare('PRAGMA table_info(activities)').all() as { name: string }[]).map(col => col.name))
+  for (const column of ['url', 'gitRepo', 'gitBranch']) {
+    if (!columns.has(column)) db.exec(`ALTER TABLE activities ADD COLUMN ${column} TEXT NOT NULL DEFAULT ''`)
+  }
   const row = db.prepare('SELECT value FROM settings WHERE id=1').get() as { value: string } | undefined
   const config = migrateJournalConfig(row ? JSON.parse(row.value) : {}, previousVersion)
   // Smoke fixtures explicitly opt out before the service can start its first sample.
@@ -55,7 +60,7 @@ db.transaction(() => {
         BEGIN UPDATE sync_versions SET version=hex(randomblob(16)) WHERE name='${table}'; END`)
     }
   }
-  db.pragma('user_version = 12')
+  db.pragma('user_version = 13')
 })()
 const media = join(workerData.directory, 'media')
 mkdirSync(media, { recursive: true })
@@ -145,7 +150,7 @@ parentPort!.on('message', ({ id, method, payload }) => {
       }
       case 'syncDay': {
         const bounds = [payload.day * 86400000, (payload.day + 1) * 86400000]
-        const activities = db.prepare('SELECT id,app,title,startedAt,endedAt FROM activities WHERE startedAt >= ? AND startedAt < ? ORDER BY id').all(...bounds)
+        const activities = db.prepare('SELECT id,app,title,startedAt,endedAt,url,gitRepo,gitBranch FROM activities WHERE startedAt >= ? AND startedAt < ? ORDER BY id').all(...bounds)
         const captures = payload.includeCaptures ? db.prepare('SELECT id,activityId,app,title,capturedAt,width,height,bytes,ocrText,ocrStatus,ocrError FROM captures WHERE capturedAt >= ? AND capturedAt < ? ORDER BY id').all(...bounds) : []
         result = { activities, captures }
         break
@@ -174,7 +179,7 @@ parentPort!.on('message', ({ id, method, payload }) => {
         prune(settings().retentionDays)
         const { from, to, app } = validateJournalQuery(payload)
         const pattern = `%${app.replace(/[\\%_]/g, '\\$&')}%`
-        const sql = `SELECT 'activity:'||id id,MAX(startedAt,?) at,app,title,'' text FROM activities WHERE endedAt>=? AND startedAt<? AND app LIKE ? ESCAPE '\\'
+        const sql = `SELECT 'activity:'||id id,MAX(startedAt,?) at,app,title,trim(CASE WHEN url!='' THEN 'URL: '||url ELSE '' END || CASE WHEN gitRepo!='' THEN ' Git: '||gitRepo||CASE WHEN gitBranch!='' THEN '@'||gitBranch ELSE '' END ELSE '' END) text FROM activities WHERE endedAt>=? AND startedAt<? AND app LIKE ? ESCAPE '\\'
           UNION ALL SELECT 'capture:'||id id,capturedAt at,app,title,ocrText text FROM captures WHERE capturedAt>=? AND capturedAt<? AND app LIKE ? ESCAPE '\\'`
         const args = [from, from, to, pattern, from, to, pattern]
         const count = db.prepare(`SELECT COUNT(*) total,COALESCE(SUM(length(app)+length(title)+length(text)),0) characters FROM (${sql})`).get(...args) as { total: number; characters: number }
@@ -213,13 +218,16 @@ parentPort!.on('message', ({ id, method, payload }) => {
       }
       case 'cut': cut(); break
       case 'sample': {
-        const { app, title, at } = payload as { app: string; title: string; at: number }
-        if (last && activeId && last.app === app && last.title === title && at >= last.endedAt && at - last.endedAt <= 12_000) {
+        const { app, title, at, url = '', gitRepo = '', gitBranch = '' } = payload as { app: string; title: string; at: number; url?: string; gitRepo?: string; gitBranch?: string }
+        const cleanUrl = typeof url === 'string' ? url.slice(0, 300) : ''
+        const cleanRepo = typeof gitRepo === 'string' ? gitRepo.slice(0, 120) : ''
+        const cleanBranch = typeof gitBranch === 'string' ? gitBranch.slice(0, 120) : ''
+        if (last && activeId && last.app === app && last.title === title && (last.url || '') === cleanUrl && (last.gitRepo || '') === cleanRepo && (last.gitBranch || '') === cleanBranch && at >= last.endedAt && at - last.endedAt <= 12_000) {
           db.prepare('UPDATE activities SET endedAt=? WHERE id=?').run(at, activeId)
           last.endedAt = at
         } else {
-          activeId = Number(db.prepare('INSERT INTO activities(app,title,startedAt,endedAt) VALUES(?,?,?,?)').run(app, title, at, at).lastInsertRowid)
-          last = { id: activeId, app, title, startedAt: at, endedAt: at }
+          activeId = Number(db.prepare('INSERT INTO activities(app,title,startedAt,endedAt,url,gitRepo,gitBranch) VALUES(?,?,?,?,?,?,?)').run(app, title, at, at, cleanUrl, cleanRepo, cleanBranch).lastInsertRowid)
+          last = { id: activeId, app, title, startedAt: at, endedAt: at, ...(cleanUrl ? { url: cleanUrl } : {}), ...(cleanRepo ? { gitRepo: cleanRepo } : {}), ...(cleanBranch ? { gitBranch: cleanBranch } : {}) }
         }
         if (at - lastPrune > 3600_000) { prune(settings().retentionDays); lastPrune = at }
         result = activeId
@@ -230,10 +238,10 @@ parentPort!.on('message', ({ id, method, payload }) => {
         const { from, to, query, offset, app } = validateJournalQuery(payload)
         const pattern = `%${query.replace(/[\\%_]/g, '\\$&')}%`
         const appPattern = `%${app.replace(/[\\%_]/g, '\\$&')}%`
-        const where = "endedAt >= ? AND startedAt < ? AND (app LIKE ? ESCAPE '\\' OR title LIKE ? ESCAPE '\\')"
-        const args = [from, to, pattern, pattern, appPattern]
+        const where = "endedAt >= ? AND startedAt < ? AND (app LIKE ? ESCAPE '\\' OR title LIKE ? ESCAPE '\\' OR url LIKE ? ESCAPE '\\' OR gitRepo LIKE ? ESCAPE '\\' OR gitBranch LIKE ? ESCAPE '\\')"
+        const args = [from, to, pattern, pattern, pattern, pattern, pattern, appPattern]
         const filtered = `${where} AND app LIKE ? ESCAPE '\\'`
-        const items = db.prepare(`SELECT id,app,title,MAX(startedAt,?) startedAt,MIN(endedAt,?) endedAt FROM activities WHERE ${filtered} ORDER BY startedAt DESC,id DESC LIMIT 50 OFFSET ?`).all(from, to, ...args, offset)
+        const items = db.prepare(`SELECT id,app,title,MAX(startedAt,?) startedAt,MIN(endedAt,?) endedAt,NULLIF(url,'') url,NULLIF(gitRepo,'') gitRepo,NULLIF(gitBranch,'') gitBranch FROM activities WHERE ${filtered} ORDER BY startedAt DESC,id DESC LIMIT 50 OFFSET ?`).all(from, to, ...args, offset)
         const totals = db.prepare(`SELECT COUNT(*) total, COALESCE(SUM(MIN(endedAt,?)-MAX(startedAt,?)),0) durationMs FROM activities WHERE ${filtered}`).get(to, from, ...args) as object
         result = { items, ...totals }; break
       }

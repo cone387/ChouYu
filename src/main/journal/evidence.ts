@@ -15,13 +15,17 @@ export function readJournalDay(db: Database.Database, from: number, to: number):
 export function readJournalEvidence(db: Database.Database, from: number, to: number, query = '') {
   const pattern = `%${query.replace(/[\\%_]/g, '\\$&')}%`
   const activities = db.prepare(`WITH ranked AS (SELECT *, ROW_NUMBER() OVER (ORDER BY startedAt,id) position,
-    COUNT(*) OVER () total FROM activities WHERE endedAt >= ? AND startedAt < ? AND (app LIKE ? ESCAPE '\\' OR title LIKE ? ESCAPE '\\'))
-    SELECT * FROM ranked WHERE (position-1) % MAX(1,CAST((total+199)/200 AS INTEGER))=0 OR position=total ORDER BY position`).all(from, to, pattern, pattern) as Array<JournalActivity & { total: number }>
+    COUNT(*) OVER () total FROM activities WHERE endedAt >= ? AND startedAt < ? AND (app LIKE ? ESCAPE '\\' OR title LIKE ? ESCAPE '\\' OR url LIKE ? ESCAPE '\\' OR gitRepo LIKE ? ESCAPE '\\' OR gitBranch LIKE ? ESCAPE '\\'))
+    SELECT * FROM ranked WHERE (position-1) % MAX(1,CAST((total+199)/200 AS INTEGER))=0 OR position=total ORDER BY position`).all(from, to, pattern, pattern, pattern, pattern, pattern) as Array<JournalActivity & { total: number }>
   const captures = db.prepare(`WITH ranked AS (SELECT *, ROW_NUMBER() OVER (ORDER BY capturedAt,id) position,
     COUNT(*) OVER () total FROM captures WHERE capturedAt >= ? AND capturedAt < ? AND (app LIKE ? ESCAPE '\\' OR title LIKE ? ESCAPE '\\' OR ocrText LIKE ? ESCAPE '\\'))
     SELECT * FROM ranked WHERE (position-1) % MAX(1,CAST((total+99)/100 AS INTEGER))=0 OR position=total ORDER BY position`).all(from, to, pattern, pattern, pattern) as Array<JournalCapture & { total: number }>
+  const contextText = (item: JournalActivity) => [
+    item.url ? `URL: ${item.url}` : '',
+    item.gitRepo ? `Git: ${item.gitRepo}${item.gitBranch ? `@${item.gitBranch}` : ''}` : ''
+  ].filter(Boolean).join(' · ')
   const sources: JournalEvidence[] = [
-    ...activities.map(item => ({ id: `activity:${item.id}`, at: Math.max(from, item.startedAt), endedAt: Math.min(to, item.endedAt), app: item.app, title: item.title, text: '' })),
+    ...activities.map(item => ({ id: `activity:${item.id}`, at: Math.max(from, item.startedAt), endedAt: Math.min(to, item.endedAt), app: item.app, title: item.title, text: contextText(item) })),
     ...captures.map(item => ({ id: `capture:${item.id}`, at: item.capturedAt, app: item.app, title: item.title, text: item.ocrText.slice(0, 3000) }))
   ].sort((a, b) => a.at - b.at)
   const available = (activities[0]?.total || 0) + (captures[0]?.total || 0)
