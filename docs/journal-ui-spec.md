@@ -1,6 +1,6 @@
 # 活动页 UI 规范
 
-版本：1.0；更新：2026-12-05。
+版本：1.1；更新：2026-12-12。
 状态：**本文从当前代码实现反推**，记录活动（日志）页实际呈现的界面约定。它不是「全部已验收」的声明；标注为「待确认」的条目尚未由用户明确认可。
 
 适用范围：全局导航「活动」入口（`src/renderer/src/components/Journal/`）。采集、存储、语义检索等能力说明见 [工作日志](work-journal.md)、[日志语义索引](journal-semantic-index.md) 等，本文只讲界面。
@@ -97,17 +97,18 @@
 
 注：全局规则对 `button`／`input`／`select`／`textarea` 使用 `outline: … !important`，因此活动页这些元素上的 `outline` 声明实际不生效；但 `summary` 不在全局选择器列表内，其 `outline` 仍是唯一来源，故保留原声明、仅改偏移量。
 
-## 8. 待确认项
+## 8. 待确认项与本轮收敛（2026-12-12）
 
-以下条目**本轮未调整**。第 1、2、4 项经 2026-12-05 全项目核对，属于既有惯例而非活动页偏差，**不应单独在活动页修改**——那会让活动页成为唯一的例外。
+以下列出 2026-12-05 初稿中的待确认项及 2026-12-12 全项目收敛结果：
 
-1. **11px 字号共 6 处**（眉标、时间副文本、卡片头、页脚、来源链接按钮、状态文字），低于令牌最小值 12px（`--font-2xs`/`--font-xs`/`--font-sm` 均为 12px）。但全项目 17 个样式表共 60 余处使用 11px，令牌最小值从未被当作硬底线。是否收敛属**全项目决策**，需连同其余页面一并处理。
-2. **字重 600 共 7 处**。全项目 24 个样式表共 72 处使用 600，`tokens.css` 未定义字重令牌，600 是标题与强调的既有惯例。**不改为 500**。
-3. ~~焦点偏移 3px~~ **已于本轮对齐为 2px**，见第 7.4 节。
-4. `.journal-detail::backdrop` 使用 `rgba(0,0,0,.55)` 硬编码。全项目 10 处 dialog 各自硬编码（`#0004`／`#0005`／`#0006`／`rgba .28`／`.45`／`.55`／`transparent`），**不存在可对齐的语义令牌**。若要统一需先新增令牌并全项目迁移。
-5. 视图导航 11 项在窄窗下的滚动方式未明确（当前依赖容器滚动，未做自动定位）。
-6. 「概览」视图与右侧当天面板内容重叠，职责边界未在界面说明。
+1. ~~**11px 字号共 6 处**~~ **已于 2026-12-12 全项目收敛**：全项目 17 个样式表共 64 处 `font-size: 11px` 全部收敛为 `var(--font-xs)`（12px），并在 `DesignTokens.regression.test.ts` 增加 12px 最小字号底线守卫。
+2. **字重 600 共 7 处**。全项目 24 个样式表共 72 处使用 600，`tokens.css` 未定义字重令牌，600 保持为标题与强调的既有惯例，**不改为 500**。
+3. ~~焦点偏移 3px~~ **已于 2026-12-05 对齐为 2px**，见第 7.4 节。
+4. ~~`.journal-detail::backdrop` 硬编码遮罩~~ **已于 2026-12-12 全项目收敛**：`styles/index.css` 新增 `--dialog-backdrop` 语义令牌（浅色 `rgba(0, 0, 0, 0.36)`、深色 `rgba(0, 0, 0, 0.56)`），全项目 11 处不透明 `dialog::backdrop` 统一迁移至 `var(--dialog-backdrop)`（3 处透明点击穿透/弹层遮罩保持 `transparent`），并加入回归守卫。
+5. ~~视图导航 11 项在窄窗下的滚动定位~~ **已于 2026-12-12 收敛**：切换视图时自动将当前视图按钮平滑滚动至可视区（`scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' })`）。
+6. 「概览」视图与右侧当天面板内容重叠，职责边界仍待后续确认。
+7. 间距/圆角无损进阶令牌化（2026-12-12）：`tokens.css` 补充 `--space-4-5`（10px）、`--space-5-5`（14px）、`--space-6-5`（18px）、`--space-8`（24px）与 `--radius-card`（10px），`Journal.css` 硬编码基线由 87 下调至 19，全项目剩余基线由 636 下调至 318。
 
 ## 9. 验证
 
-自动化约束见 `DesignTokens.regression.test.ts`（4 项，含新增基线守卫）与 `JournalSync.test.tsx`。类型检查通过。**未执行 Electron 冒烟与截图复核**——第 7.2 节的阴影改动建议在深浅色下各看一眼实际效果。
+自动化约束见 `DesignTokens.regression.test.ts`（8 项，含逐文件基线、12px 字号底线与 `--dialog-backdrop` 守卫）与 `JournalSync.test.tsx`。2026-12-12 已补跑 `CHOUYU_JOURNAL_ARTIFACTS=temp/journal-shadows-20261212 node scripts/smoke-electron.js --journal`，实测并人工查看 1024px 与 560px 深浅色截图：`.journal-more > div`（`var(--shadow-lg)`）与 `.journal-mode-switch button[aria-pressed=true]`（`var(--shadow-sm)`）在深浅色下均清晰可见；同时发现并修复 560px 窄窗下 `.journal-more` 换行靠左导致右侧对齐下拉菜单在左边缘被裁切的问题（`.journal-more` 增加 `margin-left: auto`，并新增菜单不越出 `.journal-shell` 边界的 Electron 断言）。

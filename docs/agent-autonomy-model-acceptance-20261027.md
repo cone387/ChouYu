@@ -56,3 +56,15 @@
 - `npm run typecheck`（node/web）、`npm run check:boundaries`、`npm run build` 及差异空白检查通过。构建保留既有大块体积提示。日志：`live-fixes-typecheck-final2.log`、`live-fixes-build-final2.log`。
 - 并行全量检查曾遇到 DSH 取消夹具的 `ECONNRESET`，该文件单独复跑 5 项通过；另一次 `fake-mem0-server.test.ts` 的 Windows worker 以 `3221226505` 异常退出，该文件单独复跑 7 项通过。没有放宽断言或修改这些测试来掩盖问题；根因未确认，保留原日志 `live-fixes-full-tests-final3.log`、`live-fixes-full-tests-final5.log` 与对应复跑日志。最终另以单 worker 完整核对。
 - 独立审查最终无剩余阻断发现；重点复核不可恢复异常中止、失败通知事务、完整前缀回放、短共同开头保留、节流落库和长前缀计数。审查与最终回归通过不代表上述真实模型/并行环境/桌面长期验收缺口已解决。
+
+## 2026-12-12 复测与补正
+
+在 macOS 环境适配 `scripts/test-contact-model.cjs`（使用 `app.getPath('appData')`、`app.setName('chouyu')` 及可选 `--model=` 覆盖）后，使用本机已配置的 `as-glm-5.2` 复测隔离自主回查链路：
+
+| 样本 | 实际结果 |
+| --- | --- |
+| Native r1（`live-native-20261212-r1-failed.json`） | 模型前两轮已通过 `search_task_context` 取得全部 `truncated=false` 历史并读取候选记忆，但第 3–6 轮反复调用 `read_task_context` 重读完整条目并输出自然语言总结，第 6 轮触及 `工具调用次数超过安全上限。` 失败 |
+| Native r2（`live-native-20261212-r2.json`） | 在不提高 6 轮安全上限的前提下，为重复读取已完整返回条目增加 `alreadyReturnedInFull` 与引导提示、强化最终轮次禁调工具提示并明确规划阶段不以自然语言代替 JSON。复测规划与生成均顺利完成（`status: completed`，无重复前缀问题），准确回查全部三条隐藏记录并提出两个避开旧方向的新想法与验证建议；仅机器正则 `/免费表格|不愿.{0,8}付费/` 未在交付正文中逐字命中（模型在 `research.plan.reason` 明确记录了付费意愿不足，正文浓缩为「避开已否定的实物寄售和通用报名工具路线」）。保留原正则未放宽，计为人工语义核对通过、机器字面正则未命中 |
+| DSH（macOS） | `DeepSeek Harness 暂不支持此平台，本次未执行。` 需在 Windows 环境单独复测 |
+
+新增 `src/main/workloop/task-context.test.ts` 回归断言验证重复读取已完整返回条目时返回 `alreadyReturnedInFull: true` 与引导提示。跨多轮新颖度及 Windows 下 DSH 真实模型长耗时边界仍需后续持续观察。
