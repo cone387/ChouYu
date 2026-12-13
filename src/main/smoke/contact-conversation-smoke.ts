@@ -157,6 +157,7 @@ export async function runContactConversationSmoke(window: BrowserWindow) {
   await window.webContents.executeJavaScript(`document.querySelector(${JSON.stringify(failureSelector)}).querySelector('[data-remedy-save-model]').click()`)
   await waitForRenderer(window, `document.querySelector(${JSON.stringify(failureSelector)})?.textContent.includes('模型选择已保存')`, 15000)
   if (getContactProfile(character.id).profile.model !== 'agent-smoke-recovered' || getContactProfile(character.id).profile.soulMd !== '独立评审者') throw new Error('Failure remedy did not preserve unrelated profile fields')
+  await waitForRenderer(window, `Boolean(document.querySelector('[data-delivery-receipt]'))`, 15000)
   await window.webContents.executeJavaScript(`document.querySelector('[data-delivery-receipt]').click()`)
   await waitForRenderer(window, `Boolean(document.querySelector('[data-delivery-output-preference]'))`, 15000)
   await window.webContents.executeJavaScript(`document.querySelector('[data-delivery-output-preference]').click()`)
