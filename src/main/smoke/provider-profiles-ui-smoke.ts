@@ -24,6 +24,7 @@ export async function runProviderProfilesUISmoke(window: BrowserWindow): Promise
     window.webContents.send('open-chat-panel')
     await waitForRenderer(window, "!!document.querySelector('[data-workspace-nav=settings]')")
     await click('[data-workspace-nav="settings"]')
+    await waitForRenderer(window, "!!document.querySelector('[data-settings-nav]')")
     await run("Array.from(document.querySelectorAll('[data-settings-nav]')).find(button => button.textContent.includes('连接 AI')).click()")
     await waitForRenderer(window, "document.querySelector('.provider-profiles-card [role=alert]')?.textContent.includes('模拟档案加载失败')")
     failLoad = false

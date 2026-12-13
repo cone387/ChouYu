@@ -775,7 +775,7 @@ export async function runTasksUISmoke(window: BrowserWindow): Promise<void> {
   await selectView('unplanned')
   await click('.tasks-tab:first-child')
   await waitForRenderer(window, `!!document.querySelector('.tasks-item[data-task-id="${unplannedId}"]')`)
-  await assert(`!document.querySelector('.tasks-item[data-task-id="${dueTodayId}"]') && document.querySelector('.tasks-item[data-task-id="${unplannedId}"]').textContent.includes('未安排时间')`)
+  await assert(`!document.querySelector('.tasks-item[data-task-id="${dueTodayId}"]') && document.querySelector('.tasks-item[data-task-id="${unplannedId}"]').textContent.includes('设置截止时间') && !document.querySelector('.tasks-item[data-task-id="${unplannedId}"] .tasks-start-cell')`)
   await run(`window.electronAPI.tasks.remove('${dueTodayId}')`)
   await assert("!document.querySelector('[aria-label=\"归档 默认清单\"]') && !!document.querySelector('[aria-label=\"重命名 默认清单\"]')")
   await run("Array.from(document.querySelectorAll('.tasks-title-button')).find(button => button.textContent === '待规划验收任务').click()")
