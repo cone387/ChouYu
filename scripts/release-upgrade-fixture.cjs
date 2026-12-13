@@ -37,7 +37,7 @@ function verify(directory) {
     assert.equal(rows.length, 2)
     assert.deepEqual({ ...rows[0] }, { priority: 'high', status: 'open', note: 'v1.3.4 fixture', due_at: 4070908800000, completed_at: null })
     assert.deepEqual({ ...rows[1] }, { priority: 'low', status: 'done', note: null, due_at: null, completed_at: 2 })
-    assert.equal(tasks.prepare('PRAGMA user_version').get().user_version, 12)
+    assert.equal(tasks.prepare('PRAGMA user_version').get().user_version, 13)
   } finally { tasks.close() }
   console.log('V1_3_4_UPGRADE_PASSED chat, unread, receipt, open/done tasks, schema')
 }
