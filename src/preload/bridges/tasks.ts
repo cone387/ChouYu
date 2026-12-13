@@ -12,6 +12,7 @@ return {
     selectBackup: () => ipcRenderer.invoke('tasks:selectBackup'),
     restoreBackup: (token, settings) => ipcRenderer.invoke('tasks:restoreBackup', token, settings),
     list: options => ipcRenderer.invoke('tasks:list', options),
+    todayCount: () => ipcRenderer.invoke('tasks:todayCount'),
     statistics: range => ipcRenderer.invoke('tasks:statistics', range),
     get: id => ipcRenderer.invoke('tasks:get', id),
     onChanged: callback => {
@@ -23,6 +24,7 @@ return {
     update: (id, patch) => ipcRenderer.invoke('tasks:update', id, patch),
     setChecklistItemDone: (id, itemId, done) => ipcRenderer.invoke('tasks:setChecklistItemDone', id, itemId, done),
     completeOverdue: (seriesId, ids) => ipcRenderer.invoke('tasks:completeOverdue', seriesId, ids),
+    deleteOverdue: (seriesId, ids) => ipcRenderer.invoke('tasks:deleteOverdue', seriesId, ids),
     complete: id => ipcRenderer.invoke('tasks:complete', id),
     reopen: id => ipcRenderer.invoke('tasks:reopen', id),
     remove: id => ipcRenderer.invoke('tasks:delete', id),

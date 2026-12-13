@@ -20,6 +20,30 @@ describe('confirmed task creation', () => {
     expect(result.taskId).toBe('task-result')
     expect(() => tool.execute({ title: '跟进' }, { sessionId: 'deleted' } as ToolExecutionContext)).toThrow('来源会话不存在')
     expect(() => tool.execute({ title: '跟进', dueAt: '2026-09-24' }, context)).toThrow('时区')
+    expect(() => tool.execute({ title: '跟进', dueAt: '2026-02-31T09:00:00+08:00' }, context)).toThrow('日期不存在')
     expect(create).toHaveBeenCalledTimes(1)
+  })
+  test('supports projectId, reminderTimes, recurrence, and checklist items', async () => {
+    const create = vi.fn(() => ({ id: 'task-rich', title: '周报', status: 'open' }) as TaskRecord)
+    const tool = createTaskTool(create, () => ({ title: '工作会话' }))
+    const context = { sessionId: 's1' } as ToolExecutionContext
+    await tool.execute({
+      title: '周报',
+      projectId: 'proj-1',
+      dueAt: '2026-10-10T18:00:00+08:00',
+      reminderTimes: ['2026-10-10T17:00:00+08:00', '2026-10-10T17:55:00+08:00'],
+      recurrence: 'weekly',
+      checklist: ['整理进展', '汇总风险']
+    }, context)
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({
+      title: '周报',
+      projectId: 'proj-1',
+      recurrence: 'weekly',
+      reminderTimes: [Date.parse('2026-10-10T17:00:00+08:00'), Date.parse('2026-10-10T17:55:00+08:00')],
+      checklist: [
+        expect.objectContaining({ title: '整理进展', done: false }),
+        expect.objectContaining({ title: '汇总风险', done: false })
+      ]
+    }))
   })
 })

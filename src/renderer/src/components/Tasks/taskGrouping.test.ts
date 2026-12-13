@@ -37,11 +37,11 @@ describe('task display grouping', () => {
     expect(columns.flatMap(column => column.tasks)).toHaveLength(4)
     expect(columns.find(column => column.date === at(16))?.label).toContain('今天')
   })
-  it('reschedules single-day work with times and reminder offset intact, refusing historical and spanning moves', () => {
+  it('reschedules single-day work without truncating multi-reminders, refusing historical and spanning moves', () => {
     const columns = groupTasks([], [], [], 'week', null, at(16))
     const thursday = columns.find(column => column.date === at(17))!
-    const original = task('a', { startAt: at(16, 9), dueAt: at(16, 18), remindAt: at(16, 17) })
-    expect(taskGroupMove(original, 'week', thursday, false)?.patch).toEqual({ startAt: at(17, 9), dueAt: at(17, 18), remindAt: at(17, 17) })
+    const original = task('a', { startAt: at(16, 9), dueAt: at(16, 18), remindAt: at(16, 17), reminders: [{ at: at(16, 17), firedAt: null }, { at: at(16, 18), firedAt: null }] })
+    expect(taskGroupMove(original, 'week', thursday, false)?.patch).toEqual({ startAt: at(17, 9), dueAt: at(17, 18) })
     expect(taskGroupMove(task('due', { dueAt: at(16, 18) }), 'week', thursday, false)?.patch).toEqual({ dueAt: at(17, 18) })
     expect(taskGroupMove(task('ongoing', { startAt: at(16) }), 'week', thursday, false)).toBeNull()
     expect(taskGroupMove(task('span', { startAt: at(15), dueAt: at(18) }), 'week', thursday, false)).toBeNull()

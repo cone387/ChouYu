@@ -3,9 +3,26 @@ import type { TaskBackupPreview, TaskUISettings } from '../../../../shared/tasks
 import { useConfirm } from '../common/ConfirmProvider'
 import TaskUtilityDialog from './TaskUtilityDialog'
 import { TASK_PREFERENCES_KEY } from './taskViewPreferences'
+import { TASK_VIEW_CONFIG_KEY } from './taskViewConfig'
+import { SIDEBAR_SPLIT_KEY } from './useSidebarSplit'
 
-const settingsKeys = { preferences: TASK_PREFERENCES_KEY, layoutOrder: 'chouyu:task-board-columns', selection: 'chouyu:task-selection' }
-const currentSettings = (): TaskUISettings => ({ preferences: localStorage.getItem(settingsKeys.preferences) ?? '{}', layoutOrder: localStorage.getItem(settingsKeys.layoutOrder) ?? '{}', selection: localStorage.getItem(settingsKeys.selection) ?? 'today' })
+const SIDEBAR_COLLAPSED_GROUPS_KEY = 'chouyu:task-sidebar-collapsed-groups:v1'
+const settingsKeys = {
+  preferences: TASK_PREFERENCES_KEY,
+  layoutOrder: 'chouyu:task-board-columns',
+  selection: 'chouyu:task-selection',
+  viewConfig: TASK_VIEW_CONFIG_KEY,
+  sidebarCollapsedGroups: SIDEBAR_COLLAPSED_GROUPS_KEY,
+  sidebarSplit: SIDEBAR_SPLIT_KEY
+} as const
+const currentSettings = (): TaskUISettings => ({
+  preferences: localStorage.getItem(settingsKeys.preferences) ?? '{}',
+  layoutOrder: localStorage.getItem(settingsKeys.layoutOrder) ?? '{}',
+  selection: localStorage.getItem(settingsKeys.selection) ?? 'today',
+  ...(localStorage.getItem(settingsKeys.viewConfig) !== null ? { viewConfig: localStorage.getItem(settingsKeys.viewConfig)! } : {}),
+  ...(localStorage.getItem(settingsKeys.sidebarCollapsedGroups) !== null ? { sidebarCollapsedGroups: localStorage.getItem(settingsKeys.sidebarCollapsedGroups)! } : {}),
+  sidebarSplit: localStorage.getItem(settingsKeys.sidebarSplit) ?? ''
+})
 
 export default function TaskBackupDialog({ onClose }: { onClose: () => void }) {
   const confirm = useConfirm()
@@ -24,7 +41,12 @@ export default function TaskBackupDialog({ onClose }: { onClose: () => void }) {
       const result = await window.electronAPI.tasks.restoreBackup(preview.token, currentSettings())
       setPreview(null)
       try {
-        for (const key of Object.keys(settingsKeys) as (keyof TaskUISettings)[]) localStorage.setItem(settingsKeys[key], result.settings[key])
+        for (const key of Object.keys(settingsKeys) as (keyof TaskUISettings)[]) {
+          const value = result.settings[key]
+          if (value === undefined) continue
+          if (key === 'sidebarSplit' && value === '') localStorage.removeItem(settingsKeys[key])
+          else localStorage.setItem(settingsKeys[key], value)
+        }
       } catch {
         setError(`任务数据已恢复，但界面配置保存失败。恢复前备份位于：${result.safetyBackupPath}`)
         return
@@ -33,7 +55,7 @@ export default function TaskBackupDialog({ onClose }: { onClose: () => void }) {
     })
   }
   return <TaskUtilityDialog title="任务备份与恢复" busy={busy} onClose={onClose}>
-    <p>备份包含任务、清单、分组、自定义字段、回收站，以及各视图的分组、排序和字段显示配置。</p>
+    <p>备份包含任务、清单、分组、自定义字段、回收站，以及各视图的分组、排序、侧栏布局和字段显示配置。</p>
     {error && <p role="alert" className="tasks-error">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     {busy && <p role="status">正在处理，请稍候…</p>}

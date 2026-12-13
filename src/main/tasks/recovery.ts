@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type Database from 'better-sqlite3'
-import type { TaskTrashEntry } from '../../shared/tasks'
+import { validateTaskChecklist, type TaskTrashEntry } from '../../shared/tasks'
+import { nextUnfiredReminderAt, remindersFiredSummary, validateReminders } from '../../shared/taskScheduling'
 
 type Row = Record<string, string | number | null>
 interface DeletedContent {
@@ -58,9 +59,24 @@ export function restoreTrash(database: Database.Database, id: string): void {
           if (!field || !(JSON.parse(field.options) as { id: string }[]).some(option => option.id === optionId)) delete values[fieldId]
         }
         row.custom_fields = JSON.stringify(values)
-        row.updated_at = Date.now()
-        // Do not turn recovery of old work into a burst of overdue notifications.
-        if (typeof row.remind_at === 'number' && row.remind_at <= Date.now() && row.remind_fired_at == null) row.remind_fired_at = Date.now()
+        const now = Date.now()
+        row.updated_at = now
+        // Do not turn recovery of old work into a burst of overdue notifications,
+        // while keeping future task/subitem reminders active.
+        const rawReminders = typeof row.reminders === 'string'
+          ? validateReminders(JSON.parse(row.reminders))
+          : (typeof row.remind_at === 'number' ? [{ at: row.remind_at, firedAt: typeof row.remind_fired_at === 'number' ? row.remind_fired_at : null }] : [])
+        const reminders = rawReminders.map(reminder => reminder.firedAt === null && reminder.at <= now ? { ...reminder, firedAt: now } : reminder)
+        row.reminders = JSON.stringify(reminders)
+        row.remind_at = reminders[0]?.at ?? null
+        row.remind_fired_at = remindersFiredSummary(reminders)
+        const checklist = validateTaskChecklist(JSON.parse(String(row.checklist ?? '[]'))).map(item => (
+          item.reminders?.length
+            ? { ...item, reminders: item.reminders.map(reminder => reminder.firedAt === null && reminder.at <= now ? { ...reminder, firedAt: now } : reminder) }
+            : item
+        ))
+        row.checklist = JSON.stringify(checklist)
+        row.next_remind_at = nextUnfiredReminderAt(reminders, checklist)
       }
       const allowed = new Set((database.pragma(`table_info(${table})`) as { name: string }[]).map(column => column.name))
       const keys = Object.keys(row).filter(key => allowed.has(key))

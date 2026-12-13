@@ -26,7 +26,7 @@ export default function TaskFieldEditor(props: TaskFieldEditorProps) {
       if (dueAt !== null && (!Number.isFinite(dueAt) || task.startAt != null && dueAt < task.startAt)) throw new Error('截止时间必须有效，且不能早于开始时间。')
       const current = await window.electronAPI.tasks.get(task.id)
       if (!current || JSON.stringify(current) !== JSON.stringify(task)) throw new Error('任务已发生变化，请关闭并重新打开后编辑。')
-      const saved = await window.electronAPI.tasks.update(task.id, { dueAt })
+      const saved = await window.electronAPI.tasks.update(task.id, { dueAt, expectedUpdatedAt: task.updatedAt })
       onSaved(saved)
     }} />
 }
@@ -49,7 +49,7 @@ function TaskPriorityEditor({ task, onClose, onSaved }: TaskFieldEditorProps) {
     event.preventDefault()
     if (lock.current) return
     if (!changed) { onClose(); return }
-    const patch: TaskUpdateInput = { priority }
+    const patch: TaskUpdateInput = { priority, expectedUpdatedAt: task.updatedAt }
     lock.current = true; setBusy(true); setError('')
     try {
       const current = await window.electronAPI.tasks.get(task.id)

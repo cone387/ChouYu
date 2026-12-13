@@ -1,5 +1,5 @@
 import { createContext, useContext, useId, useRef, useState } from 'react'
-import type { TaskRecord } from '../../../../shared/tasks'
+import { formatTaskDue, type TaskRecord } from '../../../../shared/tasks'
 
 export const ChecklistDisplayContext = createContext({ scope: '', expanded: false })
 
@@ -27,11 +27,15 @@ export default function TaskCardChecklist({ task }: { task: TaskRecord }) {
       <span aria-hidden="true">{expanded ? '▾' : '▸'}</span> 子项 {items.filter(item => item.done).length}/{items.length}
     </button>
     {expanded && <span id={regionId} className="task-card-checklist-items" role="group" aria-label={`${task.title} 的子项`} aria-busy={pending !== null}>
-      {items.map(item => <label key={item.id} className="task-card-checklist-row" data-done={item.done || undefined}>
-        <input type="checkbox" checked={item.done} disabled={pending !== null} aria-label={`${item.done ? '恢复' : '完成'}子项 ${item.title}`}
-          onChange={event => void toggle(item.id, event.target.checked)} />
-        <span>{item.title}</span>
-      </label>)}
+      {items.map(item => {
+        const overdue = !item.done && item.dueAt != null && item.dueAt < Date.now()
+        return <label key={item.id} className="task-card-checklist-row" data-done={item.done || undefined} data-overdue={overdue || undefined}>
+          <input type="checkbox" checked={item.done} disabled={pending !== null} aria-label={`${item.done ? '恢复' : '完成'}子项 ${item.title}`}
+            onChange={event => void toggle(item.id, event.target.checked)} />
+          <span className="task-card-checklist-title">{item.title}</span>
+          {item.dueAt != null && <time className="task-card-checklist-due" dateTime={new Date(item.dueAt).toISOString()} title={`截止时间：${formatTaskDue(item.dueAt)}`}>{overdue ? '已过期 · ' : ''}{formatTaskDue(item.dueAt)}</time>}
+        </label>
+      })}
       <span className="task-card-checklist-status" role="status">{pending ? '保存中…' : ''}</span>
       {error && <span role="alert" className="tasks-error">保存失败：{error} 可重新勾选重试。</span>}
     </span>}

@@ -104,6 +104,8 @@ export interface TaskUpdateInput {
   reminderTimes?: number[]
   /** 与存量合并:值 null 表示清除该字段 */
   customFields?: Record<string, string | null>
+  /** 乐观并发校验：若传入且与数据库当前 updatedAt 不一致则拒绝覆写 */
+  expectedUpdatedAt?: number
 }
 
 export interface TaskListOptions {
@@ -114,6 +116,9 @@ export interface TaskListOptions {
   doneDueRange?: TaskDueRange
   doneSelection?: string
   doneGrouping?: TaskGroupingQuery
+  includeDone?: boolean
+  includeDoneViewCounts?: boolean
+  includeArchived?: boolean
 }
 
 export interface TaskGroupingQuery {
@@ -134,6 +139,9 @@ export interface TaskUISettings {
   preferences: string
   layoutOrder: string
   selection: string
+  viewConfig?: string
+  sidebarCollapsedGroups?: string
+  sidebarSplit?: string
 }
 export interface TaskBackupPreview {
   token: string
@@ -219,6 +227,7 @@ export const PRIORITY_LABELS: Record<TaskPriority, string> = { high: '高', medi
 
 export const REMIND_CHOICES = [
   { id: 'due', label: '截止时', offsetMs: 0 },
+  { id: 'm5', label: '提前 5 分钟', offsetMs: 5 * 60_000 },
   { id: 'm30', label: '提前 30 分钟', offsetMs: 30 * 60_000 },
   { id: 'h1', label: '提前 1 小时', offsetMs: 60 * 60_000 },
   { id: 'd1', label: '提前 1 天', offsetMs: 24 * 60 * 60_000 },
@@ -382,10 +391,12 @@ export interface TasksAPI {
   restoreTrash(id: string): Promise<void>
   purgeTrash(id: string): Promise<void>
   list(options?: TaskListOptions): Promise<TaskListResult>
+  todayCount(): Promise<number>
   create(input: TaskCreateInput): Promise<TaskRecord>
   update(id: string, patch: TaskUpdateInput): Promise<TaskRecord>
   setChecklistItemDone(id: string, itemId: string, done: boolean): Promise<TaskRecord>
   completeOverdue(seriesId: string, ids: string[]): Promise<void>
+  deleteOverdue(seriesId: string, ids: string[]): Promise<void>
   complete(id: string): Promise<TaskRecord>
   reopen(id: string): Promise<TaskRecord>
   remove(id: string): Promise<void>
@@ -416,4 +427,11 @@ export interface TasksAPI {
 
 export function isUnplanned(task: TaskRecord): boolean {
   return task.status === 'open' && task.startAt == null && task.dueAt == null
+}
+
+export function matchesTaskKeyword(task: Pick<TaskRecord, 'title' | 'note' | 'checklist'>, query: string): boolean {
+  const keyword = query.trim().toLocaleLowerCase()
+  if (!keyword) return true
+  if (`${task.title} ${task.note}`.toLocaleLowerCase().includes(keyword)) return true
+  return Boolean(task.checklist?.some(item => item.title.toLocaleLowerCase().includes(keyword)))
 }

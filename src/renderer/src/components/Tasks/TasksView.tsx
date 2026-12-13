@@ -9,7 +9,7 @@ import TaskFieldEditor, { type EditableTaskField } from './TaskFieldEditor'
 
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { TaskDueRange, TaskGroup, TaskPriority, TaskProject, TaskRecord, TaskSelectField, TaskSelectFieldUpdateInput, TaskSortMode, TaskView, TaskUpdateInput } from '../../../../shared/tasks'
-import { DUE_RANGE_LABELS, PRIORITY_LABELS, TASK_SORT_LABELS, compareTasks, isUnplanned, isOverdue, matchesTaskSchedule, matchesTaskView, sortTasks, taskScheduleBounds } from '../../../../shared/tasks'
+import { DUE_RANGE_LABELS, PRIORITY_LABELS, TASK_SORT_LABELS, compareTasks, isUnplanned, isOverdue, matchesTaskKeyword, matchesTaskSchedule, matchesTaskView, sortTasks, taskScheduleBounds } from '../../../../shared/tasks'
 import TasksBoard, { groupTasks, type BoardGroupMode } from './TasksBoard'
 import TaskEditorDialog, { type TaskDraft as Draft } from './TaskEditorDialog'
 import TaskFieldsDialog from './TaskFieldsDialog'
@@ -72,7 +72,7 @@ interface NavEntry { key: Selection; label: string; icon: IconName; custom?: Tas
 const SIDEBAR_COLLAPSED_GROUPS_KEY = 'chouyu:task-sidebar-collapsed-groups:v1'
 const emptyViewDraft: ViewDraft = { groupId: null, id: '', name: '', projectIds: [], priorities: [], dueRange: 'any' }
 
-export default function TasksView({ active, focusTaskId, searchRequest, conversionRequest, taskOpenRequest, onRequestConsumed, onOpenChat }: { active: boolean; focusTaskId?: string; searchRequest?: { id: string; done: boolean; query: string; nonce: number }; conversionRequest?: { id: number; draft: TaskConversionDraft }; taskOpenRequest?: { id: number; taskId: string }; onRequestConsumed?: () => void; onOpenChat?: (id: string) => Promise<void> }) {
+export default function TasksView({ active, focusTaskId, searchRequest, conversionRequest, taskOpenRequest, onRequestConsumed, onOpenChat }: { active: boolean; focusTaskId?: string; searchRequest?: { id: string; done: boolean; query: string; projectId?: string; nonce: number }; conversionRequest?: { id: number; draft: TaskConversionDraft }; taskOpenRequest?: { id: number; taskId: string }; onRequestConsumed?: () => void; onOpenChat?: (id: string) => Promise<void> }) {
   const consumedTaskOpen = useRef<number>()
   const [fieldEdit, setFieldEdit] = useState<{ task: TaskRecord; field: EditableTaskField } | null>(null)
   const editField = (task: TaskRecord, field: EditableTaskField) => { setError(''); setFieldEdit({ task, field }) }
@@ -126,9 +126,9 @@ export default function TasksView({ active, focusTaskId, searchRequest, conversi
   const [temporaryDue, setTemporaryDue] = useState<TaskDueRange>('any')
   const statusFilter = preferences.value.statusFilter
   const effectiveStatus = selection === 'done' ? 'done' : statusFilter
-  const { tasks, setTasks, doneTasks, setDoneTasks, matchedDone, doneLimit, setDoneLimit, loading, hasLoaded, projects, setProjects,
+  const { tasks, setTasks, doneTasks, setDoneTasks, totalDone, matchedDone, doneLimit, setDoneLimit, loading, hasLoaded, projects, setProjects,
     views, setViews, fields, groups, setGroups, quarantineNotice, activeView, filterPriorities, filterProjects,
-    filterDue, doneCounts, reload, reloadRef } = useTaskData({ selection, setSelection, query, groupMode,
+    filterDue, doneCounts, changeSeq, reload, reloadRef } = useTaskData({ selection, setSelection, query, groupMode,
     groupFieldId, customGroups, effectiveStatus, temporaryPriorities, temporaryProjects, temporaryDue, onError: setError }, active)
   const [notice, setNotice] = useState('')
   const [navConfig, setNavConfig] = useState<TaskNavConfig>(() => { try { return parseTaskNavConfig(localStorage.getItem(TASK_VIEW_CONFIG_KEY)) } catch { return defaultTaskNavConfig() } })
@@ -191,7 +191,8 @@ export default function TasksView({ active, focusTaskId, searchRequest, conversi
   useEffect(() => { if (focusTaskId) { setSelection('all'); setQuery(''); clearFilters(); preferences.update('all', { mode: 'list', statusFilter: 'open' }) } }, [focusTaskId])
   useEffect(() => {
     if (!searchRequest) return
-    setSelection(searchRequest.done ? 'done' : 'all'); setQuery(searchRequest.done ? searchRequest.query : ''); clearFilters(); preferences.update(searchRequest.done ? 'done' : 'all', { mode: 'list', statusFilter: searchRequest.done ? 'done' : 'open' })
+    const targetSelection: Selection = searchRequest.projectId ? `project:${searchRequest.projectId}` : searchRequest.done ? 'done' : 'all'
+    setSelection(targetSelection); setQuery(searchRequest.done ? searchRequest.query : ''); clearFilters(); preferences.update(targetSelection, { mode: 'list', statusFilter: searchRequest.done ? 'done' : 'open' })
   }, [searchRequest])
   useEffect(() => {
     if (!active || !focusTaskId) return
@@ -219,7 +220,7 @@ export default function TasksView({ active, focusTaskId, searchRequest, conversi
   }
   const keyword = query.trim().toLocaleLowerCase()
   const matchesKeywordAndFilter = (task: TaskRecord): boolean =>
-    (!keyword || `${task.title} ${task.note}`.toLocaleLowerCase().includes(keyword)) &&
+    matchesTaskKeyword(task, keyword) &&
     (Boolean(activeView) || matchesTaskView({ ...task, status: 'open' }, { priorities: filterPriorities, projectIds: filterProjects, dueRange: filterDue }, now))
   const visible = (effectiveStatus === 'done' ? [] : tasks).filter(task => matchesKeywordAndFilter(task) && matchesSelection(task, selection))
     .sort((a, b) => compareTasks(a, b, now))
@@ -229,6 +230,7 @@ export default function TasksView({ active, focusTaskId, searchRequest, conversi
   const sortedByMode = sortTasks([...visible, ...(selection === 'done' ? [] : doneVisible)], sortMode, now)
   const sorted = sortMode === 'manual' ? applyTaskOrder(sortedByMode, taskOrder) : sortedByMode
   const countFor = (target: Selection) => {
+    if (target === 'done') return selection === 'done' && (Boolean(keyword) || filterCount > 0) ? matchedDone : totalDone
     const scope = target === navigationSelection ? selection : target
     return tasks.filter(task => task.status === 'open' && matchesKeywordAndFilter(task) && matchesSelection(task, scope)).length
   }
@@ -254,8 +256,12 @@ export default function TasksView({ active, focusTaskId, searchRequest, conversi
     return () => document.removeEventListener('keydown', closeOnEscape)
   }, [active, draft, viewDraft, fieldsOpen, manageViewsOpen, busy, projectBusy])
   const { actionLock, actionPending, setActionPending, performAction, complete, reopen, remove } = useTaskCommands({
-    reload: () => reloadRef.current(), onError: setError, onNotice: setNotice, confirm
+    reload: () => reloadRef.current(), changeSeq, onError: setError, onNotice: setNotice, confirm
   })
+  const deleteOverdueSeries = async (seriesId: string, members: TaskRecord[]) => {
+    if (!await confirm({ title: '删除逾期记录', message: `将这 ${members.length} 期逾期记录移入回收站？不会计入已完成统计，之后可从回收站恢复。`, confirmLabel: `删除全部 ${members.length} 期` })) return
+    void performAction(() => window.electronAPI.tasks.deleteOverdue(seriesId, members.map(task => task.id)))
+  }
   const archiveProject = (project: TaskProject) => {
     void performAction(async () => {
       await window.electronAPI.tasks.archiveProject(project.id, true)
@@ -880,7 +886,7 @@ export default function TasksView({ active, focusTaskId, searchRequest, conversi
         onEditView={view => { setManageViewsOpen(false); setViewDraft({ id: view.id, groupId: view.groupId ?? null, name: view.name, projectIds: [...view.projectIds], priorities: [...view.priorities], dueRange: view.dueRange }) }}
         onDeleteView={view => { void removeView(view) }}
       />}
-      {detailMembers && detailMembers.length >= 2 && <OverdueDetails onCompleteAll={() => void performAction(() => window.electronAPI.tasks.completeOverdue(detailSeries!, detailMembers.map(task => task.id)))} members={detailMembers} busy={actionPending} error={error} onClose={() => setDetailSeries(null)} onComplete={complete} onEdit={task => setDraft(draftFromTask(task))} />}
+      {detailMembers && detailMembers.length >= 2 && <OverdueDetails onCompleteAll={() => void performAction(() => window.electronAPI.tasks.completeOverdue(detailSeries!, detailMembers.map(task => task.id)))} onDeleteAll={() => void deleteOverdueSeries(detailSeries!, detailMembers)} members={detailMembers} busy={actionPending} error={error} onClose={() => setDetailSeries(null)} onComplete={complete} onDelete={id => void remove(id)} onEdit={task => setDraft(draftFromTask(task))} />}
       {sourcePreview && <TaskSourceDialog source={sourcePreview} onClose={() => setSourcePreview(null)} onChat={onOpenChat} />}
 
       {(mode === 'board' || listGrouped) && boardGroupMode === 'week' && <p className="tasks-view-description">跨天任务单独展示；单日任务可拖到其他日期改期，跨天任务请编辑起止时间。</p>}

@@ -335,7 +335,7 @@ describe('TasksStore', () => {
     store.close()
     const Database = (await import('better-sqlite3')).default
     const raw = new Database(file)
-    raw.exec('ALTER TABLE tasks DROP COLUMN recurrence_generated')
+    raw.exec('DROP INDEX IF EXISTS tasks_recurrence_pending; ALTER TABLE tasks DROP COLUMN recurrence_generated')
     raw.pragma('user_version = 3')
     raw.close()
     const upgraded = openTasksStore(file)
@@ -1000,4 +1000,122 @@ test('级联删除失败会整体回滚分组、清单和任务', async () => {
   expect(store.listProjects().some(item => item.id === project.id)).toBe(true)
   expect(store.listTasks().open.some(item => item.id === task.id)).toBe(true)
   db.close(); store.close()
+})
+
+test('回收站恢复多提醒及子项提醒时：仅过期项置已触发，未来任务与子项提醒仍可按时触发', () => {
+  const file = tempFile('trash-multi-reminders.db')
+  const store = openTasksStore(file)
+  const now = Date.now()
+  const past = now - 600_000
+  const futureTask = now + 3_600_000
+  const futureItem = now + 7_200_000
+  const task = store.createTask({
+    title: '多提醒恢复',
+    dueAt: futureItem,
+    reminderTimes: [past, futureTask],
+    checklist: [
+      { id: 'c1', title: '过期子项', done: false, dueAt: past, reminders: [{ at: past, firedAt: null }] },
+      { id: 'c2', title: '未来子项', done: false, dueAt: futureItem, reminders: [{ at: futureItem, firedAt: null }] }
+    ]
+  })
+  store.deleteTask(task.id)
+  store.restoreTrash(store.listTrash()[0].id)
+  // 恢复后立即检查：已过期的父提醒与子项提醒均不再触发
+  expect(store.claimDueReminders(now + 1_000)).toEqual([])
+  const restored = store.getTask(task.id)!
+  expect(restored.reminders?.find(r => r.at === past)?.firedAt).not.toBeNull()
+  expect(restored.reminders?.find(r => r.at === futureTask)?.firedAt).toBeNull()
+  expect(restored.remindFiredAt).toBeNull()
+  expect(restored.checklist?.find(i => i.id === 'c1')?.reminders?.[0].firedAt).not.toBeNull()
+  expect(restored.checklist?.find(i => i.id === 'c2')?.reminders?.[0].firedAt).toBeNull()
+  // 到未来提醒时间仍正常触发
+  expect(store.claimDueReminders(futureTask)).toHaveLength(1)
+  expect(store.claimDueReminders(futureItem).map(entry => entry.itemId)).toEqual(['c2'])
+  store.close()
+})
+
+test('乐观并发 expectedUpdatedAt 阻止过期覆盖，且保存保留并发已触发的子项提醒状态', () => {
+  const file = tempFile('optimistic-lock.db')
+  const store = openTasksStore(file)
+  const due = Date.now() + 60_000
+  const task = store.createTask({
+    title: '并发任务',
+    dueAt: due,
+    checklist: [{ id: 'step1', title: '步骤一', done: false, dueAt: due, reminders: [{ at: due - 30_000, firedAt: null }] }]
+  })
+  // 调度器触发子项提醒（不改变 updatedAt）
+  expect(store.claimDueReminders(due)).toHaveLength(1)
+  // 编辑弹窗提交旧草稿中的 firedAt: null，应保留已触发记录不重发
+  const saved = store.updateTask(task.id, {
+    title: '并发任务已改名',
+    expectedUpdatedAt: task.updatedAt,
+    checklist: [{ id: 'step1', title: '步骤一', done: false, dueAt: due, reminders: [{ at: due - 30_000, firedAt: null }] }]
+  })
+  expect(saved.checklist?.[0].reminders?.[0].firedAt).not.toBeNull()
+  expect(store.claimDueReminders(due + 60_000)).toEqual([])
+  // 使用已过期的 expectedUpdatedAt 必须拒绝
+  expect(() => store.updateTask(task.id, { title: '过期覆写', expectedUpdatedAt: task.updatedAt - 1 })).toThrow('任务已发生变化')
+  store.close()
+})
+
+test('todayCount、按需跳过 done 查询、归档搜索与子项关键词匹配正常工作', () => {
+  const file = tempFile('query-optimizations.db')
+  const store = openTasksStore(file)
+  const now = Date.now()
+  const archived = store.createProject('已归档清单')
+  const t1 = store.createTask({ title: '今日工作', dueAt: now, checklist: [{ id: 'sub1', title: '特殊子项关键词', done: false }] })
+  const t2 = store.createTask({ title: '归档中任务', projectId: archived.id, dueAt: now })
+  const t3 = store.createTask({ title: '历史已完成', checklist: [{ id: 'sub2', title: '历史子项命中', done: true }] })
+  store.completeTask(t3.id)
+  store.archiveProject(archived.id, true)
+  expect(store.todayCount(now)).toBe(1)
+  const openOnly = store.listTasks({ includeDone: false, includeDoneViewCounts: false })
+  expect(openOnly.open.map(t => t.id)).toEqual([t1.id])
+  expect(openOnly.done).toEqual([])
+  expect(openOnly.totalDone).toBe(1)
+  expect(openOnly.doneViewCounts).toEqual({})
+  // 子项标题匹配（未完成与已完成均生效）
+  expect(store.searchTasks({ query: '特殊子项' }).items.map(t => t.id)).toEqual([t1.id])
+  expect(store.searchTasks({ query: '历史子项', status: 'done' }).items.map(t => t.id)).toEqual([t3.id])
+  expect(store.listTasks({ doneQuery: '历史子项', doneSelection: 'done' }).done.map(t => t.id)).toEqual([t3.id])
+  // 全局搜索 includeArchived 能找到已归档清单里的任务
+  expect(store.listTasks({ includeArchived: true, includeDoneViewCounts: false }).open.map(t => t.id)).toContain(t2.id)
+  store.close()
+})
+
+test('v13 库升级到 v14 补齐 next_remind_at 与索引，且备份保留扩展界面配置并兼容旧版备份', async () => {
+  const file = tempFile('v13-upgrade.db')
+  const store = openTasksStore(file)
+  const due = Date.now() + 3_600_000
+  const task = store.createTask({
+    title: '迁移提醒',
+    dueAt: due,
+    checklist: [{ id: 's1', title: '子项', done: false, dueAt: due, reminders: [{ at: due - 60_000, firedAt: null }] }]
+  })
+  const fullSettings = {
+    preferences: '{}',
+    layoutOrder: '{}',
+    selection: 'today',
+    viewConfig: '{"order":["today"],"hidden":[]}',
+    sidebarCollapsedGroups: '["archived"]',
+    sidebarSplit: '260'
+  }
+  const backup = store.exportBackup(fullSettings)
+  expect(store.restoreBackup(backup)).toEqual(fullSettings)
+  // 模拟 v13 备份（无 next_remind_at 列、无扩展 UI 字段）
+  const v13Backup = structuredClone(backup)
+  v13Backup.schemaVersion = 13
+  v13Backup.settings = { preferences: '{}', layoutOrder: '{}', selection: 'all' }
+  for (const row of v13Backup.tables.tasks) delete row.next_remind_at
+  expect(store.restoreBackup(v13Backup)).toEqual({ preferences: '{}', layoutOrder: '{}', selection: 'all' })
+  expect(store.claimDueReminders(due)).toHaveLength(1)
+  store.close()
+  // 模拟 v13 数据库升级到 v14
+  const Database = (await import('better-sqlite3')).default
+  const raw = new Database(file)
+  raw.exec('DROP INDEX IF EXISTS tasks_next_remind; DROP INDEX IF EXISTS tasks_status_completed; DROP INDEX IF EXISTS tasks_recurrence_pending; ALTER TABLE tasks DROP COLUMN next_remind_at; PRAGMA user_version = 13')
+  raw.close()
+  const upgraded = openTasksStore(file)
+  expect(upgraded.getTask(task.id)?.title).toBe('迁移提醒')
+  upgraded.close()
 })

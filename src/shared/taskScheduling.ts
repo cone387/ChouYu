@@ -114,6 +114,27 @@ export function validateReminders(input: unknown): TaskReminder[] {
   return input.map(r => ({ at: r.at, firedAt: r.firedAt }))
 }
 
+export function remindersFiredSummary(reminders: TaskReminder[]): number | null {
+  return reminders.length && reminders.every(r => r.firedAt !== null) ? Math.max(...reminders.map(r => r.firedAt!)) : null
+}
+
+export function nextUnfiredReminderAt(
+  reminders: TaskReminder[],
+  checklist: { done: boolean; reminders?: TaskReminder[] }[] = []
+): number | null {
+  let earliest = Infinity
+  for (const reminder of reminders) {
+    if (reminder.firedAt === null && reminder.at < earliest) earliest = reminder.at
+  }
+  for (const item of checklist) {
+    if (item.done || !item.reminders?.length) continue
+    for (const reminder of item.reminders) {
+      if (reminder.firedAt === null && reminder.at < earliest) earliest = reminder.at
+    }
+  }
+  return Number.isFinite(earliest) ? earliest : null
+}
+
 export function repeatDescription(recurrence: TaskRecurrence, rule?: TaskRepeatRule | null): string {
   const r = repeatRuleFor(recurrence, rule)
   if (!r) return '不重复'

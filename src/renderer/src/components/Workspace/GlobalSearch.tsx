@@ -3,8 +3,9 @@ import { journalDateKey as dateKey, journalSearchExcerpt, journalSearchRange } f
 
 import { INDUSTRY_LABELS } from '../../../../shared/characters'
 import { matchesSearchShortcut } from '../../../../shared/search-shortcut'
+import { matchesTaskKeyword } from '../../../../shared/tasks'
 
-type Result = { id: string; kind: 'session' | 'memory' | 'journal' | 'capture' | 'contact' | 'task'; title: string; detail: string; excerpt?: string; date?: string; done?: boolean }
+type Result = { id: string; kind: 'session' | 'memory' | 'journal' | 'capture' | 'contact' | 'task'; title: string; detail: string; excerpt?: string; date?: string; done?: boolean; projectId?: string }
 
 type Scope = 'all' | 'session' | 'journal' | 'memory' | 'contact' | 'task'
 const scopes: { id: Scope; label: string }[] = [{ id: 'all', label: '全部' }, { id: 'session', label: '会话' }, { id: 'journal', label: '工作日志' }, { id: 'memory', label: '记忆' }, { id: 'contact', label: '通讯录' }, { id: 'task', label: '任务' }]
@@ -13,7 +14,7 @@ export type SearchSnapshot = { query: string; scope: Scope; startDate: string; e
 export default function GlobalSearch({ onClose, onSession, onMemory, onJournal, onContact, onTask, searchHotkey, snapshot }: {
   searchHotkey: string
   onContact: (id: string) => void
-  onTask: (id: string, done: boolean, query: string) => void
+  onTask: (id: string, done: boolean, query: string, projectId?: string) => void
   snapshot: MutableRefObject<SearchSnapshot | null>
   onClose: () => void
   onSession: (id: string, query: string) => Promise<void>
@@ -70,7 +71,12 @@ export default function GlobalSearch({ onClose, onSession, onMemory, onJournal, 
         scope !== 'all' && scope !== 'journal' ? Promise.resolve({ items: [], total: 0 }) : range ? window.electronAPI.journal.list({ ...range, query: term, app: appFilter, offset: journalOffset }) : Promise.reject(new Error(rangeError)),
         scope !== 'all' && scope !== 'journal' ? Promise.resolve({ items: [], total: 0 }) : range ? window.electronAPI.journal.captures({ ...range, query: term, app: appFilter, offset: journalOffset }) : Promise.reject(new Error(rangeError)),
         scope === 'all' || scope === 'contact' ? window.electronAPI.characters.list() : Promise.resolve([]),
-        scope === 'all' || scope === 'task' ? window.electronAPI.tasks.list({ doneQuery: term, doneLimit: 50 }) : Promise.resolve({ open: [], done: [] })
+        scope === 'all' || scope === 'task'
+          ? Promise.all([
+            window.electronAPI.tasks.list({ doneQuery: term, doneLimit: 50, includeDoneViewCounts: false, includeArchived: true }),
+            window.electronAPI.tasks.projects ? window.electronAPI.tasks.projects() : Promise.resolve([])
+          ])
+          : Promise.resolve([{ open: [], done: [] }, []] as const)
       ])
       if (!active) return
       const [sessions, memories, journal, captures, contacts, tasks] = responses
@@ -83,7 +89,24 @@ export default function GlobalSearch({ onClose, onSession, onMemory, onJournal, 
       if (journal.status === 'fulfilled') items.push(...journal.value.items.slice(0, 20).map(item => ({ id: String(item.id), kind: 'journal' as const, title: item.title || item.app, detail: `${dateKey(item.startedAt)} · ${item.app}`, date: dateKey(item.startedAt) })))
       if (captures.status === 'fulfilled') items.push(...captures.value.items.slice(0, 20).map(item => ({ id: item.id, kind: 'capture' as const, title: item.title || item.app, detail: `${dateKey(item.capturedAt)} · ${item.app}`, excerpt: journalSearchExcerpt(item.ocrText || item.title, term), date: dateKey(item.capturedAt) })))
       if (contacts.status === 'fulfilled') items.push(...contacts.value.filter(item => [item.name, item.soulMd, INDUSTRY_LABELS[item.category] || item.category].join(' ').toLocaleLowerCase().includes(term.toLocaleLowerCase())).map(item => ({ id: item.id, kind: 'contact' as const, title: item.name, detail: INDUSTRY_LABELS[item.category] || '联系人', excerpt: journalSearchExcerpt(item.soulMd, term) })))
-      if (tasks.status === 'fulfilled') items.push(...[...tasks.value.open.filter(item => `${item.title} ${item.note}`.toLocaleLowerCase().includes(term.toLocaleLowerCase())), ...tasks.value.done].map(item => ({ id: item.id, kind: 'task' as const, title: item.title, detail: `${item.status === 'done' ? '已完成' : '待办'}${item.dueAt ? ` · 截止 ${dateKey(item.dueAt)}` : ''}`, excerpt: journalSearchExcerpt(item.note, term), done: item.status === 'done' })))
+      if (tasks.status === 'fulfilled') {
+        const [taskList, projectList] = tasks.value
+        const archivedProjects = new Set(projectList.filter(project => project.archivedAt).map(project => project.id))
+        const matchedTasks = [...taskList.open.filter(item => matchesTaskKeyword(item, term)), ...taskList.done]
+        items.push(...matchedTasks.map(item => {
+          const archived = Boolean(item.projectId && archivedProjects.has(item.projectId))
+          const checklistHit = !`${item.title} ${item.note}`.toLocaleLowerCase().includes(term.toLocaleLowerCase())
+            ? item.checklist?.find(sub => sub.title.toLocaleLowerCase().includes(term.toLocaleLowerCase()))?.title
+            : undefined
+          return {
+            id: item.id, kind: 'task' as const, title: item.title,
+            detail: `${item.status === 'done' ? '已完成' : '待办'}${archived ? ' · 已归档' : ''}${item.dueAt ? ` · 截止 ${dateKey(item.dueAt)}` : ''}`,
+            excerpt: checklistHit ? `子项：${checklistHit}` : journalSearchExcerpt(item.note, term),
+            done: item.status === 'done',
+            ...(archived && item.projectId ? { projectId: item.projectId } : {})
+          }
+        }))
+      }
       setCoverage(scope !== 'all' && scope !== 'journal' ? '' : [journal.status === 'fulfilled' ? `活动本页 ${Math.min(20, journal.value.items.length)} / 共 ${journal.value.total} 条` : '', captures.status === 'fulfilled' ? `画面本页 ${Math.min(20, captures.value.items.length)} / 共 ${captures.value.total} 条` : ''].filter(Boolean).join(' · '))
       setResults(items); setLoading(false)
       const failed = responses.flatMap((result, index) => result.status === 'rejected' ? [['会话', '记忆', '活动', '画面', '通讯录', '任务'][index]] : [])
@@ -101,7 +124,7 @@ export default function GlobalSearch({ onClose, onSession, onMemory, onJournal, 
       if (item.kind === 'session') await onSession(item.id, query.trim())
       else if (item.kind === 'memory') onMemory(item.id)
       else if (item.kind === 'contact') onContact(item.id)
-      else if (item.kind === 'task') onTask(item.id, Boolean(item.done), query.trim())
+      else if (item.kind === 'task') onTask(item.id, Boolean(item.done), query.trim(), item.projectId)
       else onJournal(item.date!, query.trim(), `${item.kind === 'capture' ? 'capture' : 'activity'}:${item.id}`)
       onClose()
     } catch { setError('无法打开这条结果，请重试。'); setOpening(false) }

@@ -23,11 +23,14 @@ export default function WorkspaceNav({ activePage, onNavigate, status, unreadCou
     let timer: ReturnType<typeof setTimeout>
     const refresh = () => {
       const request = ++requestId
-      void window.electronAPI.tasks.list().then(result => {
-        if (!disposed && request === requestId) {
+      const query = window.electronAPI.tasks.todayCount
+        ? window.electronAPI.tasks.todayCount()
+        : window.electronAPI.tasks.list().then(result => {
           const now = Date.now()
-          setTodayTaskCount(result.open.filter(task => matchesTaskSchedule(task, 'today', now)).length)
-        }
+          return result.open.filter(task => matchesTaskSchedule(task, 'today', now)).length
+        })
+      void query.then(count => {
+        if (!disposed && request === requestId) setTodayTaskCount(count)
       }).catch(() => {})
     }
     const refreshDay = () => {

@@ -16,6 +16,7 @@ export interface TaskDraft {
   checklist?: TaskRecord['checklist']
   source?: TaskRecord['source']
   id: string
+  expectedUpdatedAt?: number
   title: string
   note: string
   projectId: string
@@ -97,10 +98,22 @@ export default function TaskEditorDialog({ active = true, draft, projects, group
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}T${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
   }
   const itemDueAt = (value: string): number | null => value ? new Date(value).getTime() : null
-  const itemRemindChoice = (item: TaskChecklistItem): RemindChoiceId => {
-    if (item.dueAt == null || item.reminders?.length !== 1 || item.reminders[0].firedAt !== null) return 'none'
+  const itemHasFiredReminder = (item: TaskChecklistItem): boolean =>
+    Boolean(item.reminders?.length && item.reminders.every(reminder => reminder.firedAt !== null))
+  const itemRemindChoice = (item: TaskChecklistItem): RemindChoiceId | '__fired__' => {
+    if (item.dueAt == null || !item.reminders?.length) return 'none'
+    if (itemHasFiredReminder(item)) return '__fired__'
+    if (item.reminders.length !== 1) return 'none'
     for (const choice of REMIND_CHOICES) if (remindAtFromChoice(choice.id, item.dueAt) === item.reminders[0].at) return choice.id
     return 'none'
+  }
+  const updateItemDue = (item: TaskChecklistItem, value: string) => {
+    const nextDue = itemDueAt(value)
+    if (nextDue === null) { patchItem(item.id, { dueAt: null, reminders: [] }); return }
+    const shifted = item.dueAt != null && item.reminders?.length
+      ? item.reminders.map(reminder => ({ at: reminder.at + (nextDue - item.dueAt!), firedAt: nextDue === item.dueAt ? reminder.firedAt : null }))
+      : []
+    patchItem(item.id, { dueAt: nextDue, reminders: shifted })
   }
   const patchItem = (id: string, patch: Partial<TaskChecklistItem>) => onChange({ ...draft, checklist: draft.checklist!.map(value => value.id === id ? { ...value, ...patch } : value) })
   const moveItem = (id: string, target: string, after: boolean) => {
@@ -216,9 +229,14 @@ export default function TaskEditorDialog({ active = true, draft, projects, group
               onChange={event => patchItem(item.id, { title: event.target.value })}
               onKeyDown={event => { if (event.key === 'Enter') event.preventDefault() }} />
             <TaskDateTimePicker label={`子项截止时间 ${item.title}`} value={toDateTimeLocal(item.dueAt)} disabled={busy}
-              onChange={value => patchItem(item.id, { dueAt: itemDueAt(value), reminders: [] })} />
+              onChange={value => updateItemDue(item, value)} />
             <select className="tasks-checklist-remind" aria-label={`子项提醒 ${item.title}`} disabled={busy || item.dueAt == null} value={itemRemindChoice(item)}
-              onChange={event => { const at = remindAtFromChoice(event.target.value as RemindChoiceId, item.dueAt ?? null); patchItem(item.id, at === null ? { reminders: [] } : { reminders: [{ at, firedAt: null }] }) }}>
+              onChange={event => {
+                if (event.target.value === '__fired__') return
+                const at = remindAtFromChoice(event.target.value as RemindChoiceId, item.dueAt ?? null)
+                patchItem(item.id, at === null ? { reminders: [] } : { reminders: [{ at, firedAt: null }] })
+              }}>
+              {itemHasFiredReminder(item) && <option value="__fired__">已提醒</option>}
               {REMIND_CHOICES.map(choice => <option key={choice.id} value={choice.id}>{choice.label}</option>)}
             </select>
             <button type="button" className="tasks-checklist-delete" disabled={busy} aria-label={`删除子项 ${item.title}`} onClick={() => onChange({ ...draft, checklist: draft.checklist!.filter(value => value.id !== item.id) })}>×</button>

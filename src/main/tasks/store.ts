@@ -1,9 +1,9 @@
-import { TASK_RECURRENCES, nextTaskOccurrence, parseImportedRepeatRule, repeatRuleFor, validateReminders, validateReminderTimes, validateRepeatRule, type TaskReminder } from '../../shared/taskScheduling'
+import { TASK_RECURRENCES, nextTaskOccurrence, nextUnfiredReminderAt, parseImportedRepeatRule, remindersFiredSummary, repeatRuleFor, validateReminders, validateReminderTimes, validateRepeatRule, type TaskReminder } from '../../shared/taskScheduling'
 import Database from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import { existsSync, renameSync } from 'node:fs'
 import type {
-  TaskGroup, TaskCreateInput, TaskListOptions, TaskSelectFieldUpdateInput, TaskDueRange, TaskFieldOption, TaskListResult, TaskPriority, TaskProject, TaskRecord, TaskSelectField, TaskSelectFieldInput, TaskUpdateInput, TaskRecurrence, TaskView, TaskViewInput
+  TaskChecklistItem, TaskGroup, TaskCreateInput, TaskListOptions, TaskSelectFieldUpdateInput, TaskDueRange, TaskFieldOption, TaskListResult, TaskPriority, TaskProject, TaskRecord, TaskSelectField, TaskSelectFieldInput, TaskUpdateInput, TaskRecurrence, TaskView, TaskViewInput
 } from '../../shared/tasks'
 import { isOverdue, DUE_RANGE_LABELS, taskScheduleBounds, validateTaskChecklist, validateTaskSource } from '../../shared/tasks'
 import { countDoneGroups } from './group-counts'
@@ -14,7 +14,7 @@ import { type TaskUISettings } from '../../shared/tasks'
 
 import { addRecurrenceSeries } from './recurrenceSeries'
 
-const SCHEMA_VERSION = 13
+const SCHEMA_VERSION = 14
 const PRIORITIES: TaskPriority[] = ['high', 'medium', 'low']
 const RECURRENCES: TaskRecurrence[] = TASK_RECURRENCES
 const DUE_RANGES = Object.keys(DUE_RANGE_LABELS) as TaskDueRange[]
@@ -33,6 +33,7 @@ interface TaskRow {
   recurrence_series_id?: string | null
   recurrence_generated?: number
   repeat_rule?: string | null; recurrence_index?: number; reminders?: string
+  next_remind_at?: number | null
   custom_fields?: string
   checklist?: string
   source?: string | null
@@ -149,6 +150,25 @@ const assertText = (value: unknown, max: number): string | null => {
 
 export class TasksSchemaVersionError extends Error {}
 
+function ensureV14(database: Database.Database): void {
+  const columns = database.pragma('table_info(tasks)') as { name: string }[]
+  if (!columns.some(column => column.name === 'next_remind_at')) {
+    database.exec('ALTER TABLE tasks ADD COLUMN next_remind_at INTEGER')
+    const rows = database.prepare("SELECT id, remind_at, remind_fired_at, reminders, checklist FROM tasks WHERE remind_at IS NOT NULL OR reminders <> '[]' OR checklist LIKE '%\"reminders\":%'").all() as TaskRow[]
+    const update = database.prepare('UPDATE tasks SET next_remind_at = ? WHERE id = ?')
+    for (const row of rows) {
+      const reminders = rowReminders(row)
+      const checklist = validateTaskChecklist(JSON.parse(row.checklist ?? '[]'))
+      update.run(nextUnfiredReminderAt(reminders, checklist), row.id)
+    }
+  }
+  database.exec(`
+    CREATE INDEX IF NOT EXISTS tasks_status_completed ON tasks(status, completed_at DESC);
+    CREATE INDEX IF NOT EXISTS tasks_recurrence_pending ON tasks(recurrence_generated, recurrence) WHERE recurrence <> 'none' AND recurrence_generated = 0;
+    CREATE INDEX IF NOT EXISTS tasks_next_remind ON tasks(status, next_remind_at) WHERE status = 'open' AND next_remind_at IS NOT NULL;
+  `)
+}
+
 function migrate(database: Database.Database): void {
   database.pragma('journal_mode = WAL')
   database.pragma('synchronous = NORMAL')
@@ -161,10 +181,9 @@ function migrate(database: Database.Database): void {
     database.transaction(() => {
       const projects = database.pragma('table_info(task_projects)') as { name: string }[]
       if (!projects.some(column => column.name === 'is_favorite')) database.exec('ALTER TABLE task_projects ADD COLUMN is_favorite INTEGER NOT NULL DEFAULT 0')
-      if (current === 12) {
-        addRecurrenceSeries(database)
-        database.pragma(`user_version = ${SCHEMA_VERSION}`)
-      }
+      if (current < 13) addRecurrenceSeries(database)
+      if (current < 14) ensureV14(database)
+      if (current < SCHEMA_VERSION) database.pragma(`user_version = ${SCHEMA_VERSION}`)
     })()
     return
   }
@@ -269,6 +288,7 @@ function migrate(database: Database.Database): void {
     database.prepare('UPDATE task_projects SET group_id = ? WHERE group_id IS NULL OR is_default = 1').run(group.id)
     database.prepare('UPDATE tasks SET project_id = ? WHERE project_id IS NULL').run(project.id)
     addRecurrenceSeries(database)
+    ensureV14(database)
     database.pragma(`user_version = ${SCHEMA_VERSION}`)
   })()
 }
@@ -278,7 +298,24 @@ const rowReminders = (row: TaskRow): TaskReminder[] => {
   return reminders.length || row.remind_at === null ? reminders : [{ at: row.remind_at, firedAt: row.remind_fired_at }]
 }
 const buildReminders = (times: number[], previous: TaskReminder[] = []): TaskReminder[] => validateReminderTimes(times).map(at => ({ at, firedAt: previous.find(r => r.at === at)?.firedAt ?? null }))
-const firedSummary = (reminders: TaskReminder[]): number | null => reminders.length && reminders.every(r => r.firedAt !== null) ? Math.max(...reminders.map(r => r.firedAt!)) : null
+const firedSummary = remindersFiredSummary
+const mergeChecklistFired = (next: TaskChecklistItem[], previous: TaskChecklistItem[]): TaskChecklistItem[] => {
+  if (!previous.length) return next
+  const byId = new Map(previous.map(item => [item.id, item]))
+  return next.map(item => {
+    if (!item.reminders?.length) return item
+    const prior = byId.get(item.id)?.reminders
+    if (!prior?.length) return item
+    return {
+      ...item,
+      reminders: item.reminders.map(reminder => {
+        if (reminder.firedAt !== null) return reminder
+        const matched = prior.find(old => old.at === reminder.at && old.firedAt !== null)
+        return matched ? { ...reminder, firedAt: matched.firedAt } : reminder
+      })
+    }
+  })
+}
 
 const toTask = (row: TaskRow): TaskRecord => ({
   checklist: validateTaskChecklist(JSON.parse(row.checklist ?? '[]')),
@@ -367,16 +404,22 @@ export class TasksStore {
   searchTasks(input: { query?: string; status?: string; period?: string; projectId?: string; offset?: number } = {}, now = Date.now()): { items: TaskRecord[]; total: number; nextOffset: number | null } {
     const { query = '', status = 'open', period = 'any', projectId, offset = 0 } = input
     if (typeof query !== 'string' || query.length > 200 || !['open', 'done', 'all'].includes(status) ||
-      !['any', 'today', 'tomorrow', 'week', 'nextWeek', 'overdue'].includes(period) || !Number.isSafeInteger(offset) || offset < 0) throw new Error('任务查询条件无效。')
+      !['any', 'today', 'tomorrow', 'week', 'nextWeek', 'overdue', 'unplanned'].includes(period) || !Number.isSafeInteger(offset) || offset < 0) throw new Error('任务查询条件无效。')
     if (projectId !== undefined && !this.listProjects().some(project => project.id === projectId && !project.archivedAt)) throw new Error('清单不存在或已归档。请先查询清单。')
     const where = ['(project_id IS NULL OR project_id NOT IN (SELECT id FROM task_projects WHERE archived_at IS NOT NULL))']
     const params: (string | number)[] = []
     if (status !== 'all') { where.push('status = ?'); params.push(status) }
-    if (query.trim()) { where.push("instr(lower(title || ' ' || coalesce(note, '')), ?) > 0"); params.push(query.trim().toLowerCase()) }
+    if (query.trim()) {
+      const term = query.trim().toLowerCase()
+      where.push("(instr(lower(title || ' ' || coalesce(note, '')), ?) > 0 OR EXISTS (SELECT 1 FROM json_each(coalesce(checklist, '[]')) WHERE instr(lower(coalesce(json_extract(value, '$.title'), '')), ?) > 0))")
+      params.push(term, term)
+    }
     if (projectId !== undefined) { where.push('project_id = ?'); params.push(projectId) }
     if (period === 'overdue') {
       where.push("status = 'open' AND due_at < ?")
       params.push(taskScheduleBounds('today', now)[0])
+    } else if (period === 'unplanned') {
+      where.push("status = 'open' AND start_at IS NULL AND due_at IS NULL")
     } else if (period !== 'any') {
       const [start, end] = taskScheduleBounds(period as 'today' | 'tomorrow' | 'week' | 'nextWeek', now)
       where.push("((status = 'done' AND completed_at >= ? AND completed_at < ?) OR (status = 'open' AND coalesce(start_at, due_at) < ? AND (due_at IS NULL OR due_at >= ?)))")
@@ -658,13 +701,15 @@ export class TasksStore {
     repeatRuleFor(recurrence, repeatRule)
     if (recurrence !== 'none' && dueAt === null) throw new Error('设置重复前请先选择截止日期。')
     const customFields = this.cleanCustomFieldValues(assertCustomFieldValues(input?.customFields))
-    const checklist = JSON.stringify(validateTaskChecklist(input?.checklist))
+    const validatedChecklist = validateTaskChecklist(input?.checklist)
+    const checklist = JSON.stringify(validatedChecklist)
+    const nextRemindAt = nextUnfiredReminderAt(reminders, validatedChecklist)
     const source = JSON.stringify(validateTaskSource(input?.source))
     const now = Date.now()
     const info = this.database.prepare(`INSERT INTO tasks
-      (id, title, note, project_id, priority, status, start_at, due_at, remind_at, remind_fired_at, recurrence, recurrence_anchor_at, created_at, updated_at, completed_at, custom_fields, checklist, source, repeat_rule, reminders)
-      VALUES (?, ?, ?, ?, ?, 'open', ?, ?, ?, NULL, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)`)
-      .run(randomUUID(), title, note, projectId, priority, startAt, dueAt, remindAt, recurrence, recurrence === 'none' ? null : dueAt, now, now, JSON.stringify(customFields), checklist, source, recurrence === 'custom' ? JSON.stringify(repeatRule) : null, JSON.stringify(reminders))
+      (id, title, note, project_id, priority, status, start_at, due_at, remind_at, remind_fired_at, next_remind_at, recurrence, recurrence_anchor_at, created_at, updated_at, completed_at, custom_fields, checklist, source, repeat_rule, reminders)
+      VALUES (?, ?, ?, ?, ?, 'open', ?, ?, ?, NULL, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)`)
+      .run(randomUUID(), title, note, projectId, priority, startAt, dueAt, remindAt, nextRemindAt, recurrence, recurrence === 'none' ? null : dueAt, now, now, JSON.stringify(customFields), checklist, source, recurrence === 'custom' ? JSON.stringify(repeatRule) : null, JSON.stringify(reminders))
     return this.requireTaskByRowid(Number(info.lastInsertRowid))
   }
 
@@ -674,37 +719,48 @@ export class TasksStore {
   }
 
   updateTask(id: string, patch: TaskUpdateInput): TaskRecord {
-    const current = this.database.prepare('SELECT * FROM tasks WHERE id = ?').get(id) as TaskRow | undefined
-    if (!current) throw new Error('任务不存在。')
-    const title = patch?.title === undefined ? current.title : assertTitle(patch.title)
-    const note = patch?.note === undefined ? current.note : assertText(patch.note, 2_000)
-    const projectId = patch?.projectId === undefined || patch.projectId === current.project_id ? current.project_id : this.requireActiveProjectId(patch.projectId)
-    const priority = patch?.priority === undefined ? current.priority : assertPriority(patch.priority)
-    const startAt = patch?.startAt === undefined ? current.start_at : assertTimestamp(patch.startAt, '开始时间')
-    const dueAt = patch?.dueAt === undefined ? current.due_at : assertTimestamp(patch.dueAt, '截止时间')
-    if (startAt !== null && dueAt !== null && startAt > dueAt) throw new Error('开始时间不能晚于截止时间。')
-    const previousReminders = rowReminders(current)
-    const datesChanged = dueAt !== current.due_at
-    const times = patch.reminderTimes !== undefined ? validateReminderTimes(patch.reminderTimes)
-      : patch.remindAt !== undefined ? (patch.remindAt === null ? [] : [assertTimestamp(patch.remindAt, '提醒时间')!])
-      : datesChanged && current.due_at !== null ? (dueAt === null ? [] : previousReminders.map(r => r.at + dueAt - current.due_at!)) : previousReminders.map(r => r.at)
-    const reminders = buildReminders(times, previousReminders)
-    const remindAt = reminders[0]?.at ?? null
-    const recurrence = patch.recurrence === undefined ? (dueAt === null && datesChanged ? 'none' : assertRecurrence(current.recurrence)) : assertRecurrence(patch.recurrence)
-    const repeatRule = validateRepeatRule(patch.repeatRule === undefined ? (current.repeat_rule ? JSON.parse(current.repeat_rule) : null) : patch.repeatRule)
-    repeatRuleFor(recurrence, repeatRule)
-    if (recurrence !== 'none' && dueAt === null) throw new Error('设置重复前请先选择截止日期。')
-    const ruleJson = recurrence === 'custom' ? JSON.stringify(repeatRule) : null
-    const ruleChanged = recurrence !== current.recurrence || ruleJson !== (current.repeat_rule ?? null)
-    const anchor = recurrence === 'none' ? null : datesChanged || ruleChanged ? dueAt : current.recurrence_anchor_at ?? dueAt
-    const customFields = patch?.customFields === undefined
-      ? parseCustomFields(current.custom_fields)
-      : this.cleanCustomFieldValues({ ...parseCustomFields(current.custom_fields), ...assertCustomFieldValues(patch.customFields) })
-    const checklist = patch?.checklist === undefined ? current.checklist ?? '[]' : JSON.stringify(validateTaskChecklist(patch.checklist))
-    const source = patch?.source === undefined ? current.source ?? null : JSON.stringify(validateTaskSource(patch.source))
-    this.database.prepare(`UPDATE tasks SET title = ?, note = ?, project_id = ?, priority = ?, start_at = ?, due_at = ?, remind_at = ?, remind_fired_at = ?, recurrence = ?, recurrence_anchor_at = ?, updated_at = ?, custom_fields = ?, checklist = ?, source = ?, repeat_rule = ?, recurrence_index = ?, reminders = ? WHERE id = ?`)
-      .run(title, note, projectId, priority, startAt, dueAt, remindAt, firedSummary(reminders), recurrence, anchor, Date.now(), JSON.stringify(customFields), checklist, source, ruleJson, ruleChanged ? 1 : current.recurrence_index ?? 1, JSON.stringify(reminders), id)
-    return this.requireTask(id)
+    return this.database.transaction(() => {
+      const current = this.database.prepare('SELECT * FROM tasks WHERE id = ?').get(id) as TaskRow | undefined
+      if (!current) throw new Error('任务不存在。')
+      if (patch?.expectedUpdatedAt !== undefined) {
+        if (typeof patch.expectedUpdatedAt !== 'number' || !Number.isFinite(patch.expectedUpdatedAt)) throw new Error('任务版本无效。')
+        if (current.updated_at !== patch.expectedUpdatedAt) throw new Error('任务已发生变化，请关闭并重新打开后编辑。')
+      }
+      const title = patch?.title === undefined ? current.title : assertTitle(patch.title)
+      const note = patch?.note === undefined ? current.note : assertText(patch.note, 2_000)
+      const projectId = patch?.projectId === undefined || patch.projectId === current.project_id ? current.project_id : this.requireActiveProjectId(patch.projectId)
+      const priority = patch?.priority === undefined ? current.priority : assertPriority(patch.priority)
+      const startAt = patch?.startAt === undefined ? current.start_at : assertTimestamp(patch.startAt, '开始时间')
+      const dueAt = patch?.dueAt === undefined ? current.due_at : assertTimestamp(patch.dueAt, '截止时间')
+      if (startAt !== null && dueAt !== null && startAt > dueAt) throw new Error('开始时间不能晚于截止时间。')
+      const previousReminders = rowReminders(current)
+      const datesChanged = dueAt !== current.due_at
+      const times = patch.reminderTimes !== undefined ? validateReminderTimes(patch.reminderTimes)
+        : patch.remindAt !== undefined ? (patch.remindAt === null ? [] : [assertTimestamp(patch.remindAt, '提醒时间')!])
+        : datesChanged && current.due_at !== null ? (dueAt === null ? [] : previousReminders.map(r => r.at + dueAt - current.due_at!)) : previousReminders.map(r => r.at)
+      const reminders = buildReminders(times, previousReminders)
+      const remindAt = reminders[0]?.at ?? null
+      const recurrence = patch.recurrence === undefined ? (dueAt === null && datesChanged ? 'none' : assertRecurrence(current.recurrence)) : assertRecurrence(patch.recurrence)
+      const repeatRule = validateRepeatRule(patch.repeatRule === undefined ? (current.repeat_rule ? JSON.parse(current.repeat_rule) : null) : patch.repeatRule)
+      repeatRuleFor(recurrence, repeatRule)
+      if (recurrence !== 'none' && dueAt === null) throw new Error('设置重复前请先选择截止日期。')
+      const ruleJson = recurrence === 'custom' ? JSON.stringify(repeatRule) : null
+      const ruleChanged = recurrence !== current.recurrence || ruleJson !== (current.repeat_rule ?? null)
+      const anchor = recurrence === 'none' ? null : datesChanged || ruleChanged ? dueAt : current.recurrence_anchor_at ?? dueAt
+      const customFields = patch?.customFields === undefined
+        ? parseCustomFields(current.custom_fields)
+        : this.cleanCustomFieldValues({ ...parseCustomFields(current.custom_fields), ...assertCustomFieldValues(patch.customFields) })
+      const currentChecklist = validateTaskChecklist(JSON.parse(current.checklist ?? '[]'))
+      const parsedChecklist = patch?.checklist === undefined
+        ? currentChecklist
+        : mergeChecklistFired(validateTaskChecklist(patch.checklist), currentChecklist)
+      const checklist = JSON.stringify(parsedChecklist)
+      const nextRemindAt = nextUnfiredReminderAt(reminders, parsedChecklist)
+      const source = patch?.source === undefined ? current.source ?? null : JSON.stringify(validateTaskSource(patch.source))
+      this.database.prepare(`UPDATE tasks SET title = ?, note = ?, project_id = ?, priority = ?, start_at = ?, due_at = ?, remind_at = ?, remind_fired_at = ?, next_remind_at = ?, recurrence = ?, recurrence_anchor_at = ?, updated_at = ?, custom_fields = ?, checklist = ?, source = ?, repeat_rule = ?, recurrence_index = ?, reminders = ? WHERE id = ?`)
+        .run(title, note, projectId, priority, startAt, dueAt, remindAt, firedSummary(reminders), nextRemindAt, recurrence, anchor, Date.now(), JSON.stringify(customFields), checklist, source, ruleJson, ruleChanged ? 1 : current.recurrence_index ?? 1, JSON.stringify(reminders), id)
+      return this.requireTask(id)
+    }).immediate()
   }
 
   /** Read and change one item in a transaction, never overwrite a stale checklist from a card. */
@@ -716,8 +772,9 @@ export class TasksStore {
       if (!item) throw new Error('子项已被删除，请刷新后重试。')
       if (item.done === done) return task
       const checklist = task.checklist!.map(value => value.id === itemId ? { ...value, done } : value)
-      this.database.prepare('UPDATE tasks SET checklist = ?, updated_at = ? WHERE id = ?')
-        .run(JSON.stringify(checklist), Date.now(), id)
+      const nextRemindAt = nextUnfiredReminderAt(task.reminders ?? [], checklist)
+      this.database.prepare('UPDATE tasks SET checklist = ?, next_remind_at = ?, updated_at = ? WHERE id = ?')
+        .run(JSON.stringify(checklist), nextRemindAt, Date.now(), id)
       return this.requireTask(id)
     }).immediate()
   }
@@ -742,17 +799,17 @@ export class TasksStore {
     this.database.prepare('UPDATE tasks SET recurrence_generated = 1 WHERE id = ?').run(current.id)
     const nextId = randomUUID()
     const reminders = buildReminders(rowReminders(current).map(r => r.at + nextDueAt - current.due_at!))
+    const delta = nextDueAt - current.due_at!
+    const nextChecklist = validateTaskChecklist(JSON.parse(current.checklist ?? '[]')).map(item => ({
+      ...item, done: false,
+      ...(item.dueAt != null ? { dueAt: item.dueAt + delta } : {}),
+      ...(item.reminders?.length ? { reminders: item.reminders.map(r => ({ at: r.at + delta, firedAt: null })) } : {})
+    }))
+    const nextRemindAt = nextUnfiredReminderAt(reminders, nextChecklist)
     this.database.prepare(`INSERT INTO tasks
-      (id, title, note, project_id, priority, status, start_at, due_at, remind_at, remind_fired_at, recurrence, recurrence_anchor_at, created_at, updated_at, completed_at, custom_fields, checklist, source, repeat_rule, recurrence_index, reminders, recurrence_series_id)
-      VALUES (?, ?, ?, ?, ?, 'open', ?, ?, ?, NULL, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)`)
-      .run(nextId, current.title, current.note, current.project_id, current.priority, current.start_at === null ? null : nextDueAt - (current.due_at! - current.start_at), nextDueAt, reminders[0]?.at ?? null, recurrence, current.recurrence_anchor_at ?? current.due_at, now, now, current.custom_fields ?? '{}', JSON.stringify(validateTaskChecklist(JSON.parse(current.checklist ?? '[]')).map(item => {
-        const delta = nextDueAt - current.due_at!
-        return {
-          ...item, done: false,
-          ...(item.dueAt != null ? { dueAt: item.dueAt + delta } : {}),
-          ...(item.reminders?.length ? { reminders: item.reminders.map(r => ({ at: r.at + delta, firedAt: null })) } : {})
-        }
-      })), current.source ?? null, current.repeat_rule ?? null, (current.recurrence_index ?? 1) + 1, JSON.stringify(reminders), current.recurrence_series_id ?? current.id)
+      (id, title, note, project_id, priority, status, start_at, due_at, remind_at, remind_fired_at, next_remind_at, recurrence, recurrence_anchor_at, created_at, updated_at, completed_at, custom_fields, checklist, source, repeat_rule, recurrence_index, reminders, recurrence_series_id)
+      VALUES (?, ?, ?, ?, ?, 'open', ?, ?, ?, NULL, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(nextId, current.title, current.note, current.project_id, current.priority, current.start_at === null ? null : nextDueAt - (current.due_at! - current.start_at), nextDueAt, reminders[0]?.at ?? null, nextRemindAt, recurrence, current.recurrence_anchor_at ?? current.due_at, now, now, current.custom_fields ?? '{}', JSON.stringify(nextChecklist), current.source ?? null, current.repeat_rule ?? null, (current.recurrence_index ?? 1) + 1, JSON.stringify(reminders), current.recurrence_series_id ?? current.id)
     return this.database.prepare('SELECT * FROM tasks WHERE id = ?').get(nextId) as TaskRow
   }
 
@@ -806,6 +863,22 @@ export class TasksStore {
     })()
   }
 
+  deleteOverdue(seriesId: string, ids: string[]): void {
+    if (!seriesId || !Array.isArray(ids) || !ids.length) throw new Error('缺少逾期记录。')
+    this.database.transaction(() => {
+      const now = Date.now()
+      for (const id of new Set(ids)) {
+        const task = this.getTask(id)
+        if (!task || task.recurrenceSeriesId !== seriesId || repeatRuleFor(task.recurrence, task.repeatRule)?.basis !== 'scheduled') {
+          throw new Error('任务系列已变更，请重新查看逾期明细。')
+        }
+        if (task.status !== 'open') continue
+        if (!isOverdue(task, now)) throw new Error('任务截止日期已变更，请重新查看逾期明细。')
+        this.deleteTask(id)
+      }
+    })()
+  }
+
   completeTask(id: string): TaskRecord {
     const outcome = this.database.transaction((): TaskRecord | null => {
       const current = this.database.prepare('SELECT * FROM tasks WHERE id = ?').get(id) as TaskRow | undefined
@@ -853,21 +926,33 @@ export class TasksStore {
     return { ...totals, completed: rows.reduce((total, row) => total + row.completed, 0), days: days.map(day => ({ date: day.date, completed: rows.find(row => row.date === day.date)?.completed ?? 0 })) }
   }
 
+  todayCount(now = Date.now()): number {
+    const [start, end] = taskScheduleBounds('today', now)
+    const row = this.database.prepare(`SELECT COUNT(*) AS count FROM tasks
+      WHERE status = 'open'
+        AND (project_id IS NULL OR project_id NOT IN (SELECT id FROM task_projects WHERE archived_at IS NOT NULL))
+        AND coalesce(start_at, due_at) < ? AND (due_at IS NULL OR due_at >= ?)`).get(end, start) as { count: number }
+    return row.count
+  }
+
   listTasks(options: TaskListOptions = {}): TaskListResult {
     const limit = options.doneLimit ?? 50
     if (!Number.isSafeInteger(limit) || limit < 1) throw new Error('加载数量无效。')
     if (options.doneQuery !== undefined && typeof options.doneQuery !== 'string') throw new Error('搜索条件无效。')
     const query = (options.doneQuery ?? '').trim().toLocaleLowerCase()
     const priorities = assertPriorityList(options.donePriorities)
+    const includeDone = options.includeDone !== false
+    const includeDoneViewCounts = options.includeDoneViewCounts !== false
+    const includeArchived = options.includeArchived === true
     const now = Date.now()
     const activeProjects = '(project_id IS NULL OR project_id NOT IN (SELECT id FROM task_projects WHERE archived_at IS NOT NULL))'
-    const savedViews = this.listViews()
+    const savedViews = includeDone || includeDoneViewCounts ? this.listViews() : []
     const doneWhere = (selection: string) => {
       const conditions = ["status = 'done'"]
       const params: (string | number)[] = []
       if (query) {
-        conditions.push("instr(lower(title || ' ' || coalesce(note, '')), ?) > 0")
-        params.push(query)
+        conditions.push("(instr(lower(title || ' ' || coalesce(note, '')), ?) > 0 OR EXISTS (SELECT 1 FROM json_each(coalesce(checklist, '[]')) WHERE instr(lower(coalesce(json_extract(value, '$.title'), '')), ?) > 0))")
+        params.push(query, query)
       }
       if (priorities.length) {
         conditions.push(`priority IN (${priorities.map(() => '?').join(',')})`)
@@ -891,7 +976,7 @@ export class TasksStore {
       addProjects(assertIdList(options.doneProjectIds))
       addDue(assertDueRange(options.doneDueRange))
       if (typeof selection !== 'string') throw new Error('任务视图无效。')
-      if (selection !== 'done' && !selection.startsWith('project:')) conditions.push(activeProjects)
+      if (!includeArchived && selection !== 'done' && !selection.startsWith('project:')) conditions.push(activeProjects)
       if (selection.startsWith('project:')) addProjects([selection.slice(8)])
       else if (selection.startsWith('view:')) {
         const view = savedViews.find(item => item.id === selection.slice(5))
@@ -916,19 +1001,25 @@ export class TasksStore {
       return { where: conditions.join(' AND '), params }
     }
     const selection = options.doneSelection ?? 'all'
-    const { where, params } = doneWhere(selection)
-    const doneViewCounts = Object.fromEntries(['all', 'today', 'tomorrow', 'week', 'nextWeek', 'overdue', 'unplanned', 'done', ...savedViews.map(view => `view:${view.id}`)].map(scope => {
+    const doneViewCounts = includeDoneViewCounts ? Object.fromEntries(['all', 'today', 'tomorrow', 'week', 'nextWeek', 'overdue', 'unplanned', 'done', ...savedViews.map(view => `view:${view.id}`)].map(scope => {
       const filter = doneWhere(scope)
       const { count } = this.database.prepare(`SELECT COUNT(*) AS count FROM tasks WHERE ${filter.where}`).get(...filter.params) as { count: number }
       return [scope, count]
-    }))
+    })) : {}
 
     const explicitProject = selection.startsWith('project:') ? selection.slice(8) : ''
-    const open = (this.database.prepare(`SELECT * FROM tasks WHERE status = 'open' AND (${activeProjects} OR project_id = ?) ORDER BY created_at, rowid`).all(explicitProject) as TaskRow[]).map(toTask)
-    const done = (this.database.prepare(`SELECT * FROM tasks WHERE ${where} ORDER BY completed_at DESC, rowid DESC LIMIT ?`).all(...params, limit) as TaskRow[]).map(toTask)
+    const open = (includeArchived
+      ? this.database.prepare("SELECT * FROM tasks WHERE status = 'open' ORDER BY created_at, rowid").all()
+      : this.database.prepare(`SELECT * FROM tasks WHERE status = 'open' AND (${activeProjects} OR project_id = ?) ORDER BY created_at, rowid`).all(explicitProject)
+    ) as TaskRow[]
     const totalDone = (this.database.prepare(`SELECT COUNT(*) AS count FROM tasks WHERE status = 'done'`).get() as { count: number }).count
+    if (!includeDone) {
+      return { open: open.map(toTask), done: [], totalDone, matchedDone: 0, doneViewCounts, doneGroupCounts: {}, quarantinedAt: this.quarantinedAt }
+    }
+    const { where, params } = doneWhere(selection)
+    const done = (this.database.prepare(`SELECT * FROM tasks WHERE ${where} ORDER BY completed_at DESC, rowid DESC LIMIT ?`).all(...params, limit) as TaskRow[]).map(toTask)
     const matchedDone = (this.database.prepare(`SELECT COUNT(*) AS count FROM tasks WHERE ${where}`).get(...params) as { count: number }).count
-    return { open, done, totalDone, matchedDone, doneViewCounts, doneGroupCounts: countDoneGroups(this.database, where, params, options.doneGrouping, now, selection === 'nextWeek' ? 'nextWeek' : 'week'), quarantinedAt: this.quarantinedAt }
+    return { open: open.map(toTask), done, totalDone, matchedDone, doneViewCounts, doneGroupCounts: countDoneGroups(this.database, where, params, options.doneGrouping, now, selection === 'nextWeek' ? 'nextWeek' : 'week'), quarantinedAt: this.quarantinedAt }
   }
 
   /** 原子记录各提醒的发送状态，再由调用方通知。任务级与子项级同轮各自领取，积压由调用方合并。 */
@@ -936,7 +1027,7 @@ export class TasksStore {
     return this.database.transaction(() => {
       const rows = this.database.prepare(`SELECT * FROM tasks
         WHERE status = 'open'
-          AND ((remind_at IS NOT NULL AND remind_at <= ? AND remind_fired_at IS NULL) OR checklist LIKE '%"reminders":%')
+          AND next_remind_at IS NOT NULL AND next_remind_at <= ?
           AND (project_id IS NULL OR project_id NOT IN (SELECT id FROM task_projects WHERE archived_at IS NOT NULL))`).all(now) as TaskRow[]
       const claimed: ClaimedReminder[] = []
       for (const row of rows) {
@@ -950,11 +1041,12 @@ export class TasksStore {
         const reminders = rowReminders(row)
         const taskDue = reminders.some(r => r.firedAt === null && r.at <= now)
         const updatedReminders = taskDue ? reminders.map(r => r.firedAt === null && r.at <= now ? { ...r, firedAt: now } : r) : reminders
-        if (taskDue || firedItems.length) {
-          this.database.prepare('UPDATE tasks SET reminders = ?, remind_fired_at = ?, checklist = ? WHERE id = ?')
-            .run(JSON.stringify(updatedReminders), taskDue ? firedSummary(updatedReminders) : row.remind_fired_at, JSON.stringify(nextChecklist), row.id)
+        const nextRemindAt = nextUnfiredReminderAt(updatedReminders, nextChecklist)
+        if (taskDue || firedItems.length || nextRemindAt !== (row.next_remind_at ?? null)) {
+          this.database.prepare('UPDATE tasks SET reminders = ?, remind_fired_at = ?, next_remind_at = ?, checklist = ? WHERE id = ?')
+            .run(JSON.stringify(updatedReminders), taskDue ? firedSummary(updatedReminders) : row.remind_fired_at, nextRemindAt, JSON.stringify(nextChecklist), row.id)
         }
-        const snapshot = toTask({ ...row, reminders: JSON.stringify(updatedReminders), remind_fired_at: taskDue ? firedSummary(updatedReminders) : row.remind_fired_at, checklist: JSON.stringify(nextChecklist) })
+        const snapshot = toTask({ ...row, reminders: JSON.stringify(updatedReminders), remind_fired_at: taskDue ? firedSummary(updatedReminders) : row.remind_fired_at, next_remind_at: nextRemindAt, checklist: JSON.stringify(nextChecklist) })
         if (taskDue) claimed.push({ task: snapshot, reminderAt: Math.max(...reminders.filter(r => r.firedAt === null && r.at <= now).map(r => r.at)) })
         for (const item of firedItems) claimed.push({ task: snapshot, itemTitle: item.title, itemId: item.id, reminderAt: item.at })
       }

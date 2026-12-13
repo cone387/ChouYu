@@ -67,7 +67,7 @@ export default function Workspace({ visible, position, onPositionChange, petStat
   const [taskConversionRequest, setTaskConversionRequest] = useState<{ id: number; draft: TaskConversionDraft }>()
   const [showMessageSearch, setShowMessageSearch] = useState(false)
   const searchSnapshot = useRef<SearchSnapshot | null>(null)
-  const [taskSearchRequest, setTaskSearchRequest] = useState<{ id: string; done: boolean; query: string; nonce: number }>()
+  const [taskSearchRequest, setTaskSearchRequest] = useState<{ id: string; done: boolean; query: string; projectId?: string; nonce: number }>()
   const [showGlobalSearch, setShowGlobalSearch] = useState(false)
   const [journalSearch, setJournalSearch] = useState<{ date: string; query: string; id: number; sourceId?: string }>()
   const [messageSearchQuery, setMessageSearchQuery] = useState('')
@@ -593,7 +593,7 @@ export default function Workspace({ visible, position, onPositionChange, petStat
       {visible && panelReady && toolApprovalRequest && <ToolApprovalDialog request={toolApprovalRequest} onResolve={resolveToolApproval} />}
       {navigationError && <div className="memory-candidate-error" role="alert">{navigationError}<button type="button" onClick={() => setNavigationError('')}>关闭</button></div>}
       {[...parkedTasks.map(item => ({ task: item.task, parked: true })), ...(linkedTask ? [{ task: linkedTask, parked: false }] : [])].map(({ task, parked }) => <ContactWorkToolbar key={`${task.characterId}:${task.focus?.nonce ?? task.nonce}`} standalone suspended={parked || !visible} characterId={task.characterId} name={task.name} initialTab={task.initialTab ?? 'work'} focusRequest={task.focus} deliveryFocus={task.deliveryFocus} onReturn={!parked && returnToken ? () => void restoreContactOrigin() : undefined} onClose={() => { if (!parked) { if (returnToken) void restoreContactOrigin(); else setLinkedTask(null) } }} onChat={() => { void openCharacterChat(task.characterId).catch(error => setNavigationError(error.message)) }} />)}
-      {showGlobalSearch && visible && <Suspense fallback={null}><GlobalSearch searchHotkey={config.searchHotkey} onContact={id => { setContactsFocusId(id); navigate('contacts') }} onTask={(id, done, query) => { setTaskFocusId(id); setTaskSearchRequest({ id, done, query, nonce: Date.now() }); navigate('tasks') }} snapshot={searchSnapshot} onClose={() => setShowGlobalSearch(false)}
+      {showGlobalSearch && visible && <Suspense fallback={null}><GlobalSearch searchHotkey={config.searchHotkey} onContact={id => { setContactsFocusId(id); navigate('contacts') }} onTask={(id, done, query, projectId) => { setTaskFocusId(id); setTaskSearchRequest({ id, done, query, projectId, nonce: Date.now() }); navigate('tasks') }} snapshot={searchSnapshot} onClose={() => setShowGlobalSearch(false)}
         onSession={async (id, query) => { await selectSession(id); navigate('chat'); setNarrowSessionsOpen(false); setMessageSearchQuery(query); setShowMessageSearch(true) }}
         onMemory={openMemoryWorkspace}
         onJournal={(date, query, sourceId) => { setJournalSearch({ date, query, sourceId, id: Date.now() }); navigate('journal') }} /></Suspense>}

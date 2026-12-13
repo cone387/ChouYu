@@ -105,6 +105,7 @@ export function initializeTasks(options: TasksModuleOptions): void {
     return result
   }
   ipcMain.handle('tasks:list', (_event, options) => store!.listTasks(options ?? {}))
+  ipcMain.handle('tasks:todayCount', () => store!.todayCount())
   ipcMain.handle('tasks:statistics', (_event, range) => store!.statistics(range))
   ipcMain.handle('tasks:trash', () => store!.listTrash())
   ipcMain.handle('tasks:restoreTrash', (_event, id: string) => notifyChange(() => store!.restoreTrash(id)))
@@ -148,6 +149,7 @@ export function initializeTasks(options: TasksModuleOptions): void {
   ipcMain.handle('tasks:update', (_event, id: string, patch) => notifyChange(() => store!.updateTask(id, patch ?? {})))
   ipcMain.handle('tasks:setChecklistItemDone', (_event, id: string, itemId: string, done: boolean) => notifyChange(() => store!.setChecklistItemDone(id, itemId, done)))
   ipcMain.handle('tasks:completeOverdue', (_event, seriesId, ids) => notifyChange(() => store!.completeOverdue(seriesId, ids)))
+  ipcMain.handle('tasks:deleteOverdue', (_event, seriesId, ids) => notifyChange(() => store!.deleteOverdue(seriesId, ids)))
   ipcMain.handle('tasks:complete', (_event, id: string) => notifyChange(() => store!.completeTask(id)))
   ipcMain.handle('tasks:reopen', (_event, id: string) => notifyChange(() => store!.reopenTask(id)))
   ipcMain.handle('tasks:delete', (_event, id: string) => notifyChange(() => store!.deleteTask(id)))
@@ -191,7 +193,7 @@ export function closeTasks(): void {
   ipcMain.removeHandler('tasks:statistics')
   pendingBackups.clear()
   for (const channel of ['tasks:get', 'tasks:trash', 'tasks:restoreTrash', 'tasks:purgeTrash', 'tasks:exportBackup', 'tasks:selectBackup', 'tasks:restoreBackup']) ipcMain.removeHandler(channel)
-  for (const channel of ['tasks:groups', 'tasks:createGroup', 'tasks:renameGroup', 'tasks:deleteGroup', 'tasks:moveProject', 'tasks:list', 'tasks:create', 'tasks:update', 'tasks:complete', 'tasks:completeOverdue', 'tasks:reopen', 'tasks:delete', 'tasks:projects', 'tasks:createProject', 'tasks:renameProject', 'tasks:archiveProject', 'tasks:favoriteProject', 'tasks:deleteProject', 'tasks:views', 'tasks:createView', 'tasks:updateView', 'tasks:deleteView', 'tasks:fields', 'tasks:createField', 'tasks:updateField', 'tasks:deleteField']) ipcMain.removeHandler(channel)
+  for (const channel of ['tasks:groups', 'tasks:createGroup', 'tasks:renameGroup', 'tasks:deleteGroup', 'tasks:moveProject', 'tasks:list', 'tasks:todayCount', 'tasks:create', 'tasks:update', 'tasks:complete', 'tasks:completeOverdue', 'tasks:deleteOverdue', 'tasks:reopen', 'tasks:delete', 'tasks:projects', 'tasks:createProject', 'tasks:renameProject', 'tasks:archiveProject', 'tasks:favoriteProject', 'tasks:deleteProject', 'tasks:views', 'tasks:createView', 'tasks:updateView', 'tasks:deleteView', 'tasks:fields', 'tasks:createField', 'tasks:updateField', 'tasks:deleteField']) ipcMain.removeHandler(channel)
   ipcMain.removeAllListeners('tasks:ready')
   storeRebuilt = false
   pendingBacklog = 0

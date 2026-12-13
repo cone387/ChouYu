@@ -43,8 +43,7 @@ export function taskGroupMove(task: TaskRecord, mode: BoardGroupMode, column: Bo
     const dueAt = task.dueAt != null ? onDate(task.dueAt) : column.date
     return { patch: {
       ...(task.startAt != null ? { startAt: onDate(task.startAt) } : {}),
-      dueAt,
-      ...(task.remindAt != null && task.dueAt != null ? { remindAt: dueAt - (task.dueAt - task.remindAt) } : {})
+      dueAt
     } }
   }
   return { patch: column.patch }

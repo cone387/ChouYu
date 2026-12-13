@@ -169,4 +169,30 @@ describe('confirmed single task changes', () => {
     expect(() => call('get_task', { taskId: '检查' })).toThrow('不存在')
     expect(changed).not.toHaveBeenCalled()
   })
+
+  test('supports moving project, multi-reminder update, checklist toggle, unplanned search, and reopening completed task', async () => {
+    const targetProject = store.createProject('目标清单')
+    const task = store.createTask({ title: '待规划任务', checklist: [{ id: 'c1', title: '确认方案', done: false }] })
+    expect(store.searchTasks({ period: 'unplanned' }).items.map(item => item.id)).toEqual([task.id])
+    expect(store.searchTasks({ query: '确认方案' }).items.map(item => item.id)).toEqual([task.id])
+
+    const r1 = '2026-10-01T09:00:00+08:00'
+    const r2 = '2026-10-01T10:00:00+08:00'
+    const moveAndToggle = await prepare(task.id, { projectId: targetProject.id, reminderTimes: [r1, r2], checklistItemId: 'c1', checklistItemDone: true })
+    expect(moveAndToggle.preview).toContain('移动清单：')
+    expect(moveAndToggle.preview).toContain('目标清单')
+    expect(moveAndToggle.preview).toContain('子项「确认方案」：未完成 → 已完成')
+    await moveAndToggle.execute()
+    const updated = store.getTask(task.id)!
+    expect(updated.projectId).toBe(targetProject.id)
+    expect(updated.reminders?.map(r => r.at)).toEqual([Date.parse(r1), Date.parse(r2)])
+    expect(updated.checklist?.[0].done).toBe(true)
+
+    store.completeTask(task.id)
+    const reopen = tool('reopen_task').prepare!({ taskId: task.id, expectedVersion: (await detail(task.id)).version }, context)
+    expect(reopen.preview).toContain('已完成 → 未完成')
+    await reopen.execute()
+    expect(store.getTask(task.id)?.status).toBe('open')
+    expect(shouldConfirmTool(tool('reopen_task'), 'full')).toBe(true)
+  })
 })

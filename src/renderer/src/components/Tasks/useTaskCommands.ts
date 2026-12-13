@@ -1,19 +1,24 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type MutableRefObject } from 'react'
 import type { useConfirm } from '../common/ConfirmProvider'
 interface Options {
   reload(): void
+  changeSeq?: MutableRefObject<number>
   onError(message: string): void
   onNotice(message: string): void
   confirm: ReturnType<typeof useConfirm>
 }
 /** Single-task commands and the shared mutation lock used by drag moves. */
-export function useTaskCommands({ reload, onError, onNotice, confirm }: Options) {
+export function useTaskCommands({ reload, changeSeq, onError, onNotice, confirm }: Options) {
   const actionLock = useRef(false)
   const [actionPending, setActionPending] = useState(false)
   const performAction = async (operation: () => Promise<unknown>) => {
     if (actionLock.current) return
     actionLock.current = true; setActionPending(true); onError(''); onNotice('')
-    try { await operation(); reload() }
+    const seqBefore = changeSeq?.current ?? 0
+    try {
+      await operation()
+      if (!changeSeq || changeSeq.current === seqBefore) reload()
+    }
     catch (reason) { onNotice(''); onError(reason instanceof Error ? reason.message : String(reason)) }
     finally { actionLock.current = false; setActionPending(false) }
   }

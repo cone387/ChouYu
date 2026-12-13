@@ -28,6 +28,23 @@ test('completing the overdue snapshot is atomic and preserves the current occurr
   expect(store.generateScheduledOccurrences(day(5))).toBe(1)
 })
 
+test('deleting the overdue snapshot moves missed occurrences to trash without inflating completion stats', () => {
+  vi.spyOn(Date, 'now').mockReturnValue(day(4))
+  const store = open()
+  const root = store.createTask({ title: 'Stretch', dueAt: day(1), recurrence: 'daily' })
+  store.generateScheduledOccurrences(day(4))
+  const tasks = store.listTasks().open.sort((a, b) => a.dueAt! - b.dueAt!)
+  const overdue = tasks.slice(0, 3).map(task => task.id)
+  expect(() => store.deleteOverdue(root.id, [...overdue, tasks[3].id])).toThrow()
+  expect(store.listTasks().open).toHaveLength(4)
+  store.deleteOverdue(root.id, overdue)
+  expect(store.listTasks().open.map(task => task.id)).toEqual([tasks[3].id])
+  expect(store.listTasks().done).toHaveLength(0)
+  expect(store.listTrash()).toHaveLength(3)
+  store.restoreTrash(store.listTrash()[0].id)
+  expect(store.listTasks().open).toHaveLength(2)
+})
+
 test('series identity survives backup and distinguishes identical schedules; v12 recovers only distinct chains', () => {
   const store = open()
   const create = (title: string) => store.createTask({ title, dueAt: day(1), recurrence: 'daily' })

@@ -2,7 +2,7 @@ import { recoverRecurrenceSeries } from './recurrenceSeries'
 import Database from 'better-sqlite3'
 import type { TaskUISettings } from '../../shared/tasks'
 import { DUE_RANGE_LABELS, validateTaskChecklist, validateTaskSource } from '../../shared/tasks'
-import { TASK_RECURRENCES, parseImportedRepeatRule, repeatRuleFor, validateRepeatRule, validateReminders } from '../../shared/taskScheduling'
+import { TASK_RECURRENCES, nextUnfiredReminderAt, parseImportedRepeatRule, repeatRuleFor, validateRepeatRule, validateReminders } from '../../shared/taskScheduling'
 
 const tables = ['task_groups', 'task_projects', 'task_fields', 'task_views', 'tasks', 'task_trash'] as const
 type Table = typeof tables[number]
@@ -25,7 +25,25 @@ export function validateTaskSettings(input: unknown): TaskUISettings {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('任务界面配置无效。')
   }
   if (typeof settings.selection !== 'string' || settings.selection.length > 200) throw new Error('任务视图选择无效。')
-  return { preferences: settings.preferences, layoutOrder: settings.layoutOrder, selection: settings.selection }
+  const result: TaskUISettings = { preferences: settings.preferences, layoutOrder: settings.layoutOrder, selection: settings.selection }
+  if (settings.viewConfig !== undefined) {
+    if (typeof settings.viewConfig !== 'string' || settings.viewConfig.length > 1_000_000) throw new Error('任务导航配置无效。')
+    const value = JSON.parse(settings.viewConfig)
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('任务导航配置无效。')
+    result.viewConfig = settings.viewConfig
+  }
+  if (settings.sidebarCollapsedGroups !== undefined) {
+    if (typeof settings.sidebarCollapsedGroups !== 'string' || settings.sidebarCollapsedGroups.length > 1_000_000) throw new Error('侧栏分组配置无效。')
+    const value = JSON.parse(settings.sidebarCollapsedGroups)
+    if (!Array.isArray(value) || value.some(item => typeof item !== 'string')) throw new Error('侧栏分组配置无效。')
+    result.sidebarCollapsedGroups = settings.sidebarCollapsedGroups
+  }
+  if (settings.sidebarSplit !== undefined) {
+    if (typeof settings.sidebarSplit !== 'string' || settings.sidebarSplit.length > 64) throw new Error('侧栏分割配置无效。')
+    if (settings.sidebarSplit !== '' && !Number.isFinite(Number(settings.sidebarSplit))) throw new Error('侧栏分割配置无效。')
+    result.sidebarSplit = settings.sidebarSplit
+  }
+  return result
 }
 
 export function createTaskBackup(database: Database.Database, settings: TaskUISettings): TaskBackup {
@@ -51,7 +69,7 @@ function insertRows(database: Database.Database, backup: TaskBackup) {
         repeatRuleFor(row.recurrence as typeof TASK_RECURRENCES[number], validateRepeatRule(row.repeat_rule ? JSON.parse(String(row.repeat_rule)) : null))
         validateReminders(JSON.parse(String(row.reminders)))
         if (!Number.isInteger(row.recurrence_index) || Number(row.recurrence_index) < 1) throw new Error('重复周期记录无效。')
-        for (const key of ['start_at', 'due_at', 'remind_at', 'remind_fired_at', 'completed_at', 'recurrence_anchor_at', 'created_at', 'updated_at']) if (row[key] != null && (typeof row[key] !== 'number' || !Number.isFinite(new Date(row[key] as number).getTime()))) throw new Error('备份中的任务时间无效。')
+        for (const key of ['start_at', 'due_at', 'remind_at', 'remind_fired_at', 'next_remind_at', 'completed_at', 'recurrence_anchor_at', 'created_at', 'updated_at']) if (row[key] != null && (typeof row[key] !== 'number' || !Number.isFinite(new Date(row[key] as number).getTime()))) throw new Error('备份中的任务时间无效。')
         if (typeof row.start_at === 'number' && typeof row.due_at === 'number' && row.start_at > row.due_at) throw new Error('备份中的开始时间晚于截止时间。')
         const values = JSON.parse(String(row.custom_fields))
         if (!values || typeof values !== 'object' || Array.isArray(values) || Object.values(values).some(value => typeof value !== 'string')) throw new Error('备份中的任务字段无效。')
@@ -78,7 +96,7 @@ function insertRows(database: Database.Database, backup: TaskBackup) {
             const schema = database.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?").get(name) as { sql: string }
             trashDatabase.exec(schema.sql)
           }
-          insertRows(trashDatabase, { ...backup, tables: { task_groups: payload.groups, task_projects: payload.projects.map((project: Row) => ({ is_favorite: 0, ...project })), task_fields: payload.fields, task_views: [], task_trash: [], tasks: payload.tasks.map((task: Row) => ({ recurrence_series_id: null, checklist: '[]', source: null, repeat_rule: null, recurrence_index: 1, reminders: legacyReminders(task), ...task })) } })
+          insertRows(trashDatabase, { ...backup, tables: { task_groups: payload.groups, task_projects: payload.projects.map((project: Row) => ({ is_favorite: 0, ...project })), task_fields: payload.fields, task_views: [], task_trash: [], tasks: payload.tasks.map((task: Row) => ({ recurrence_series_id: null, next_remind_at: null, checklist: '[]', source: null, repeat_rule: null, recurrence_index: 1, reminders: legacyReminders(task), ...task })) } })
         } finally { trashDatabase.close() }
       }
       insert.run(...columns.map(column => row[column]))
@@ -117,6 +135,17 @@ export function validateTaskBackup(database: Database.Database, input: unknown):
     backup = structuredClone(backup)
     backup.schemaVersion = 13
     backup.tables.tasks = backup.tables.tasks.map(row => ({ ...row, recurrence_series_id: null }))
+  }
+  if (backup?.format === 'chouyu-tasks' && backup.version === 1 && backup.schemaVersion === 13 && Number(database.pragma('user_version', { simple: true })) >= 14 && Array.isArray(backup.tables?.tasks)) {
+    backup = structuredClone(backup)
+    backup.schemaVersion = 14
+    backup.tables.tasks = backup.tables.tasks.map(row => {
+      const reminders = typeof row.reminders === 'string'
+        ? validateReminders(JSON.parse(row.reminders))
+        : (typeof row.remind_at === 'number' ? [{ at: row.remind_at, firedAt: typeof row.remind_fired_at === 'number' ? row.remind_fired_at : null }] : [])
+      const checklist = validateTaskChecklist(JSON.parse(String(row.checklist ?? '[]')))
+      return { ...row, next_remind_at: nextUnfiredReminderAt(reminders, checklist) }
+    })
   }
   if (!backup || backup.format !== 'chouyu-tasks' || backup.version !== 1 || backup.schemaVersion !== database.pragma('user_version', { simple: true })) throw new Error('备份格式或数据库版本不兼容。请使用相同版本的应用恢复。')
   if (typeof backup.createdAt !== 'number' || !Number.isFinite(backup.createdAt) || !backup.tables || tables.some(table => !Array.isArray(backup.tables[table]))) throw new Error('备份数据不完整。')

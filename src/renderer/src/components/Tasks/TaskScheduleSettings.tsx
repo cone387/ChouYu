@@ -47,7 +47,7 @@ export default function TaskScheduleSettings({ section, draft, busy, onChange }:
     <select aria-label="添加提醒" value="" disabled={due === null || reminders.length >= 5} onChange={e => { if (e.target.value !== '' && due !== null) addReminder(due - Number(e.target.value)) }}><option value="">添加相对截止时间的提醒</option>{presets.map(p => <option key={p.offset} value={p.offset} disabled={due !== null && reminders.includes(due - p.offset)}>{p.label}</option>)}</select>
     <div className="tasks-custom-reminder"><DateTimePicker label="自定义提醒时间" value={customReminder} disabled={busy} onChange={setCustomReminder} /><button type="button" data-menu-keep-open disabled={!customReminder || reminders.length >= 5} onClick={() => addReminder(new Date(customReminder).getTime())}>添加</button></div>
     {reminderError && <p className="tasks-schedule-error" role="alert">{reminderError}</p>}
-    <p className="tasks-schedule-hint">{due === null ? '也可单独设置提醒，无需截止日期。' : '修改截止时间时，提醒会同步平移。'}应用关闭或休眠时错过的提醒会在恢复后合并提示。</p>
+    <p className="tasks-schedule-hint">{due === null ? '也可单独设置提醒，无需截止日期。' : '修改截止时间时，提醒会同步平移。'}应用关闭或休眠时错过的提醒会在恢复后逐项补发通知。</p>
     </> : <>
     {due === null && <p className="tasks-schedule-hint">请先设置截止时间，再选择重复规则。</p>}
     <label className="tasks-schedule-choice"><span>重复</span><select aria-label="任务重复规则" value={draft.recurrence} disabled={due === null} onChange={e => {

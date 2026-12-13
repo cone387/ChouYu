@@ -16,11 +16,13 @@ export function useTaskData({ selection, setSelection, query, groupMode, groupFi
   effectiveStatus, temporaryPriorities, temporaryProjects, temporaryDue, onError }: TaskDataQuery, active: boolean) {
   const [tasks, setTasks] = useState<TaskRecord[]>([])
   const [doneTasks, setDoneTasks] = useState<TaskRecord[]>([])
+  const [totalDone, setTotalDone] = useState(0)
   const [matchedDone, setMatchedDone] = useState(0)
   const [doneLimit, setDoneLimit] = useState(50)
   const [loading, setLoading] = useState(false)
   const [hasLoaded, setHasLoaded] = useState(false)
   const requests = useRef(new LatestTaskRequest())
+  const changeSeq = useRef(0)
   const [projects, setProjects] = useState<TaskProject[]>([])
   const [views, setViews] = useState<TaskView[]>([])
   const [fields, setFields] = useState<TaskSelectField[]>([])
@@ -43,13 +45,18 @@ export function useTaskData({ selection, setSelection, query, groupMode, groupFi
   const reload = useCallback(() => {
     loadedRequestKey.current = ''
     setLoading(true)
-    void requests.current.run(() => Promise.all([window.electronAPI.tasks.list({ doneLimit, doneQuery: query, donePriorities: activeView ? [] : filterPriorities,
+    const includeDone = effectiveStatus !== 'open'
+    void requests.current.run(() => Promise.all([window.electronAPI.tasks.list({
+      doneLimit, doneQuery: query, donePriorities: activeView ? [] : filterPriorities,
       doneProjectIds: activeView ? [] : filterProjects, doneDueRange: activeView ? 'any' : filterDue,
-      doneSelection: selection, doneGrouping: JSON.parse(groupingQuery) }), window.electronAPI.tasks.projects(), window.electronAPI.tasks.views(), window.electronAPI.tasks.fields(), window.electronAPI.tasks.groups()]), ([list, projectList, viewList, fieldList, groupList]) => {
+      doneSelection: selection, doneGrouping: includeDone ? JSON.parse(groupingQuery) : undefined,
+      includeDone, includeDoneViewCounts: false
+    }), window.electronAPI.tasks.projects(), window.electronAPI.tasks.views(), window.electronAPI.tasks.fields(), window.electronAPI.tasks.groups()]), ([list, projectList, viewList, fieldList, groupList]) => {
         loadedRequestKey.current = requestKey
         setHasLoaded(true)
         setTasks(list.open)
         setDoneTasks(list.done)
+        setTotalDone(list.totalDone ?? list.done.length)
         setMatchedDone(list.matchedDone)
         setDoneCountsResult({ key: countsKey, counts: list.doneGroupCounts })
         setProjects(projectList)
@@ -58,10 +65,9 @@ export function useTaskData({ selection, setSelection, query, groupMode, groupFi
         setGroups(groupList)
         setSelection(current => ((current.startsWith('project:') && !projectList.some(project => project.id === current.slice(8))) ||
           (current.startsWith('view:') && !viewList.some(view => view.id === current.slice(5)))) ? 'today' : current)
-        window.dispatchEvent(new Event('chouyu:tasks-changed'))
         setQuarantineNotice(list.quarantinedAt ? '任务数据文件曾无法读取，已重建空库，原文件已隔离保存。' : '')
       }, reason => onError(String(reason)), () => setLoading(false))
-  }, [doneLimit, query, filterPriorities, filterProjects, filterDue, selection, groupingQuery, countsKey, requestKey])
+  }, [doneLimit, query, filterPriorities, filterProjects, filterDue, selection, groupingQuery, countsKey, requestKey, effectiveStatus, activeView])
   const reloadRef = useRef(reload)
   reloadRef.current = reload
 
@@ -95,13 +101,14 @@ export function useTaskData({ selection, setSelection, query, groupMode, groupFi
   // Keep the cached page while navigating. Changes received in the background
   // invalidate it, so returning still shows edits and reminder updates.
   useEffect(() => window.electronAPI.tasks.onChanged(() => {
+    changeSeq.current++
     loadedRequestKey.current = ''
     if (activeRef.current) reloadRef.current()
     else requests.current.invalidate()
   }), [])
   useEffect(() => () => { requests.current.invalidate() }, [])
   useEffect(() => { setDoneLimit(50) }, [query, filterPriorities, filterProjects, filterDue, selection])
-  return { tasks, setTasks, doneTasks, setDoneTasks, matchedDone, doneLimit, setDoneLimit, loading, hasLoaded, projects, setProjects,
+  return { tasks, setTasks, doneTasks, setDoneTasks, totalDone, matchedDone, doneLimit, setDoneLimit, loading, hasLoaded, projects, setProjects,
     views, setViews, fields, groups, setGroups, quarantineNotice, activeView, filterPriorities, filterProjects,
-    filterDue, doneCounts, reload, reloadRef }
+    filterDue, doneCounts, changeSeq, reload, reloadRef }
 }
