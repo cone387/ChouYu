@@ -565,6 +565,8 @@ export default function InputArea({ characterId, contactTasks, discussion, onDis
   }, [])
 
   const configuredModelInvalid = modelListStatus === 'ready' && Boolean(model) && !modelOptions.includes(model || '')
+  const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || navigator.userAgent)
+  const screenshotShortcut = isMac ? '⇧⌘A' : 'Ctrl+Shift+A'
 
   return (
     <div className="input-area">
@@ -598,11 +600,15 @@ export default function InputArea({ characterId, contactTasks, discussion, onDis
                       <span className="attachment-file-icon" aria-hidden="true">
                         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round"><path d="M3 1.5h6l4 4v9H3zM9 1.5v4h4"/></svg>
                       </span>
-                      <span className="attachment-file-name">{att.name}</span>
-                      {characterId && contactTasks && /\.(txt|md|markdown)$/i.test(att.name) && <button type="button" onClick={() => setMaterialAttachment(att)}>保存为资料</button>}
+                      <span className="attachment-file-name" title={att.name}>{att.name}</span>
+                      {characterId && contactTasks && /\.(txt|md|markdown)$/i.test(att.name) && <button type="button" className="attachment-file-save" onClick={() => setMaterialAttachment(att)}>保存为资料</button>}
                     </div>
                   )}
-                  <button className="attachment-remove" onClick={() => removeAttachment(i)} aria-label={`移除附件 ${att.name}`}>✕</button>
+                  <button type="button" className="attachment-remove" onClick={() => removeAttachment(i)} aria-label={`移除附件 ${att.name}`} title="移除附件">
+                    <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                      <path d="M2.5 2.5l7 7m0-7-7 7"/>
+                    </svg>
+                  </button>
                 </div>
               ))}
             </div>
@@ -629,7 +635,7 @@ export default function InputArea({ characterId, contactTasks, discussion, onDis
           onChange={handleChange}
           onKeyDown={handleKeyDown}
           placeholder={activePlugin ? (activePlugin.inputPlaceholder || '输入内容...') : contactTasks ? '直接聊天，或告诉我需要执行、持续跟进的任务…' : '输入消息，/ 打开指令菜单...'}
-          rows={3}
+          rows={2}
           disabled={disabled}
           autoFocus={autoFocus}
           aria-keyshortcuts="Control+Enter Meta+Enter"
@@ -646,7 +652,7 @@ export default function InputArea({ characterId, contactTasks, discussion, onDis
                       <path d="M6.5 10.5L11 3M9.5 10.5L5 3"/>
                     </svg>
                     <span className="screenshot-menu-label">截图</span>
-                    <span className="screenshot-menu-shortcut">Ctrl+Shift+A</span>
+                    <span className="screenshot-menu-shortcut">{screenshotShortcut}</span>
                   </button>
                   <button className="screenshot-menu-item" onClick={() => doScreenshotAction('ocr')} disabled={disabled}>
                     <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
@@ -771,7 +777,20 @@ export default function InputArea({ characterId, contactTasks, discussion, onDis
               )
             })()}
             {activePlugin && (
-              <span className="plugin-active-badge">{activePlugin.name}</span>
+              <span className="plugin-active-badge" title={activePlugin.name}>
+                <span className="plugin-active-badge-label">{activePlugin.name}</span>
+                <button
+                  type="button"
+                  className="plugin-active-badge-clear"
+                  onClick={() => setActivePlugin(null)}
+                  aria-label={`取消使用 ${activePlugin.name} 插件`}
+                  title="取消插件 (Esc)"
+                >
+                  <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+                    <path d="M3 3l6 6m0-6-6 6"/>
+                  </svg>
+                </button>
+              </span>
             )}
           </div>
           <div className="input-toolbar-right">
@@ -827,6 +846,7 @@ export default function InputArea({ characterId, contactTasks, discussion, onDis
       {previewImage && (
         <div className="image-preview-overlay" onClick={() => setPreviewImage(null)} role="dialog" aria-modal="true" aria-label="附件图片预览">
           <img src={previewImage} className="image-preview-img" alt="待发送附件预览" onClick={(e) => e.stopPropagation()} />
+          <button type="button" className="image-preview-close" onClick={() => setPreviewImage(null)} aria-label="关闭附件图片预览">×</button>
         </div>
       )}
     </div>

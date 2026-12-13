@@ -117,7 +117,7 @@ describe('contacts layout', () => {
     expect(viewSource).toContain('<select data-contacts-model-options')
     expect(cssSource).toMatch(/\.contacts-fetch \{[^}]*flex: none/)
     expect(cssSource).toMatch(/\.contacts-fetch \{[^}]*min-height: 26px/)
-    expect(cssSource).toMatch(/\.contacts-hint \{[^}]*padding-left: 54px/)
+    expect(cssSource).toMatch(/\.contacts-hint \{[^}]*padding-left: calc\(88px \+ var\(--space-4-5\)\)/)
   })
 
   it('keeps chat, edit and delete actions in the contact detail panel', () => {

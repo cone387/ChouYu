@@ -204,9 +204,18 @@ export default function ContactTopics({ characterId, data, busy, settingsDirty, 
         </> : <p className="agent-caption">选择任务后查看</p>}
       </aside>
       <div className="topic-detail-pane" data-topic-view={tab} key={selected}>
-        {!selectedItem && <div className="topic-content-scroll"><header className="topic-content-header"><div className="topic-title-group">{stageToggle}<h4>任务详情</h4></div></header><p className="agent-empty">{selected ? '任务已删除或不存在，请从列表选择其他任务。' : '选择或新建任务，在这里查看进度与成果。'}</p></div>}
+        {!selectedItem && <>
+          <header className="topic-content-header"><div className="topic-title-group">{stageToggle}<h4>任务详情</h4></div></header>
+          <div className="topic-content-scroll"><p className="agent-empty">{selected ? '任务已删除或不存在，请从列表选择其他任务。' : '选择或新建任务，在这里查看进度与成果。'}</p></div>
+        </>}
     {selectedItem && <>
-      <div className="topic-floating-action" data-running={selectedItem.running || undefined}>
+      <header className="topic-content-header" data-topic-current={selectedItem.id}>
+        <div className="topic-title-group">
+          {stagesCollapsed && <button type="button" className="topic-back topic-detail-back" onClick={() => setMobileDetail(false)}>← 任务列表</button>}
+          {stageToggle}
+          <h4>{selectedItem.title}</h4>
+        </div>
+        <div className="topic-floating-action" data-running={selectedItem.running || undefined}>
           <ContactTaskRunButton pause={!schedulingEnded && pauseAvailable} recovery={execution?.state.recovery}
             label={schedulingEnded ? '修改结束条件' : execution?.action === 'inspect' ? '处理样式失败' : runAction === 'pause' ? '暂停中…' : runAction === 'start' ? '处理中…' : assistantTask ? pauseAvailable ? '暂停' : routine ? '启用定时' : assistantTask.duty ? '启用提醒' : '安排时间' : executionLabel}
             title={execution?.action === 'inspect' ? '打开本次样式失败记录，保留原修改范围重试' : assistantTask ? (pauseAvailable ? '暂停此任务的自动触发' : '启用此任务的自动触发') : activeRun?.status === 'running' ? '本轮从开始到现在的耗时（含排队和等待回复），点击暂停；累计耗时见概览统计。' : canPause ? '点击暂停当前任务' : topic?.calendar ? calendarFinished ? '修改为新的未来时间后再启用' : calendarNeedsSettings ? '查看联系人自动工作设置' : '恢复日历安排，到期后按工作时间和额度执行' : '启动本任务一轮工作'}
@@ -233,12 +242,9 @@ export default function ContactTopics({ characterId, data, busy, settingsDirty, 
             }} />
           <button type="button" aria-label="查看本任务的活动与消耗" title={topic ? '活动与消耗' : '此任务尚未记录消耗统计'} disabled={!topic} onClick={() => { if (topic) onAnalytics(topic.id) }}><TaskIcon name="chart" />消耗</button>
           <button type="button" data-topic-settings aria-haspopup="dialog" aria-expanded={showSettings} disabled={busy} onClick={event => { event.currentTarget.focus({ preventScroll: true }); setShowSettings(true) }}><ContactTaskIcon name="settings" />设置</button>
-      </div>
-      <div className="topic-content-scroll" ref={scrollPane}>
-      <header className="topic-content-header" data-topic-current={selectedItem.id}>
-        {stagesCollapsed && <button type="button" className="topic-back topic-detail-back" onClick={() => setMobileDetail(false)}>← 任务列表</button>}
-        <div className="topic-title-group">{stageToggle}<h4>{selectedItem.title}</h4></div>
+        </div>
       </header>
+      <div className="topic-content-scroll" ref={scrollPane}>
       {!activeRun && topicRun?.status === 'failed' && <p className="agent-error" role="alert">本轮执行失败：{topicRun.error || '请查看工作日志了解原因。'}</p>}
       {topic && !activeRun && topicRun?.status === 'completed' && !data.settings.enabled && researchable(topic) && <p className="agent-caption">本轮已完成，任务尚未结束。当前未开启持续工作，可再次启动一轮，或在工作设置中开启持续工作。</p>}
       {showSettings && <ContactTaskDialog characterId={characterId} editTask={topic} routine={routine}

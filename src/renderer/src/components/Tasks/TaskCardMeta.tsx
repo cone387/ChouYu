@@ -33,7 +33,7 @@ export default function TaskCardMeta({ task, projects, fields, expandableFields 
 }
 
 export function TaskCardDue({ task, onEditField, overdueCount }: { task: TaskRecord; onEditField?: (task: TaskRecord, field: EditableTaskField) => void; overdueCount?: ReactNode }) {
-  if (task.dueAt === null) return onEditField ? <button type="button" className="tasks-card-field-button task-card-due" aria-label={`设置 ${task.title} 的截止时间`} onClick={() => onEditField(task, 'dueAt')}>设置截止时间</button> : null
+  if (task.dueAt === null) return onEditField ? <button type="button" className="tasks-card-field-button task-card-due tasks-due-placeholder" aria-label={`设置 ${task.title} 的截止时间`} onClick={() => onEditField(task, 'dueAt')}>设置截止时间</button> : null
   const date = new Date(task.dueAt)
   const now = new Date()
   const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)

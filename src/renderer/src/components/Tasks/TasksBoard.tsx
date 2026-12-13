@@ -261,7 +261,7 @@ export default function TasksBoard({ renderOverdueCount, active, weekPeriod = 'w
                 </span>
                 {!hideNote && task.note && <span className="tasks-board-card-note">{task.note}</span>}
                 <span className="tasks-board-card-chips"><TaskCardMeta onEditField={onEditField} task={task} projects={projects} fields={fields} onOpenProject={onOpenProject} onSource={onSource} /></span>
-                <span className="tasks-board-card-footer">{task.startAt != null && <span className="tasks-start-cell tasks-board-start" title={`开始时间：${formatTaskDue(task.startAt)}`}><TaskIcon name="today" />{formatTaskDue(task.startAt)} 开始</span>}<TaskCardDue task={task} onEditField={onEditField} overdueCount={renderOverdueCount(task)} /></span>
+                <span className="tasks-board-card-footer" data-empty={(task.startAt == null && task.dueAt === null) || undefined}>{task.startAt != null && <span className="tasks-start-cell tasks-board-start" title={`开始时间：${formatTaskDue(task.startAt)}`}><TaskIcon name="today" />{formatTaskDue(task.startAt)} 开始</span>}<TaskCardDue task={task} onEditField={onEditField} overdueCount={renderOverdueCount(task)} /></span>
               </div>
               <details className="tasks-item-menu">
                 <summary aria-label={`更多操作 ${task.title}`} title="更多操作"><TaskIcon name="more" /></summary>

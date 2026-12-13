@@ -75,7 +75,7 @@ export default function ProviderProfilesCard() {
     {loading && <p role="status">正在加载档案…</p>}
     {busy && <p role="status">正在保存修改…</p>}
     {notice && <p role="status">{notice}</p>}
-    {error && !draft && <p role="alert" className="settings-error">{error}{loadFailed && <button type="button" className="app-button" disabled={loading} onClick={() => void refresh()}>重试加载</button>}</p>}
+    {error && !draft && <p role="alert" className="provider-profile-error">{error}{loadFailed && <button type="button" className="app-button" disabled={loading} onClick={() => void refresh()}>重试加载</button>}</p>}
     <ul>{profiles.map(profile => <li key={profile.id}>
       <strong>{profile.name}</strong><span>{profile.provider === 'claude' ? 'Claude' : 'OpenAI 兼容'} · {profile.baseUrl}</span>
       {!profile.builtIn && <div className="provider-profile-actions">

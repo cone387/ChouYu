@@ -45,6 +45,7 @@ export default function Journal({ active = true, searchRequest }: { active?: boo
   const [visitedViews, setVisitedViews] = useState<Record<string, boolean>>({ overview: true })
   useEffect(() => { setVisitedViews(previous => previous[view] ? previous : { ...previous, [view]: true }) }, [view])
   const [activityMode, setActivityMode] = useState<'tasks' | 'raw'>('tasks')
+  const [taskSummary, setTaskSummary] = useState<{ total: number; loading: boolean }>({ total: 0, loading: true })
   useEffect(() => {
     if (!searchRequest) return
     setDate(searchRequest.date); setQuery(searchRequest.query); setOffset(0); setView(searchRequest.sourceId?.startsWith('capture:') ? 'captures' : 'activity'); setActivityMode('raw'); setSelectedSource(searchRequest.sourceId || '', searchRequest.date)
@@ -179,18 +180,20 @@ export default function Journal({ active = true, searchRequest }: { active?: boo
         <div className="journal-settings-body">
         {settingsError && <p className="journal-error" role="alert">{settingsError}</p>}
         <section className="journal-settings" aria-label="记录范围设置">
-          <div>
+          <div className="journal-settings-group">
             <h2>记录范围</h2>
             <p>连续 2 分钟无键鼠活动时暂停计时。</p>
-            <label>排除的应用进程<textarea aria-label="排除的应用进程" value={excluded} onChange={event => setExcluded(event.target.value)} placeholder={'chrome.exe\nwechat.exe'} rows={6} /></label>
+            <label>排除的应用进程<textarea aria-label="排除的应用进程" value={excluded} onChange={event => setExcluded(event.target.value)} placeholder={'chrome.exe\nwechat.exe'} rows={5} /></label>
             <p>每行一个进程名，排除后不保存窗口标题。</p>
           </div>
-          <div>
+          <div className="journal-settings-group">
             <h2>画面采集</h2>
             <label className="journal-capture-toggle"><input type="checkbox" checked={captureEnabled} onChange={event => setCaptureEnabled(event.target.checked)} />保存前台窗口画面</label>
             <p>在本机识别文字，隐私字段不会自动遮蔽。</p>
             <label className="journal-setting-row">画面间隔<select aria-label="画面间隔" value={captureInterval} onChange={event => setCaptureInterval(Number(event.target.value))}>{[5, 10, 20, 30, 60].map(value => <option key={value} value={value}>{value} 秒{value === 10 ? '（推荐）' : ''}</option>)}</select></label>
-            <h2 className="journal-storage-heading">存储与清理</h2>
+          </div>
+          <div className="journal-settings-group">
+            <h2>存储与清理</h2>
             <label className="journal-setting-row">保留期限<select aria-label="保留期限" value={retention} onChange={event => setRetention(Number(event.target.value))}><option value={7}>7 天</option><option value={30}>30 天</option><option value={90}>90 天</option></select></label>
             <p>缩短期限会立即清理过期记录。</p>
             <label className="journal-setting-row">画面存储上限<select aria-label="画面存储上限" value={storageLimit} onChange={event => setStorageLimit(Number(event.target.value))}>{[256, 512, 1024, 2048, 5120, 10240, 20480, 51200, 0].map(value => <option key={value} value={value}>{value === 0 ? '不限制' : value >= 1024 ? `${value / 1024} GB` : `${value} MB`}</option>)}</select></label>
@@ -214,14 +217,46 @@ export default function Journal({ active = true, searchRequest }: { active?: boo
     </dialog>}
 
     <div className="journal-workspace"><section className="journal-content" aria-label="活动时间线">
-      <nav ref={viewNavRef} className="journal-view-nav" aria-label="日志视图">{([['overview', '概览'], ['activity', '活动轨迹'], ['captures', '关键画面'], ['summary', '日志总结'], ['ask', '日志问答'], ['usage', 'AI 用量'], ['projects', '项目归档'], ['playbook', '踩坑手册'], ['weekly', '周报草稿'], ['semantic', '语义查找'], ['saved', '接着做']] as const).map(([key, label]) => <button key={key} aria-current={view === key ? 'page' : undefined} onClick={() => setView(key)}>{label}</button>)}</nav>
+      <div className="journal-view-nav-wrap">
+        <nav ref={viewNavRef} className="journal-view-nav" aria-label="日志视图">
+          {([['overview', '概览'], ['activity', '活动轨迹'], ['captures', '关键画面'], ['summary', '日志总结'], ['ask', '日志问答']] as const).map(([key, label]) => (
+            <button key={key} aria-current={view === key ? 'page' : undefined} onClick={() => setView(key)}>{label}</button>
+          ))}
+          <span className="journal-view-divider" aria-hidden="true" />
+          {([['usage', 'AI 用量'], ['projects', '项目归档'], ['playbook', '踩坑手册'], ['weekly', '周报草稿'], ['semantic', '语义查找'], ['saved', '接着做']] as const).map(([key, label]) => (
+            <button key={key} aria-current={view === key ? 'page' : undefined} onClick={() => setView(key)}>{label}</button>
+          ))}
+        </nav>
+      </div>
       <div className="journal-filterbar" hidden={view === 'overview' || view === 'weekly' || view === 'playbook' || view === 'projects' || view === 'saved' || view === 'semantic'}>
-        <div className="journal-date"><button aria-label="前一天" onClick={() => shiftDate(-1)}>‹</button><input type="date" aria-label="日志日期" value={date} onChange={event => changeDate(event.target.value)} /><button aria-label="后一天" onClick={() => shiftDate(1)}>›</button><button onClick={() => changeDate(today())}>今天</button></div>
-        <details className="journal-more"><summary aria-label="更多日志操作">更多 ···</summary><div><button onClick={event => { setConfirmDelete(true); event.currentTarget.closest('details')!.open = false }} disabled={busy}>删除当天记录</button></div></details>
+        <div className="journal-date">
+          <div className="journal-date-segmented">
+            <button aria-label="前一天" onClick={() => shiftDate(-1)}>‹</button>
+            <input type="date" aria-label="日志日期" value={date} onChange={event => changeDate(event.target.value)} />
+            <button aria-label="后一天" onClick={() => shiftDate(1)}>›</button>
+          </div>
+          <button className="journal-today-btn" onClick={() => changeDate(today())}>今天</button>
+        </div>
+        <details className="journal-more"><summary aria-label="更多日志操作" title="更多操作"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="8" r="1.25"/><circle cx="8" cy="8" r="1.25"/><circle cx="12.5" cy="8" r="1.25"/></svg></summary><div><button onClick={event => { setConfirmDelete(true); event.currentTarget.closest('details')!.open = false }} disabled={busy}>删除当天记录</button></div></details>
         {(view === 'activity' || view === 'captures') && <label className="search-field journal-search" data-filled={Boolean(query)}><svg className="search-field-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg><input aria-label="搜索活动" value={query} onChange={event => { setQuery(event.target.value); setOffset(0); setLoading(true) }} placeholder={view === 'captures' ? '搜索画面文字或标题' : activityMode === 'tasks' ? '搜索事项、应用或备注' : '搜索应用或窗口标题'} />{query && <button className="search-field-action" aria-label="清空活动搜索" onClick={() => { setQuery(''); setOffset(0) }}>×</button>}</label>}
       </div>
-      {(visitedViews.overview || view === 'overview') && <div hidden={view !== 'overview'}><JournalDayPanel active={active && view === 'overview'} date={date} revision={revision} onFilter={app => { setQuery(app); setOffset(0); setView('activity'); setActivityMode('raw'); setLoading(true) }} onSettings={openSettings} /></div>}
-      {view === 'activity' && <div className="journal-mode-bar"><div className="journal-mode-switch" aria-label="活动展示方式"><button aria-pressed={activityMode === 'tasks'} onClick={() => setActivityMode('tasks')}>事项视图</button><button aria-pressed={activityMode === 'raw'} onClick={() => setActivityMode('raw')}>原始记录</button></div>{activityMode === 'raw' && <span>{page.total} 条 · {duration(page.durationMs)}{query ? '匹配时长' : '记录时长'}</span>}</div>}
+      {(visitedViews.overview || view === 'overview') && <div hidden={view !== 'overview'}><JournalDayPanel active={active && view === 'overview'} date={date} revision={revision} onFilter={app => { setQuery(app); setOffset(0); setView('activity'); setActivityMode('raw'); setLoading(true) }} onSettings={openSettings} onOpenSource={setSelectedSource} onOpenActivity={() => setView('activity')} /></div>}
+      {view === 'activity' && <div className="journal-mode-bar">
+        <div className="journal-mode-switch" aria-label="活动展示方式">
+          <button aria-pressed={activityMode === 'tasks'} onClick={() => setActivityMode('tasks')}>事项视图</button>
+          <button aria-pressed={activityMode === 'raw'} onClick={() => setActivityMode('raw')}>原始记录</button>
+        </div>
+        <div className="journal-mode-meta">
+          {activityMode === 'raw' ? (
+            <span>{page.total} 条 · {duration(page.durationMs)}{query ? '匹配时长' : '记录时长'}</span>
+          ) : (
+            <>
+              <span>{taskSummary.loading ? '正在读取事项…' : `${taskSummary.total} 项${query ? '匹配结果' : '事项与线索'}`}</span>
+              <button type="button" className="journal-organize-btn" onClick={() => setView('summary')}>整理这一天 <span aria-hidden="true">↗</span></button>
+            </>
+          )}
+        </div>
+      </div>}
       {confirmDelete && <div className="journal-delete" role="alert"><span>删除 {date} 的活动、画面及识别文字？包含与当天重叠的跨日片段，已生成的日志总结也会清空。独立收藏仍保留，请到“接着做”单独删除。此操作不可撤销。</span><div><button disabled={busy} onClick={() => setConfirmDelete(false)}>取消</button><button disabled={busy} onClick={() => void deleteDay()}>确认删除</button></div></div>}
       {(visitedViews.weekly || view === 'weekly') && <div hidden={view !== 'weekly'}><JournalWeekly active={active && view === 'weekly'} /></div>}
       {(visitedViews.playbook || view === 'playbook') && <div hidden={view !== 'playbook'}><JournalPlaybook active={active && view === 'playbook'} /></div>}
@@ -232,10 +267,14 @@ export default function Journal({ active = true, searchRequest }: { active?: boo
       {(visitedViews.captures || view === 'captures') && <div hidden={view !== 'captures'}><JournalCaptures active={active && view === 'captures'} date={date} query={query} revision={revision} onOpenSource={setSelectedSource} /></div>}
       {(visitedViews.summary || view === 'summary') && <div hidden={view !== 'summary'}><JournalSummaryView active={active && view === 'summary'} date={date} revision={revision} onGenerated={() => setRevision(value => value + 1)} onOpenSource={setSelectedSource} /></div>}
       <div hidden={view !== 'ask'}><JournalAsk active={active && view === 'ask'} key={deletedRevision} date={date} onOpenSource={setSelectedSource} /></div>
-      {(visitedViews.activity || view === 'activity') && <div hidden={view !== 'activity' || activityMode !== 'tasks'}><JournalTasks active={active && view === 'activity' && activityMode === 'tasks'} date={date} query={query} revision={revision} onOpen={setSelectedSource} onOrganize={() => setView('summary')} /></div>}
-      {view === 'activity' && activityMode === 'raw' && (loading ? <div className="journal-empty" role="status">正在读取活动…</div> : page.items.length === 0 ? <div className="journal-empty"><h2>{query ? '没有找到匹配的活动' : '这一天还没有记录'}</h2><p>{query ? '试试应用名或窗口标题中的其他文字。' : status?.state === 'paused' ? '记录已暂停，可以在顶栏继续记录。' : status?.state === 'error' ? '采集遇到问题，请查看上方错误提示。' : status?.config.enabled ? '这一天没有保存的活动，试试其他日期。' : '开启记录后，你的应用活动会按时间出现在这里。'}</p></div> : <ol key={`${date}:${query}:${offset}`} className="journal-timeline" tabIndex={0} aria-label="原始记录列表">{page.items.map(item => <li key={item.id}>
+      {(visitedViews.activity || view === 'activity') && <div hidden={view !== 'activity' || activityMode !== 'tasks'}><JournalTasks active={active && view === 'activity' && activityMode === 'tasks'} date={date} query={query} revision={revision} onOpen={setSelectedSource} onSummaryChange={setTaskSummary} /></div>}
+      {view === 'activity' && activityMode === 'raw' && (loading ? <div className="journal-skeleton-group" role="status" aria-label="正在读取活动"><i /><i /><i /></div> : page.items.length === 0 ? <div className="journal-empty">
+        <svg className="journal-empty-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <h2>{query ? '没有找到匹配的活动' : '这一天还没有记录'}</h2>
+        <p>{query ? '试试应用名或窗口标题中的其他文字。' : status?.state === 'paused' ? '记录已暂停，可以在顶栏继续记录。' : status?.state === 'error' ? '采集遇到问题，请查看上方错误提示。' : status?.config.enabled ? '这一天没有保存的活动，试试其他日期。' : '开启记录后，你的应用活动会按时间出现在这里。'}</p>
+      </div> : <ol key={`${date}:${query}:${offset}`} className="journal-timeline" tabIndex={0} aria-label="原始记录列表">{page.items.map(item => <li key={item.id}>
         <div className="journal-time"><time dateTime={new Date(item.startedAt).toISOString()}>{time(item.startedAt)}</time><span>{time(item.endedAt)}</span></div>
-        <article><button className="journal-raw-open" onClick={() => setSelectedSource(`activity:${item.id}`)}><div className="journal-card-heading"><span className="journal-app">{item.app.replace(/\.exe$/i, '')}</span><span>{duration(item.endedAt - item.startedAt)}</span></div><h2>{item.title || '无窗口标题'}</h2>{(item.gitRepo || item.url) && <p className="journal-activity-context">{[item.gitRepo ? `${item.gitRepo}${item.gitBranch ? ` · ${item.gitBranch}` : ''}` : '', item.url || ''].filter(Boolean).join(' · ')}</p>}<span className="journal-task-open">查看详情 →</span></button></article>
+        <article><button className="journal-raw-open" onClick={() => setSelectedSource(`activity:${item.id}`)}><div className="journal-card-heading"><span className="journal-app">{item.app.replace(/\.exe$/i, '')}</span><span className="journal-task-time-wrap"><span>{duration(item.endedAt - item.startedAt)}</span><span className="journal-card-arrow" aria-hidden="true">→</span></span></div><h2>{item.title || '无窗口标题'}</h2>{(item.gitRepo || item.url) && <p className="journal-activity-context">{[item.gitRepo ? `${item.gitRepo}${item.gitBranch ? ` · ${item.gitBranch}` : ''}` : '', item.url || ''].filter(Boolean).join(' · ')}</p>}</button></article>
       </li>)}</ol>)}
       {view === 'activity' && activityMode === 'raw' && page.total > 50 && <nav className="journal-pagination" aria-label="活动分页"><button disabled={!offset || loading} onClick={() => { setOffset(value => Math.max(0, value - 50)); setLoading(true) }}>上一页</button><span>第 {Math.floor(offset / 50) + 1} / {Math.ceil(page.total / 50)} 页</span><button disabled={offset + 50 >= page.total || loading} onClick={() => { setOffset(value => value + 50); setLoading(true) }}>下一页</button></nav>}
     </section></div>

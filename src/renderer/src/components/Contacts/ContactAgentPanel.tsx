@@ -51,6 +51,22 @@ export function ContactAgentPanel({ characterId, name, selectedTab, onTabChange,
   const [returnToken, setReturnToken] = useState<string>(), [portfolioVisited, setPortfolioVisited] = useState(false)
   const returnOrigin = useRef<ReturnType<typeof captureReturnLocation>>()
   const panel = useRef<HTMLElement>(null), returnEpoch = useRef(0)
+  const tabsScrollRef = useRef<HTMLDivElement>(null)
+  const [tabsFade, setTabsFade] = useState({ left: false, right: false })
+  useEffect(() => {
+    const node = tabsScrollRef.current
+    if (!node || compact) return
+    const update = () => {
+      const left = node.scrollLeft > 2
+      const right = node.scrollLeft + node.clientWidth < node.scrollWidth - 2
+      setTabsFade(prev => prev.left === left && prev.right === right ? prev : { left, right })
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(node)
+    node.addEventListener('scroll', update, { passive: true })
+    return () => { observer.disconnect(); node.removeEventListener('scroll', update) }
+  }, [compact, visible, characterId, Boolean(profile), data?.memories.length])
   useEffect(() => () => { returnEpoch.current++ }, [characterId])
   useEffect(() => { if (tab === 'portfolio') setPortfolioVisited(true) }, [tab])
   const setTab = (next: ContactAgentTab) => {
@@ -172,7 +188,18 @@ export function ContactAgentPanel({ characterId, name, selectedTab, onTabChange,
     <ContactRuntimeStatus active={visible && tab !== 'profile' && tab !== 'skills'} />
     {data?.recovery && <p className="agent-caption" role="status">已从备份恢复。历史用量不完整；下方统计仅包含可核对的记录。请在原任务卡片核对资料和新增额度。</p>}
     {!compact && <div className="agent-tabs" aria-label="工作内容">
-      {CONTACT_TABS.filter(([id]) => id !== 'profile' || profile).map(([id, label]) => <button type="button" key={id} data-agent-tab={id} aria-label={`${name}的${label}`} aria-pressed={tab === id} onClick={() => { if (id === 'analytics') { setAnalyticsTopic(undefined); resetAnalyticsFilter(n => n + 1) }; setTab(id) }}>{label}{id === 'memory' && data ? ` · ${data.memories.length}` : ''}</button>)}
+      <div ref={tabsScrollRef} className="agent-tabs-list" data-fade-left={tabsFade.left || undefined} data-fade-right={tabsFade.right || undefined}
+        onWheel={event => {
+          const el = event.currentTarget
+          if (el.scrollWidth <= el.clientWidth || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return
+          el.scrollLeft += event.deltaY
+        }}>
+        {CONTACT_TABS.filter(([id]) => id !== 'profile' || profile).map(([id, label]) => <button type="button" key={id} data-agent-tab={id} aria-label={`${name}的${label}`} aria-pressed={tab === id} onClick={event => {
+          event.currentTarget.scrollIntoView({ inline: 'nearest', block: 'nearest' })
+          if (id === 'analytics') { setAnalyticsTopic(undefined); resetAnalyticsFilter(n => n + 1) }
+          setTab(id)
+        }}>{label}{id === 'memory' && data ? ` · ${data.memories.length}` : ''}</button>)}
+      </div>
       {onExpand && <button type="button" className="agent-expand" data-agent-expand aria-label="在大窗口中打开" title="在大窗口中打开" onClick={() => onExpand(tab)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5" /></svg></button>}
     </div>}
     {returnToken && ['settings', 'analytics', 'skills'].includes(tab) && <button type="button" data-contact-return onClick={() => void returnToContent()}>返回原内容</button>}

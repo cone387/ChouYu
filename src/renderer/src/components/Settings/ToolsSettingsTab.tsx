@@ -46,11 +46,11 @@ export default function ToolsSettingsTab({ active = true, globalEnabled, onGloba
   return (
     <div className="settings-pane tool-settings-pane">
       <div className="settings-pane-heading">
-        <h2>AI 工具</h2>
+        <h2>操作权限</h2>
         <p>控制模型可以发现和请求哪些本机或插件能力。</p>
       </div>
 
-      <div className="tool-master-card">
+      <div id="settings-tools-global" className="tool-master-card">
         <div>
           <strong>允许 AI 请求工具</strong>
           <span>敏感工具仍会在每次执行前单独询问。</span>
@@ -61,7 +61,7 @@ export default function ToolsSettingsTab({ active = true, globalEnabled, onGloba
         </label>
       </div>
 
-      <div className="tool-permission-card">
+      <div id="settings-tools-permission" className="tool-permission-card">
         <div>
           <strong>操作权限</strong>
           <span>

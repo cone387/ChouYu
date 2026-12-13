@@ -16,13 +16,15 @@ import type { DeliveryRef, TextAnchor } from '../../../../shared/contact-content
 const baseEntries: { id: ContactAgentTab; label: string; icon: IconName }[] = [
   { id: 'overview', label: '概览', icon: 'today' },
   { id: 'work', label: '任务', icon: 'task' },
-  { id: 'portfolio', label: '成果', icon: 'archive' },
+  { id: 'portfolio', label: '成果', icon: 'done' },
   { id: 'history', label: '工作记录', icon: 'clock' },
-  { id: 'materials', label: '资料', icon: 'archive' },
-  { id: 'memory', label: '记忆', icon: 'archive' },
-  { id: 'skills', label: '技能', icon: 'archive' },
+  { id: 'materials', label: '资料', icon: 'folder' },
+  { id: 'memory', label: '记忆', icon: 'inbox' },
+  { id: 'skills', label: '技能', icon: 'all' },
   { id: 'analytics', label: '消耗', icon: 'chart' }
 ]
+
+const PRIMARY_TOOLBAR_TABS = new Set<ContactAgentTab>(['work', 'portfolio', 'history'])
 
 /** Mount per conversation: drafts survive closing, never cross contact/session boundaries. */
 export default function ContactWorkToolbar({ characterId, name, onClose, onChat, focusRequest, onDiscuss, initialTab = 'overview', standalone = false, profile, deliveryFocus, suspended = false, onReturn }: {
@@ -43,6 +45,8 @@ export default function ContactWorkToolbar({ characterId, name, onClose, onChat,
   const [analyticsReset, setAnalyticsReset] = useState(0)
   const [open, setOpen] = useState(standalone)
   const [visited, setVisited] = useState(standalone)
+  const [moreOpen, setMoreOpen] = useState(false)
+  const moreRef = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
   const toolbar = useRef<HTMLDivElement>(null)
   const sheet = useRef<HTMLDialogElement>(null)
@@ -127,11 +131,38 @@ export default function ContactWorkToolbar({ characterId, name, onClose, onChat,
     observer.observe(sheet.current)
     return () => observer.disconnect()
   }, [visited])
+  useEffect(() => {
+    if (!moreOpen) return
+    const dismiss = (event: MouseEvent) => {
+      if (!moreRef.current?.contains(event.target as Node)) setMoreOpen(false)
+    }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      setMoreOpen(false)
+    }
+    document.addEventListener('mousedown', dismiss)
+    window.addEventListener('keydown', closeOnEscape, true)
+    return () => {
+      document.removeEventListener('mousedown', dismiss)
+      window.removeEventListener('keydown', closeOnEscape, true)
+    }
+  }, [moreOpen])
+  useEffect(() => { if (suspended) setMoreOpen(false) }, [suspended])
   const select = (next: ContactAgentTab) => {
     setTab(next)
     if (next !== tab && content.current) content.current.scrollTop = 0
   }
   const selectFromHeader = (next: ContactAgentTab) => window.dispatchEvent(new CustomEvent('chouyu:contact-select-tab', { detail: { surface: id, tab: next } }))
+  const openTab = (entryId: ContactAgentTab) => {
+    if (entryId === 'analytics') setAnalyticsReset(n => n + 1)
+    if (open && tab === entryId && sheet.current?.dataset.panelActive === 'true') close()
+    else { select(entryId); setVisited(true); setOpen(true); if (open) activatePanel(sheet.current) }
+  }
+  const primaryEntries = entries.filter(entry => PRIMARY_TOOLBAR_TABS.has(entry.id))
+  const overflowEntries = entries.filter(entry => !PRIMARY_TOOLBAR_TABS.has(entry.id))
+  const overflowActive = open && overflowEntries.some(entry => entry.id === tab)
 
   return <div ref={toolbar} className="contact-work-tools" data-contact-work-tools={characterId} style={standalone ? { display: 'none' } : undefined}>
     {visited && createPortal(<dialog className="contact-work-sheet" id={id} ref={sheet} data-contact-work-surface={id} data-view={tab} data-interactive aria-modal="false" data-panel-window="contact" onPointerDownCapture={event => activatePanel(event.target)}
@@ -166,18 +197,36 @@ export default function ContactWorkToolbar({ characterId, name, onClose, onChat,
           dialog.dataset.resized = 'true'
         }} />)}
     </dialog>, document.body)}
-    <div className="contact-work-buttons" role="group" aria-label="联系人快捷工具" hidden={standalone}>
+    <div className="contact-work-buttons contact-work-strip" role="group" aria-label="联系人快捷工具" hidden={standalone}>
       {!standalone && <ContactPending characterId={characterId} active={!suspended} />}
       {!standalone && <ContactCurrentTask key={characterId} characterId={characterId} active={!suspended} onOpen={focus => { setTaskFocus(focus); setTab(focus.tab); setVisited(true); setOpen(true); if (open) activatePanel(sheet.current) }} />}
-      {entries.map(entry => <button key={entry.id} type="button" data-contact-work-tab={entry.id}
+      {primaryEntries.map(entry => <button key={entry.id} type="button" data-contact-work-tab={entry.id}
         aria-haspopup="dialog" aria-expanded={open && tab === entry.id} aria-controls={visited ? id : undefined}
-        title={`查看${name}的${entry.label}。${hint(entry.id)}`} onClick={() => {
-          if (entry.id === 'analytics') setAnalyticsReset(n => n + 1)
-          if (open && tab === entry.id && sheet.current?.dataset.panelActive === 'true') close()
-          else { select(entry.id); setVisited(true); setOpen(true); if (open) activatePanel(sheet.current) }
-        }}>
-        <TaskIcon name={entry.icon} /><span>{entry.label}</span>{badge(entry.id) !== undefined && <small className="contact-work-count">{badge(entry.id)}</small>}{entry.id === 'analytics' && <small className="contact-work-usage">{summaryTokens(summary)} Token</small>}
+        title={`查看${name}的${entry.label}。${hint(entry.id)}`} onClick={() => openTab(entry.id)}>
+        <TaskIcon name={entry.icon} /><span>{entry.label}</span>{badge(entry.id) !== undefined && <small className="contact-work-count">{badge(entry.id)}</small>}
       </button>)}
+      <div className="contact-work-more-wrapper" ref={moreRef}>
+        <button type="button" className="contact-work-more-btn" aria-haspopup="menu" aria-expanded={moreOpen}
+          aria-pressed={overflowActive} aria-label="更多联系人工具" title="更多：概览、资料、记忆、技能、消耗"
+          onClick={() => setMoreOpen(v => !v)}>
+          <TaskIcon name="more" /><span>更多</span>
+        </button>
+        {moreOpen && (
+          <div data-escape-overlay className="contact-work-more-menu" role="menu" aria-label={`${name}的更多工具`}>
+            {overflowEntries.map(entry => (
+              <button key={entry.id} type="button" role="menuitem" data-contact-work-tab={entry.id}
+                className={open && tab === entry.id ? 'active' : undefined}
+                title={`查看${name}的${entry.label}。${hint(entry.id)}`}
+                onClick={() => { setMoreOpen(false); openTab(entry.id) }}>
+                <TaskIcon name={entry.icon} />
+                <span className="contact-work-more-label">{entry.label}</span>
+                {badge(entry.id) !== undefined && <small className="contact-work-count">{badge(entry.id)}</small>}
+                {entry.id === 'analytics' && <small className="contact-work-usage">{summaryTokens(summary)} Token</small>}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   </div>
 }

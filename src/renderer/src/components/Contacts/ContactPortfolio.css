@@ -15,12 +15,18 @@
 .portfolio-filters .portfolio-favorite-filter { display: flex; flex-direction: row; align-items: center; gap: var(--space-3); min-height: 36px; white-space: nowrap; font-weight: 400; }
 .portfolio-favorite-filter input { margin: 0; }
 .portfolio-list { list-style: none; padding: 0; display: grid; gap: var(--space-5-5); }
-.portfolio-list > li { border: 1px solid var(--border); border-radius: var(--radius-xl); padding: var(--space-6); min-width: 0; }
+.portfolio-list > li { border: 1px solid var(--border); border-radius: var(--radius-xl); padding: var(--space-6); min-width: 0; background: var(--bg-secondary); transition: border-color .15s ease, background-color .15s ease; }
+.portfolio-list > li:hover { background: var(--bg-primary); border-color: color-mix(in srgb, var(--accent) 32%, var(--border)); }
 .contact-agent .portfolio-open { display: grid; gap: var(--space-4-5); text-align: left; width: 100%; background: transparent; border: 0; padding: 0; color: inherit; }
+.contact-agent .portfolio-open:hover:not(:disabled) { background: transparent; border-color: transparent; color: inherit; }
 .portfolio-open strong { font-size: 17px; }
 .portfolio-open span { line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .portfolio-open small { color: var(--text-secondary); }
 .portfolio-item-footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-4); margin-top: var(--space-5); }
+.contact-agent [data-portfolio-favorite][aria-pressed="true"] { color: var(--warning); border-color: var(--warning-border); background: var(--warning-bg); font-weight: 500; }
+.contact-agent [data-portfolio-favorite][aria-pressed="true"]:hover:not(:disabled) { color: var(--warning); border-color: var(--warning); background: var(--warning-bg); }
+.delivery-action-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin: var(--space-4) 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-secondary); }
+.contact-agent .delivery-action-bar button { min-height: 30px; padding: var(--space-2) var(--space-4); font-size: var(--font-xs); background: var(--bg-primary); }
 .delivery-reader { min-width: 0; }
 .portfolio-filters input:focus, .portfolio-filters select:focus { outline: none; box-shadow: none; }
 @media (max-width: 480px) { .portfolio-filters { gap: var(--space-4); } .portfolio-list > li { padding: var(--space-5); } }

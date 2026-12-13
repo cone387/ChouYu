@@ -438,12 +438,14 @@ export default function ContactsView({ active, config, focusCharacterId, onFocus
   return <div className={detailOnly ? 'contacts-view contacts-view-overlay' : 'contacts-view'} data-contacts-root>
     {detailOnly && !detail && focusCharacterId && <ResizableModal className="contacts-detail" role="dialog" label="联系人详情"
       initialWidth={480} minWidth={280} minHeight={160} dataAttributes={{ 'data-contact-load-dialog': '' }}>
-      <h3>联系人详情</h3>
-      {directoryError || (directoryLoaded && !characters.some(character => character.id === focusCharacterId))
-        ? <p role="alert">{directoryError || '这位联系人已不存在，请关闭后重新选择。'}</p>
-        : <p role="status">正在读取联系人…</p>}
-      <div className="contacts-detail-actions"><button type="button" onClick={onDismiss}>关闭</button>
-        <button type="button" onClick={refresh}>重新读取</button></div>
+      <div className="contacts-detail-body">
+        <h3>联系人详情</h3>
+        {directoryError || (directoryLoaded && !characters.some(character => character.id === focusCharacterId))
+          ? <p role="alert">{directoryError || '这位联系人已不存在，请关闭后重新选择。'}</p>
+          : <p role="status">正在读取联系人…</p>}
+        <div className="contacts-detail-actions"><button type="button" onClick={onDismiss}>关闭</button>
+          <button type="button" onClick={refresh}>重新读取</button></div>
+      </div>
     </ResizableModal>}
     {!detailOnly && <>
     <div className="contacts-toolbar">
@@ -451,6 +453,9 @@ export default function ContactsView({ active, config, focusCharacterId, onFocus
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
         <input data-contacts-search className="contacts-search" type="search" placeholder="搜索"
           value={query} onChange={(event) => setQuery(event.target.value)} aria-label="搜索角色" />
+        {query && <button type="button" className="contacts-search-clear" aria-label="清空搜索" title="清空搜索" onClick={() => setQuery('')}>
+          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+        </button>}
       </div>
       <div className="contacts-sort" data-contacts-sort role="group" aria-label="排序方式">
         {SORT_OPTIONS.map((option) => <button key={option.value} type="button"
@@ -518,9 +523,9 @@ export default function ContactsView({ active, config, focusCharacterId, onFocus
               <span className="contacts-card-avatar" aria-hidden="true"><CharacterAvatar character={character} /></span>
               <span className="contacts-card-title">
                 <span className="contacts-card-name">{character.name}{character.builtIn && <em className="contacts-builtin">内置</em>}</span>
+                <span className="contacts-card-subtitle">{model}</span>
               </span>
             </span>
-            <span className="contacts-card-subtitle">{model}</span>
             <ContactCardStats data={dashboard?.contacts[character.id]?.summary} error={dashboardError} lastWorkedAt={dashboard?.contacts[character.id]?.lastWorkedAt} />
             <span className="contacts-card-tags">
               <span className="contacts-card-tag" data-contact-work-mode={character.id}>{dashboard?.contacts[character.id] ? dashboard.contacts[character.id].settings.enabled ? '自动推进' : '按需推进' : '工作方式加载中'}</span>
@@ -544,8 +549,7 @@ export default function ContactsView({ active, config, focusCharacterId, onFocus
     </>}
     {detail && <ResizableModal className={`contacts-detail${detailTab === 'work' ? ' contacts-task-focused' : ''}`} role="dialog" label={`角色详情 ${detail.name}`}
       initialWidth={860} initialHeight={680} minWidth={300} minHeight={200} dataAttributes={{ 'data-contacts-detail': detail.id }}>
-      <div>
-        <div className="contacts-detail-topbar">
+      <div className="contacts-detail-topbar">
         <div className="contacts-detail-head">
           <span className="contacts-detail-avatar" aria-hidden="true"><CharacterAvatar character={detail} /></span>
           <div>
@@ -555,13 +559,14 @@ export default function ContactsView({ active, config, focusCharacterId, onFocus
         </div>
         <div className="contacts-detail-actions">
           <button type="button" data-contacts-close onClick={() => setDetail(null)}>关闭</button>
-          <button type="button" data-contacts-start-chat={detail.id}
+          <button type="button" className="primary" data-contacts-start-chat={detail.id}
             onClick={() => { onOpenChat(detail.id); setDetail(null) }}>开始对话</button>
           {detail.id !== ASSISTANT_CHARACTER_ID && <button type="button" data-contacts-edit={detail.id} onClick={() => { setDetail(null); openForm(detail) }}>编辑</button>}
           {!detail.builtIn && <button type="button" className="danger" data-contacts-delete={detail.id}
             onClick={() => { setDetail(null); setError(''); setConfirmDelete(detail) }}>删除</button>}
         </div>
-        </div>
+      </div>
+      <div className="contacts-detail-body">
         <section className="contacts-profile-details" aria-label="角色资料" hidden={detailTab === 'work'}>
           <dl className="contacts-detail-fields">
             <div><dt>模型</dt><dd>{detail.id === DEFAULT_CHARACTER_ID || !detail.model ? `跟随默认 · ${config.model}` : detail.model}</dd></div>
@@ -593,67 +598,71 @@ export default function ContactsView({ active, config, focusCharacterId, onFocus
     {form && <ResizableModal className="contacts-form" role="dialog" label={form.id ? '编辑角色' : '新建角色'}
       initialWidth={520} minWidth={340} minHeight={220} dataAttributes={{ 'data-contacts-form': '' }}>
       <form onSubmit={(event) => { event.preventDefault(); void saveForm() }}>
-        <h3>{form.id ? '编辑角色' : '新建角色'}</h3>
-        <label className="contacts-field"><span className="contacts-field-name">名字</span>
-          <input data-contacts-name value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required maxLength={24} /></label>
-        <div className="contacts-field contacts-field-avatar"><span className="contacts-field-name">头像</span>
-          <span className="contacts-avatar-preview" aria-hidden="true"><CharacterAvatar character={avatarDraftIdentity(form)} /></span>
-          <span>{builtinAvatar(avatarDraftIdentity(form))?.label}</span></div>
-        <div className="contacts-avatar-palette contacts-avatar-artwork" role="group" aria-label="内置头像">
-          {BUILTIN_AVATARS.map(item => <button key={item.token} type="button" className="contacts-avatar-option"
-            title={item.label} aria-label={`使用${item.label}头像`}
-            aria-pressed={builtinAvatar(avatarDraftIdentity(form))?.token === item.token}
-            onClick={() => setForm({ ...form, avatar: item.token })}>
-            <CharacterAvatar character={{ id: form.id ?? 'draft', name: item.label, avatar: item.token }} />
-          </button>)}
+        <div className="contacts-form-header">
+          <h3>{form.id ? '编辑角色' : '新建角色'}</h3>
         </div>
-        <label className="contacts-field"><span className="contacts-field-name">AI 服务</span>
-          <select data-contacts-profile value={form.providerProfileId} disabled={busy || form.id === DEFAULT_CHARACTER_ID}
-            onChange={(event) => { setModels([]); setModelStatus(''); setForm({ ...form, providerProfileId: event.target.value }) }}>
-            {profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.builtIn ? defaultServiceLabel(config) : profile.name}</option>)}
-          </select></label>
-        <label className="contacts-field"><span className="contacts-field-name">行业</span>
-          <select data-contacts-category value={form.category}
-            onChange={(event) => setForm({ ...form, category: event.target.value })}>
-            <option value="">未分类</option>
-            {INDUSTRIES.map((industry) => <option key={industry.id} value={industry.id}>{industry.label}</option>)}
-          </select></label>
-        <div className="contacts-field contacts-field-model">
-          <label className="contacts-field-name" htmlFor="contacts-model-input">模型</label>
-          <div className="contacts-model-controls">
-            <input id="contacts-model-input" data-contacts-model value={form.model} onChange={(event) => setForm({ ...form, model: event.target.value })} required={form.id === DEFAULT_CHARACTER_ID || form.providerProfileId !== DEFAULT_PROFILE_ID} placeholder={form.providerProfileId === DEFAULT_PROFILE_ID ? `留空跟随系统默认（${config.model}）` : '填写模型名称'} />
-            <div className="contacts-model-actions">
-              {models.length > 0 && <select data-contacts-model-options aria-label="从列表选择模型" value={models.includes(form.model) ? form.model : ''} onChange={(event) => setForm({ ...form, model: event.target.value })}>
-                <option value="" disabled>选择模型</option>
-                {models.map((model) => <option key={model} value={model}>{model}</option>)}
-              </select>}
-              {form.id !== DEFAULT_CHARACTER_ID && form.providerProfileId === DEFAULT_PROFILE_ID && <button type="button" className="contacts-fetch" data-contacts-model-default aria-pressed={!form.model} title={`跟随系统默认：${config.model}`} onClick={() => setForm({ ...form, model: '' })}>跟随默认</button>}
-              <button type="button" className="contacts-fetch" data-contacts-fetch-models onClick={() => { void loadModels() }} disabled={busy}>获取模型</button>
+        <div className="contacts-form-body">
+          <label className="contacts-field"><span className="contacts-field-name">名字</span>
+            <input data-contacts-name value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required maxLength={24} /></label>
+          <div className="contacts-field contacts-field-avatar"><span className="contacts-field-name">头像</span>
+            <span className="contacts-avatar-preview" aria-hidden="true"><CharacterAvatar character={avatarDraftIdentity(form)} /></span>
+            <span>{builtinAvatar(avatarDraftIdentity(form))?.label}</span></div>
+          <div className="contacts-avatar-palette contacts-avatar-artwork" role="group" aria-label="内置头像">
+            {BUILTIN_AVATARS.map(item => <button key={item.token} type="button" className="contacts-avatar-option"
+              title={item.label} aria-label={`使用${item.label}头像`}
+              aria-pressed={builtinAvatar(avatarDraftIdentity(form))?.token === item.token}
+              onClick={() => setForm({ ...form, avatar: item.token })}>
+              <CharacterAvatar character={{ id: form.id ?? 'draft', name: item.label, avatar: item.token }} />
+            </button>)}
+          </div>
+          <label className="contacts-field"><span className="contacts-field-name">AI 服务</span>
+            <select data-contacts-profile value={form.providerProfileId} disabled={busy || form.id === DEFAULT_CHARACTER_ID}
+              onChange={(event) => { setModels([]); setModelStatus(''); setForm({ ...form, providerProfileId: event.target.value }) }}>
+              {profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.builtIn ? defaultServiceLabel(config) : profile.name}</option>)}
+            </select></label>
+          <label className="contacts-field"><span className="contacts-field-name">行业</span>
+            <select data-contacts-category value={form.category}
+              onChange={(event) => setForm({ ...form, category: event.target.value })}>
+              <option value="">未分类</option>
+              {INDUSTRIES.map((industry) => <option key={industry.id} value={industry.id}>{industry.label}</option>)}
+            </select></label>
+          <div className="contacts-field contacts-field-model">
+            <label className="contacts-field-name" htmlFor="contacts-model-input">模型</label>
+            <div className="contacts-model-controls">
+              <input id="contacts-model-input" data-contacts-model value={form.model} onChange={(event) => setForm({ ...form, model: event.target.value })} required={form.id === DEFAULT_CHARACTER_ID || form.providerProfileId !== DEFAULT_PROFILE_ID} placeholder={form.providerProfileId === DEFAULT_PROFILE_ID ? `留空跟随系统默认（${config.model}）` : '填写模型名称'} />
+              <div className="contacts-model-actions">
+                {models.length > 0 && <select data-contacts-model-options aria-label="从列表选择模型" value={models.includes(form.model) ? form.model : ''} onChange={(event) => setForm({ ...form, model: event.target.value })}>
+                  <option value="" disabled>选择模型</option>
+                  {models.map((model) => <option key={model} value={model}>{model}</option>)}
+                </select>}
+                {form.id !== DEFAULT_CHARACTER_ID && form.providerProfileId === DEFAULT_PROFILE_ID && <button type="button" className="contacts-fetch" data-contacts-model-default aria-pressed={!form.model} title={`跟随系统默认：${config.model}`} onClick={() => setForm({ ...form, model: '' })}>跟随默认</button>}
+                <button type="button" className="contacts-fetch" data-contacts-fetch-models onClick={() => { void loadModels() }} disabled={busy}>获取模型</button>
+              </div>
             </div>
           </div>
+          {modelStatus && <p className="contacts-hint" role="status">{modelStatus}</p>}
+          <label className="contacts-field"><span className="contacts-field-name">聊天执行引擎</span>
+            <select data-contacts-harness value={form.harnessEngine} aria-describedby="contact-harness-hint"
+              onChange={(event) => setForm({ ...form, harnessEngine: event.target.value as HarnessEngine })}>
+              <option value="native">ChouYu 原生</option>
+              <option value="dsh" disabled={!navigator.platform.startsWith('Win')}>DeepSeek Harness（实验性）</option>
+            </select></label>
+          <p id="contact-harness-hint" className="contacts-hint">用于这位联系人的普通聊天，保存后下一次聊天生效。
+            {form.harnessEngine === 'dsh' && ' DSH 使用上方的 AI 服务与模型，目前支持文字聊天、读取资料和阅读偏好确认，暂不支持图片。'}
+            {!navigator.platform.startsWith('Win') && ' DSH 目前仅支持 Windows。'}</p>
+          <label className="contacts-field"><span className="contacts-field-name">后台执行引擎</span>
+            <select data-contacts-background-harness value={form.backgroundHarnessEngine} aria-describedby="contact-background-harness-hint"
+              onChange={event => setForm({ ...form, backgroundHarnessEngine: event.target.value as HarnessEngine })}>
+              <option value="native">ChouYu 原生</option>
+              <option value="dsh" disabled={!navigator.platform.startsWith('Win')}>DeepSeek Harness（实验性）</option>
+            </select></label>
+          <p id="contact-background-harness-hint" className="contacts-hint">用于这位联系人的持续工作，保存后下一轮生效，当前轮次保持原引擎。提醒与晨报仍按原安排执行。</p>
+          {form.id === DEFAULT_CHARACTER_ID && <p className="contacts-hint">内置角色的人设与模型会写回设置页的全局配置。</p>}
+          <label className="contacts-field contacts-field-multiline"><span className="contacts-field-name">人设</span>
+            <textarea data-contacts-soulmd rows={3} value={form.soulMd}
+              onChange={(event) => setForm({ ...form, soulMd: event.target.value })} placeholder="描述这位联系人的身份和交流风格，可留空" /></label>
+          {error && <div className="contacts-error" role="alert">{error}</div>}
         </div>
-        {modelStatus && <p className="contacts-hint" role="status">{modelStatus}</p>}
-        <label className="contacts-field"><span className="contacts-field-name">聊天执行引擎</span>
-          <select data-contacts-harness value={form.harnessEngine} aria-describedby="contact-harness-hint"
-            onChange={(event) => setForm({ ...form, harnessEngine: event.target.value as HarnessEngine })}>
-            <option value="native">ChouYu 原生</option>
-            <option value="dsh" disabled={!navigator.platform.startsWith('Win')}>DeepSeek Harness（实验性）</option>
-          </select></label>
-        <p id="contact-harness-hint" className="contacts-hint">用于这位联系人的普通聊天，保存后下一次聊天生效。
-          {form.harnessEngine === 'dsh' && ' DSH 使用上方的 AI 服务与模型，目前支持文字聊天、读取资料和阅读偏好确认，暂不支持图片。'}
-          {!navigator.platform.startsWith('Win') && ' DSH 目前仅支持 Windows。'}</p>
-        <label className="contacts-field"><span className="contacts-field-name">后台执行引擎</span>
-          <select data-contacts-background-harness value={form.backgroundHarnessEngine} aria-describedby="contact-background-harness-hint"
-            onChange={event => setForm({ ...form, backgroundHarnessEngine: event.target.value as HarnessEngine })}>
-            <option value="native">ChouYu 原生</option>
-            <option value="dsh" disabled={!navigator.platform.startsWith('Win')}>DeepSeek Harness（实验性）</option>
-          </select></label>
-        <p id="contact-background-harness-hint" className="contacts-hint">用于这位联系人的持续工作，保存后下一轮生效，当前轮次保持原引擎。提醒与晨报仍按原安排执行。</p>
-        {form.id === DEFAULT_CHARACTER_ID && <p className="contacts-hint">内置角色的人设与模型会写回设置页的全局配置。</p>}
-        <label className="contacts-field contacts-field-multiline"><span className="contacts-field-name">人设</span>
-          <textarea data-contacts-soulmd rows={3} value={form.soulMd}
-            onChange={(event) => setForm({ ...form, soulMd: event.target.value })} placeholder="描述这位联系人的身份和交流风格，可留空" /></label>
-        {error && <div className="contacts-error" role="alert">{error}</div>}
         <div className="contacts-form-actions">
           <button type="button" onClick={() => setForm(null)}>取消</button>
           <button type="submit" className="primary" data-contacts-save disabled={busy}>保存</button>

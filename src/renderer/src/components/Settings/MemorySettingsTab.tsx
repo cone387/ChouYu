@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { extractPersonName } from '../../../../shared/memory'
 import type { MemoryConflictAction, MemoryInsights, MemoryRecord, MemoryRevision, MemoryStats, MemoryType } from '../../../../shared/memory'
 import type { AppConfig } from '../../shared/types'
@@ -48,19 +49,35 @@ export default function MemorySettingsTab({ enabled, onEnabledChange, config, on
   const [newContent, setNewContent] = useState('')
   const [newType, setNewType] = useState<MemoryType>('fact')
   const [showAdd, setShowAdd] = useState(false)
+  const [addError, setAddError] = useState('')
   const [confirmClear, setConfirmClear] = useState(false)
   const [busyId, setBusyId] = useState('')
+  const addDialogRef = useRef<HTMLDialogElement>(null)
+  const clearDialogRef = useRef<HTMLDialogElement>(null)
+  const addTitleId = useId()
+  const clearTitleId = useId()
+
   useEffect(() => {
-    if (!active || !confirmClear) return
-    const cancelClear = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      event.preventDefault()
-      event.stopImmediatePropagation()
-      if (busyId !== 'clear') setConfirmClear(false)
+    if (!showAdd) return
+    const previous = document.activeElement as HTMLElement | null
+    const dialog = addDialogRef.current
+    dialog?.showModal()
+    return () => {
+      dialog?.close()
+      if (previous?.isConnected) previous.focus({ preventScroll: true })
     }
-    window.addEventListener('keydown', cancelClear, true)
-    return () => window.removeEventListener('keydown', cancelClear, true)
-  }, [active, confirmClear, busyId])
+  }, [showAdd])
+
+  useEffect(() => {
+    if (!confirmClear) return
+    const previous = document.activeElement as HTMLElement | null
+    const dialog = clearDialogRef.current
+    dialog?.showModal()
+    return () => {
+      dialog?.close()
+      if (previous?.isConnected) previous.focus({ preventScroll: true })
+    }
+  }, [confirmClear])
   const [remoteListNotice, setRemoteListNotice] = useState('')
   const remoteListScope = JSON.stringify([config.memoryEngineProvider, config.memorySyncBaseUrl, config.memorySyncUserId, config.memorySyncApiKey])
   const remoteListScopeRef = useRef(remoteListScope)
@@ -257,18 +274,38 @@ export default function MemorySettingsTab({ enabled, onEnabledChange, config, on
   }
 
   const addMemory = async () => {
-    if (!newContent.trim()) return
-    const saved = await run('new', () => window.electronAPI.memory.create({
-      type: newType,
-      content: newContent,
-      importance: 0.7,
-      confidence: 1,
-      sensitivity: 'normal'
-    }))
-    if (saved) {
+    if (!newContent.trim() || busyId === 'new') return
+    setBusyId('new')
+    setAddError('')
+    setError('')
+    try {
+      await window.electronAPI.memory.create({
+        type: newType,
+        content: newContent,
+        importance: 0.7,
+        confidence: 1,
+        sensitivity: 'normal'
+      })
+      await refresh()
       setNewContent('')
       setShowAdd(false)
+    } catch (reason) {
+      await refresh()
+      setAddError(reason instanceof Error ? reason.message : '记忆保存失败，请重试。')
+    } finally {
+      setBusyId('')
     }
+  }
+
+  const closeAddDialog = () => {
+    if (busyId === 'new') return
+    setShowAdd(false)
+    setAddError('')
+  }
+
+  const closeClearDialog = () => {
+    if (busyId === 'clear') return
+    setConfirmClear(false)
   }
 
   const saveExpiry = async (memory: MemoryRecord) => {
@@ -319,9 +356,19 @@ export default function MemorySettingsTab({ enabled, onEnabledChange, config, on
           <h2>记忆中心</h2>
           <p>查看、校正并控制 ChouYu 可以长期使用的信息。</p>
         </div>
-        {activeView === 'library' && <button type="button" className="memory-add-btn" onClick={() => setShowAdd((value) => !value)}>
-          {showAdd ? '取消添加' : '添加记忆'}
+        {activeView === 'library' && <button type="button" className="memory-add-btn" onClick={() => { setAddError(''); setShowAdd(true) }}>
+          添加记忆
         </button>}
+      </div>}
+
+      {workspace && <div className="memory-workspace-topbar">
+        <span className={`memory-status-capsule${enabled ? ' is-on' : ''}`} role="status">
+          <i aria-hidden="true" />
+          <span>{enabled ? '长期记忆已开启' : '长期记忆已关闭'}</span>
+        </span>
+        <button type="button" className="memory-status-capsule-toggle" onClick={() => onEnabledChange(!enabled)}>
+          {enabled ? '暂停记忆' : '开启记忆'}
+        </button>
       </div>}
 
       <nav ref={workspaceNavRef} className="memory-workspace-nav" aria-label="记忆工作区">
@@ -509,8 +556,8 @@ export default function MemorySettingsTab({ enabled, onEnabledChange, config, on
         <span>已确认 <strong>{stats.active}</strong></span>
         <span>待确认 <strong>{stats.pending}</strong></span>
         <span>已归档 <strong>{stats.archived}</strong></span>
-        {workspace && <button type="button" className="memory-add-btn" onClick={() => setShowAdd((value) => !value)}>
-          {showAdd ? '取消添加' : '添加记忆'}
+        {workspace && <button type="button" className="memory-add-btn" onClick={() => { setAddError(''); setShowAdd(true) }}>
+          添加记忆
         </button>}
       </div>}
       {activeView === 'library' && topicMergeMode && <div className="memory-topic-builder memory-topic-builder-library">
@@ -520,15 +567,6 @@ export default function MemorySettingsTab({ enabled, onEnabledChange, config, on
         <button type="button" className="primary" onClick={() => { void createManualTopic() }} disabled={clusterBusy || topicSelection.size < 2 || !topicLabel.trim()}>创建主题</button>
         <button type="button" onClick={() => { setTopicMergeMode(false); setTopicSelection(new Set()); setTopicLabel('') }}>取消</button>
       </div>}
-      {activeView === 'library' && showAdd && (
-        <div className="memory-add-form">
-          <select value={newType} onChange={(event) => setNewType(event.target.value as MemoryType)} aria-label="记忆类型">
-            {Object.entries(TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-          <textarea autoFocus value={newContent} onChange={(event) => setNewContent(event.target.value)} maxLength={500} placeholder="输入需要长期记住的内容…" aria-label="新记忆内容" />
-          <button type="button" onClick={() => { void addMemory() }} disabled={!newContent.trim() || busyId === 'new'}>保存记忆</button>
-        </div>
-      )}
 
       <div className={`memory-toolbar memory-library${activeView === 'review' ? ' is-review' : ''}`}>
         <label>
@@ -538,16 +576,11 @@ export default function MemorySettingsTab({ enabled, onEnabledChange, config, on
         {activeView === 'library' ? <select value={status} onChange={(event) => setStatus(event.target.value as typeof status)} aria-label="记忆状态">
           <option value="all">全部状态</option><option value="active">已确认</option><option value="pending">待确认</option><option value="archived">已归档</option>
         </select> : <label className="memory-review-scope"><span>显示范围</span><select value={reviewScope} onChange={(event) => handleReviewScopeChange(event.target.value as MemoryReviewScope)} aria-label="待处理显示范围"><option value="pending">仅待确认与冲突</option><option value="all">全部记忆</option></select></label>}
-        <select value={type} onChange={(event) => setType(event.target.value as typeof type)} aria-label="记忆类型筛选">
-          <option value="all">全部类型</option>
-          {Object.entries(TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select>
         <select value={sortBy} onChange={(event) => setSortBy(event.target.value as typeof sortBy)} aria-label="记忆排序"><option value="updated">最近更新</option><option value="importance">重要度</option><option value="usage">使用次数</option></select>
       </div>
 
       <div className="memory-library-summary"><span>本页 <strong>{orderedMemories.length}</strong> 条，共 {pageTotal} 条匹配记忆</span><div className="memory-type-chips"><button type="button" className={type === 'all' ? 'active' : ''} aria-pressed={type === 'all'} onClick={() => setType('all')}>全部</button>{(Object.keys(TYPE_LABELS) as MemoryType[]).map((memoryType) => <button type="button" key={memoryType} className={type === memoryType ? 'active' : ''} aria-pressed={type === memoryType} onClick={() => setType(memoryType)}>{TYPE_LABELS[memoryType]} <b>{memoryTypeCounts[memoryType] || 0}</b></button>)}</div></div>
 
-      <nav className="memory-pagination" aria-label="记忆分页"><button type="button" disabled={loading || !!busyId || page === 0} onClick={() => { listRequest.current++; setPage(value => value - 1) }}>上一页记忆</button><span>第 {pageTotal ? page + 1 : 0} / {Math.ceil(pageTotal / 50)} 页</span><button type="button" disabled={loading || !!busyId || (page + 1) * 50 >= pageTotal} onClick={() => { listRequest.current++; setPage(value => value + 1) }}>下一页记忆</button></nav>
       <div className="memory-list">
         {orderedMemories.map((memory) => {
           const conflicts = memory.conflicts?.filter((conflict) => conflict.status === 'pending') || []
@@ -660,18 +693,89 @@ export default function MemorySettingsTab({ enabled, onEnabledChange, config, on
         {memories.length === 0 && <div className="memory-empty">{activeView === 'review' ? '没有待处理的记忆，当前收件箱已经清空。' : '没有匹配的记忆。明确说“请记住……”可以创建候选。'}</div>}
       </div>
 
+      {pageTotal > 50 && (
+        <nav className="memory-pagination" aria-label="记忆分页">
+          <button type="button" disabled={loading || !!busyId || page === 0} onClick={() => { listRequest.current++; setPage(value => value - 1) }}>上一页记忆</button>
+          <span>第 {page + 1} / {Math.ceil(pageTotal / 50)} 页</span>
+          <button type="button" disabled={loading || !!busyId || (page + 1) * 50 >= pageTotal} onClick={() => { listRequest.current++; setPage(value => value + 1) }}>下一页记忆</button>
+        </nav>
+      )}
+
       {activeView === 'library' && <MemoryImportPanel run={run} refresh={refresh} onConfirmClear={() => setConfirmClear(true)} />}
       </div>}
 
-      {confirmClear && (
-        <div className="memory-clear-confirm" role="alertdialog" aria-modal="true" aria-labelledby="memory-clear-title">
-          <div>
-            <strong id="memory-clear-title">删除全部长期记忆？</strong>
-            <p>此操作不会删除聊天记录，但无法撤销。{config.memoryEngineProvider.startsWith('mem0-') && '将删除当前 Mem0 服务及用户范围内的远端记忆和本地候选。'}</p>
-            {error && <p role="alert">{error}</p>}
-            <div><button type="button" autoFocus disabled={busyId === 'clear'} onClick={() => setConfirmClear(false)}>取消</button><button type="button" className="danger" disabled={Boolean(busyId)} onClick={() => { void run('clear', () => window.electronAPI.memory.clear()).then((cleared) => { if (cleared) setConfirmClear(false) }) }}>{busyId === 'clear' ? '正在删除…' : '确认删除'}</button></div>
+      {showAdd && createPortal(
+        <dialog
+          ref={addDialogRef}
+          className="memory-dialog memory-add-dialog"
+          data-interactive
+          aria-modal="true"
+          aria-labelledby={addTitleId}
+          onCancel={(event) => { event.preventDefault(); event.stopPropagation(); closeAddDialog() }}
+        >
+          <form
+            className="memory-dialog-form"
+            aria-busy={busyId === 'new'}
+            onSubmit={(event) => { event.preventDefault(); void addMemory() }}
+          >
+            <header>
+              <h3 id={addTitleId}>添加记忆</h3>
+              <p>手动记录的偏好或事实会立即进入长期记忆库。</p>
+            </header>
+            <label>
+              <span>记忆类型</span>
+              <select value={newType} disabled={busyId === 'new'} onChange={(event) => setNewType(event.target.value as MemoryType)} aria-label="记忆类型">
+                {Object.entries(TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
+            <label>
+              <span>记忆内容</span>
+              <textarea
+                autoFocus
+                rows={4}
+                disabled={busyId === 'new'}
+                value={newContent}
+                onChange={(event) => setNewContent(event.target.value)}
+                maxLength={500}
+                placeholder="输入需要长期记住的内容…"
+                aria-label="新记忆内容"
+              />
+            </label>
+            {addError && <p className="memory-dialog-error" role="alert">{addError}</p>}
+            <footer>
+              <button type="button" className="app-button" disabled={busyId === 'new'} onClick={closeAddDialog}>取消</button>
+              <button type="submit" className="app-button app-button-primary" disabled={!newContent.trim() || busyId === 'new'}>
+                {busyId === 'new' ? '正在保存…' : '保存记忆'}
+              </button>
+            </footer>
+          </form>
+        </dialog>,
+        document.body
+      )}
+
+      {confirmClear && createPortal(
+        <dialog
+          ref={clearDialogRef}
+          className="memory-dialog memory-clear-dialog"
+          role="alertdialog"
+          data-interactive
+          aria-modal="true"
+          aria-labelledby={clearTitleId}
+          onCancel={(event) => { event.preventDefault(); event.stopPropagation(); closeClearDialog() }}
+        >
+          <div className="memory-dialog-form">
+            <header>
+              <h3 id={clearTitleId}>删除全部长期记忆？</h3>
+              <p>此操作不会删除聊天记录，但无法撤销。{config.memoryEngineProvider.startsWith('mem0-') && '将删除当前 Mem0 服务及用户范围内的远端记忆和本地候选。'}</p>
+            </header>
+            {error && <p className="memory-dialog-error" role="alert">{error}</p>}
+            <footer>
+              <button type="button" className="app-button" autoFocus disabled={busyId === 'clear'} onClick={closeClearDialog}>取消</button>
+              <button type="button" className="app-button memory-danger-solid" disabled={Boolean(busyId)} onClick={() => { void run('clear', () => window.electronAPI.memory.clear()).then((cleared) => { if (cleared) setConfirmClear(false) }) }}>{busyId === 'clear' ? '正在删除…' : '确认删除'}</button>
+            </footer>
           </div>
-        </div>
+        </dialog>,
+        document.body
       )}
       {error && !confirmClear && <div className="memory-settings-error" role="alert"><span>{error}</span><button type="button" onClick={() => { setLoading(true); void refresh() }}>重试</button></div>}
     </div>

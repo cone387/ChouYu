@@ -18,6 +18,8 @@
 .contacts-card-highlights > button:hover { background: var(--bg-secondary); }
 .contacts-card-highlights > button:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 2px; }
 .contacts-card-source-error { margin: 0; color: var(--text-secondary); overflow-wrap: anywhere; }
-.contacts-card-container:has(> .contacts-card-highlights) { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--bg-primary); }
-.contacts-card-container:has(> .contacts-card-highlights) > .contacts-card { height: auto; flex: 1; border: 0; background: transparent; }
+.contacts-card-container:has(> .contacts-card-highlights) { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--bg-primary); transition: border-color .16s ease, box-shadow .16s ease; }
+.contacts-card-container:has(> .contacts-card-highlights):hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent); box-shadow: 0 4px 14px rgba(0, 0, 0, .08); }
+.contacts-card-container:has(> .contacts-card-highlights) > .contacts-card { height: auto; flex: 1; border: 0; background: transparent; box-shadow: none; }
+.contacts-card-container:has(> .contacts-card-highlights) > .contacts-card:hover { border-color: transparent; box-shadow: none; }
 .contacts-card-container > .contacts-card-highlights { padding: 0 var(--space-5-5) var(--space-5-5); }

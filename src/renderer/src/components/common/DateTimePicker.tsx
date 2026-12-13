@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type MouseEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { DayPicker } from 'react-day-picker'
 import { zhCN } from 'react-day-picker/locale'
@@ -58,7 +58,12 @@ export function DateTimeDialog({ label, value, mode = 'datetime', min, max, allo
   const [timeOpen, setTimeOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const saving = useRef(false)
+  const backdropDown = useRef(false)
   const [discard, setDiscard] = useState(false)
+  const isOutsideDialog = (event: MouseEvent<HTMLDialogElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect()
+    return event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom
+  }
   const draftValue = date ? (mode === 'date' ? date : `${date}T${time}`) : ''
   const hint = getHint?.(draftValue)
   const close = () => {
@@ -101,7 +106,18 @@ export function DateTimeDialog({ label, value, mode = 'datetime', min, max, allo
     if (min && next < min || max && next > max) { setError('所选时间超出允许范围。'); return }
     void commit(next)
   }
-  return <dialog ref={dialog} className="app-datetime-dialog" data-interactive aria-labelledby={heading} aria-busy={busy} onCancel={event => { event.preventDefault(); event.stopPropagation(); if (discard) setDiscard(false); else close() }} onKeyDown={event => { event.stopPropagation(); if (event.key === 'Escape') { event.preventDefault(); if (discard) setDiscard(false); else close() } }} onClick={event => event.stopPropagation()} onMouseDown={event => event.stopPropagation()}>
+  return <dialog ref={dialog} className="app-datetime-dialog" data-interactive aria-labelledby={heading} aria-busy={busy}
+    onCancel={event => { event.preventDefault(); event.stopPropagation(); if (discard) setDiscard(false); else close() }}
+    onKeyDown={event => { event.stopPropagation(); if (event.key === 'Escape') { event.preventDefault(); if (discard) setDiscard(false); else close() } }}
+    onMouseDown={event => { event.stopPropagation(); backdropDown.current = event.target === event.currentTarget && isOutsideDialog(event) }}
+    onClick={event => {
+      event.stopPropagation()
+      if (backdropDown.current && event.target === event.currentTarget && isOutsideDialog(event)) {
+        if (discard) setDiscard(false)
+        else close()
+      }
+      backdropDown.current = false
+    }}>
     <form onSubmit={event => { event.preventDefault(); event.stopPropagation(); save() }} noValidate>
       <fieldset className="app-datetime-controls" disabled={busy}>
       <header><div><h2 id={heading}>{label}</h2>{subtitle && <p className="app-datetime-subtitle" title={subtitle}>{subtitle}</p>}</div><button type="button" aria-label="关闭日期时间选择" onClick={close}>×</button></header>
@@ -134,7 +150,7 @@ export function DateTimeDialog({ label, value, mode = 'datetime', min, max, allo
         {error && <p role="alert" className="app-datetime-error">{error}</p>}
         {discard && <p role="alert" className="app-datetime-hint">修改尚未保存。可以保存、继续编辑，或放弃修改。</p>}
       </div>
-      <footer>{allowClear && !discard && <button type="button" className="app-datetime-clear" disabled={clearAsDraft && !date} onClick={() => { if (clearAsDraft) { setDate(''); setError('') } else void commit('') }}>{clearAsDraft ? '清除时间' : '清除'}</button>}{discard ? <><button type="button" onClick={() => setDiscard(false)}>继续编辑</button><button type="button" onClick={onClose}>放弃修改</button></> : <button type="button" className="app-datetime-cancel" onClick={close}>取消</button>}<button type="submit" className="app-datetime-confirm">{busy ? '保存中…' : confirmLabel}</button></footer>
+      <footer>{allowClear && !discard && <button type="button" className="app-datetime-clear" disabled={clearAsDraft && !date} onClick={() => { if (clearAsDraft) { setDate(''); setError('') } else void commit('') }}>{clearAsDraft ? '清除时间' : '清除'}</button>}{discard ? <><button type="button" onClick={() => setDiscard(false)}>继续编辑</button><button type="button" className="app-datetime-discard-confirm" onClick={onClose}>放弃修改</button></> : <button type="button" className="app-datetime-cancel" onClick={close}>取消</button>}<button type="submit" className="app-datetime-confirm">{busy ? '保存中…' : confirmLabel}</button></footer>
       </fieldset>
     </form>
   </dialog>

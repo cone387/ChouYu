@@ -31,7 +31,11 @@ export function JournalUsageHistory({ active: visible = true, date, revision }: 
     <p>{records.length} 次调用 · 已知用量 {known.reduce((sum, record) => sum + record.usage!.totalTokens!, 0).toLocaleString('zh-CN')} token{known.length < records.length ? ` · ${records.length - known.length} 次用量未完整返回` : ''}</p>
     <p className="journal-task-hint">用量由服务商返回；失败、取消的调用可能只有部分用量。旧记录无法补算。Claude 的缓存输入计入总量。</p>
     {error && <p role="alert" className="journal-error">{error}</p>}
-    {loading ? <p role="status">正在读取调用记录…</p> : !records.length && !error ? <div className="journal-empty">这一天还没有 AI 调用记录</div> : <ol className="journal-usage-list journal-list-scroll" tabIndex={0} aria-label="模型与用量列表">{records.map(record => <li key={record.id}>
+    {loading ? <div className="journal-skeleton-group" role="status" aria-label="正在读取调用记录"><i /><i /></div> : !records.length && !error ? <div className="journal-empty">
+      <svg className="journal-empty-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 19h16M7 16v-5M12 16V8M17 16v-3"/></svg>
+      <h2>这一天还没有 AI 调用记录</h2>
+      <p>生成日志总结或进行日志问答后，这里会展示模型和 token 用量。</p>
+    </div> : <ol className="journal-usage-list journal-list-scroll" tabIndex={0} aria-label="模型与用量列表">{records.map(record => <li key={record.id}>
       <div><strong>{record.kind === 'summary' ? '日志总结' : '日志问答'}</strong><span>{states[record.state]}</span><time>{new Date(record.createdAt).toLocaleString('zh-CN')}</time></div>
       <p>{record.model} <span>· {record.provider}</span></p>
       {record.model !== record.requestedModel && <p>请求模型：{record.requestedModel}</p>}

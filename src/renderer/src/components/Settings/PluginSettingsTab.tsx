@@ -157,8 +157,8 @@ export default function PluginSettingsTab({ plugin }: PluginSettingsTabProps) {
           onKeyDown={(e) => { if (e.key === 'Enter') void handleHotkeySave() }}
           placeholder="例如 Alt+B"
         />
-        <button className="settings-secondary-btn" onClick={() => { void handleHotkeySave() }}>应用</button>
-        <span style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>留空并应用可清除快捷键</span>
+        <button type="button" className="app-button settings-secondary-btn" onClick={() => { void handleHotkeySave() }}>应用</button>
+        <span className="settings-help">留空并应用可清除快捷键</span>
       </div>
       </div>
       <div className="settings-section-title">账户连接</div>
@@ -184,7 +184,8 @@ export default function PluginSettingsTab({ plugin }: PluginSettingsTabProps) {
             ))}
           <div className="settings-field">
             <button
-              className="plugin-auth-btn plugin-logout-btn"
+              type="button"
+              className="app-button plugin-auth-btn plugin-logout-btn"
               onClick={handleLogout}
               disabled={submitting}
             >
@@ -222,7 +223,8 @@ export default function PluginSettingsTab({ plugin }: PluginSettingsTabProps) {
           ))}
           <div className="settings-field">
             <button
-              className="plugin-auth-btn"
+              type="button"
+              className="app-button app-button-primary plugin-auth-btn"
               onClick={handleSubmit}
               disabled={submitting}
             >

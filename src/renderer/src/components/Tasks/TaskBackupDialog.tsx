@@ -36,7 +36,7 @@ export default function TaskBackupDialog({ onClose }: { onClose: () => void }) {
   }
   const restore = async () => {
     if (!preview || busy) return
-    if (!await confirm({ title: '恢复任务备份', message: `将用备份中的 ${preview.taskCount} 项任务、${preview.projectCount} 个清单及视图配置替换当前任务工作区。恢复前会自动保存当前数据备份。是否继续？`, confirmLabel: '恢复备份' })) return
+    if (!await confirm({ title: '恢复任务备份', message: `将用备份中的 ${preview.taskCount} 项任务、${preview.projectCount} 个清单及视图配置替换当前任务工作区。恢复前会自动保存当前数据备份。是否继续？`, confirmLabel: '恢复备份', tone: 'primary' })) return
     await run(async () => {
       const result = await window.electronAPI.tasks.restoreBackup(preview.token, currentSettings())
       setPreview(null)
@@ -59,10 +59,10 @@ export default function TaskBackupDialog({ onClose }: { onClose: () => void }) {
     {error && <p role="alert" className="tasks-error">{error}</p>}
     {notice && <p role="status">{notice}</p>}
     {busy && <p role="status">正在处理，请稍候…</p>}
-    <div className="tasks-form-actions">
+    <div className="tasks-form-actions tasks-backup-actions">
       <button type="button" disabled={busy} onClick={() => void run(async () => { setNotice(await window.electronAPI.tasks.exportBackup(currentSettings()) ? '任务备份已保存。' : '已取消备份。') })}>导出完整备份</button>
       <button type="button" disabled={busy} onClick={() => void run(async () => { setPreview(await window.electronAPI.tasks.selectBackup()) })}>选择备份文件</button>
     </div>
-    {preview && <div className="tasks-backup-preview"><p>备份时间：{new Date(preview.createdAt).toLocaleString()}</p><p>{preview.taskCount} 项任务 · {preview.projectCount} 个清单 · {preview.trashCount} 条回收记录</p><p>文件已校验。恢复会替换当前任务数据，并重新载入应用。</p><div className="tasks-form-actions"><button type="button" disabled={busy} onClick={() => void restore()}>恢复这份备份</button></div></div>}
+    {preview && <div className="tasks-backup-preview"><p>备份时间：{new Date(preview.createdAt).toLocaleString()}</p><p>{preview.taskCount} 项任务 · {preview.projectCount} 个清单 · {preview.trashCount} 条回收记录</p><p>文件已校验。恢复会替换当前任务数据，并重新载入应用。</p><div className="tasks-form-actions"><button type="button" className="tasks-primary-action" disabled={busy} onClick={() => void restore()}>恢复这份备份</button></div></div>}
   </TaskUtilityDialog>
 }

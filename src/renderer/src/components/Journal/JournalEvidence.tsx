@@ -65,7 +65,12 @@ export function JournalCaptures({ active: visible = true, date, query, revision,
   return <div className="journal-captures">
     <p className="journal-capture-meta">{page ? `${page.total} 张画面 · 全部画面占用 ${(page.storageBytes / 1024 / 1024).toFixed(1)} MB · ${page.pendingOcr} 张等待识别` : '正在读取画面…'}</p>
     {error && <p className="journal-error" role="alert">{error}</p>}
-    {page?.items.length === 0 && <div className="journal-empty"><h2>{query ? '没有找到匹配的画面' : '这一天还没有关键画面'}</h2><p>在记录设置中开启前台窗口画面，保存后可按识别文字找回。相同活动中的相同画面只保留一份。</p></div>}
+    {!page && !error && <div className="journal-skeleton-group" role="status" aria-label="正在读取画面"><i /><i /></div>}
+    {page?.items.length === 0 && <div className="journal-empty">
+      <svg className="journal-empty-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M21 15l-5-5-6 6-3-3-4 4"/></svg>
+      <h2>{query ? '没有找到匹配的画面' : '这一天还没有关键画面'}</h2>
+      <p>在记录设置中开启前台窗口画面，保存后可按识别文字找回。相同活动中的相同画面只保留一份。</p>
+    </div>}
     <div className="journal-capture-grid">{page?.items.map(capture => <button className="journal-capture-card" key={capture.id} onClick={() => onOpenSource ? onOpenSource(`capture:${capture.id}`) : setSelected(capture)}>
       <CaptureImage id={capture.id} title={capture.title} /><span>{clock(capture.capturedAt)} · {capture.app.replace(/\.exe$/i, '')}</span><strong>{capture.title || '无窗口标题'}</strong><small>{capture.ocrStatus === 'ready' ? capture.ocrText.slice(0, 90) || '未识别到文字' : capture.ocrStatus === 'failed' ? 'OCR 失败，可打开重试' : '等待识别'}</small>
     </button>)}</div>
@@ -110,7 +115,11 @@ export function JournalSummaryView({ active: visible = true, date, revision, onG
         return source ? <button key={id} onClick={() => { if (onOpenSource) onOpenSource(id); else if (id.startsWith('capture:')) setImage(id.slice(8)); else { const element = document.getElementById(`source-${id}`); const details = element?.closest('details'); if (details) details.open = true; element?.scrollIntoView({ block: 'center' }) } }}>{clock(source.at)} · {id.startsWith('capture:') ? '查看画面' : '活动依据'}</button> : null
       })}</div></li>)}</ol>
       <details className="journal-summary-sources"><summary>查看全部引用依据（{summary.sources.length} 条）</summary>{summary.sources.map(source => <article id={`source-${source.id}`} key={source.id}><strong>{clock(source.at)} · {source.app} · {source.title}</strong><pre>{source.text || '此画面尚无识别文字'}</pre></article>)}</details>
-    </> : !busy && <div className="journal-empty"><h2>从活动线索整理一天</h2><p>先积累一些记录，再生成带来源的工作日志。已有结果会保存在本机。</p></div>}
+    </> : !busy && <div className="journal-empty">
+      <svg className="journal-empty-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 4h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
+      <h2>从活动线索整理一天</h2>
+      <p>先积累一些记录，再生成带来源的工作日志。已有结果会保存在本机。</p>
+    </div>}
     {visible && image && <CaptureDetail id={image} onClose={() => setImage('')} />}
   </section>
 }

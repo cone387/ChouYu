@@ -3,7 +3,7 @@ import TaskCollectionDialog from './TaskCollectionDialog'
 import { draftReminderTimes, reminderSummary } from './taskDraftScheduling'
 import { repeatDescription } from '../../../../shared/taskScheduling'
 import TaskDateTimePicker from '../common/DateTimePicker'
-import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type RefObject } from 'react'
 import { useConfirm } from '../common/ConfirmProvider'
 import type { RemindChoiceId, TaskChecklistItem, TaskGroup, TaskPriority, TaskProject, TaskRecord, TaskSelectField } from '../../../../shared/tasks'
 import { PRIORITY_LABELS, REMIND_CHOICES, remindAtFromChoice } from '../../../../shared/tasks'
@@ -66,8 +66,13 @@ export default function TaskEditorDialog({ active = true, draft, projects, group
   const [newItemDue, setNewItemDue] = useState('')
   const [newItemRemind, setNewItemRemind] = useState<RemindChoiceId>('none')
   const itemDialogRef = useRef<HTMLDialogElement>(null)
+  const itemBackdropDown = useRef(false)
   const [draggedItem, setDraggedItem] = useState<string | null>(null)
   const [dropItem, setDropItem] = useState<{ id: string; after: boolean } | null>(null)
+  const isOutsideDialog = (event: MouseEvent<HTMLDialogElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect()
+    return event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom
+  }
   useEffect(() => { if (active && itemDialogOpen) itemDialogRef.current?.showModal() }, [active, itemDialogOpen])
   const closeItemDialog = () => { setItemDialogOpen(false); setNewItem(''); setNewItemDue(''); setNewItemRemind('none') }
   const original = useRef(JSON.stringify(draft))
@@ -158,13 +163,18 @@ export default function TaskEditorDialog({ active = true, draft, projects, group
   if (projectDialogGroup !== null) return <TaskCollectionDialog title="新建清单" nameLabel="清单名称" name={projectName}
     onNameChange={setProjectName} groups={groups} groupId={projectDialogGroup} onGroupChange={setProjectDialogGroup}
     busy={busy} error={projectError} onSubmit={createProject} onClose={() => setProjectDialogGroup(null)} />
-  return <div className="tasks-dialog-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) void requestClose() }}>
+  return <><div className="tasks-dialog-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) void requestClose() }}>
         <div ref={dialogRef} className="tasks-dialog tasks-composer" role="dialog" aria-modal="true" aria-labelledby="tasks-dialog-title" onMouseDown={event => event.stopPropagation()}>
           <header className="tasks-dialog-header">
             <h2 id="tasks-dialog-title"><TaskIcon name="task" />{draft.id ? '编辑任务' : '新建任务'}</h2>
             <button type="button" aria-label="关闭任务弹窗" disabled={busy} onClick={() => void requestClose()}>×</button>
           </header>
-          <form className="tasks-form" onSubmit={onSubmit} aria-label={draft.id ? '编辑任务' : '新建任务'}>
+          <form className="tasks-form" onSubmit={onSubmit} aria-label={draft.id ? '编辑任务' : '新建任务'} onKeyDown={event => {
+            if ((event.metaKey || event.ctrlKey) && event.key === 'Enter' && !busy && draft.title.trim() && hasSelectedProject) {
+              event.preventDefault()
+              event.currentTarget.requestSubmit()
+            }
+          }}>
         {error && <p role="alert" className="tasks-error">{error}</p>}
         {draft.source && <p className="tasks-composer-hint">来源：{draft.source.label}。{draft.id ? '可通过任务卡片回看原始内容。' : '创建后可回看来源；取消不会创建任务。'}</p>}
         <label className="tasks-composer-title">
@@ -228,9 +238,9 @@ export default function TaskEditorDialog({ active = true, draft, projects, group
             <input className="tasks-checklist-title" disabled={busy} aria-label="子项名称" maxLength={200} value={item.title}
               onChange={event => patchItem(item.id, { title: event.target.value })}
               onKeyDown={event => { if (event.key === 'Enter') event.preventDefault() }} />
-            <TaskDateTimePicker label={`子项截止时间 ${item.title}`} value={toDateTimeLocal(item.dueAt)} disabled={busy}
+            <TaskDateTimePicker label={`子项截止时间 ${item.title}`} placeholder="设截止" value={toDateTimeLocal(item.dueAt)} disabled={busy}
               onChange={value => updateItemDue(item, value)} />
-            <select className="tasks-checklist-remind" aria-label={`子项提醒 ${item.title}`} disabled={busy || item.dueAt == null} value={itemRemindChoice(item)}
+            {item.dueAt != null && <select className="tasks-checklist-remind" aria-label={`子项提醒 ${item.title}`} disabled={busy} value={itemRemindChoice(item)}
               onChange={event => {
                 if (event.target.value === '__fired__') return
                 const at = remindAtFromChoice(event.target.value as RemindChoiceId, item.dueAt ?? null)
@@ -238,12 +248,12 @@ export default function TaskEditorDialog({ active = true, draft, projects, group
               }}>
               {itemHasFiredReminder(item) && <option value="__fired__">已提醒</option>}
               {REMIND_CHOICES.map(choice => <option key={choice.id} value={choice.id}>{choice.label}</option>)}
-            </select>
+            </select>}
             <button type="button" className="tasks-checklist-delete" disabled={busy} aria-label={`删除子项 ${item.title}`} onClick={() => onChange({ ...draft, checklist: draft.checklist!.filter(value => value.id !== item.id) })}>×</button>
           </div>)}
           </div>
         </section>
-        {fields.length > 0 && <div className="tasks-composer-properties" role="group" aria-label="自定义字段">
+        {fields.length > 0 && <div className="tasks-composer-properties tasks-composer-custom-fields" role="group" aria-label="自定义字段">
           {fields.map(field => <div className="tasks-select-field" key={field.id}>
             <span>{field.name}</span>
             <TaskSelect label={`任务 ${field.name}`} value={draft.customFields[field.id] ?? ''} disabled={busy} onChange={value => onChange({ ...draft, customFields: { ...draft.customFields, [field.id]: value } })} options={[{ value: '', label: '未设置' }, ...field.options.map(option => ({ value: option.id, label: option.name }))]} />
@@ -254,15 +264,22 @@ export default function TaskEditorDialog({ active = true, draft, projects, group
           <button type="submit" disabled={busy || !draft.title.trim() || !hasSelectedProject}>{busy ? '保存中…' : draft.id ? '保存' : '创建'}</button>
         </div>
           </form>
-          {active && itemDialogOpen && <dialog ref={itemDialogRef} className="tasks-dialog tasks-subitem-dialog" aria-labelledby="tasks-subitem-title" onCancel={event => { event.preventDefault(); closeItemDialog() }} onKeyDown={event => event.stopPropagation()}>
-            <header className="tasks-dialog-header"><h2 id="tasks-subitem-title">新增子项</h2></header>
-            <form className="tasks-form" onSubmit={addItem}>
-              <label>子项名称<input aria-label="新子项名称" autoFocus required maxLength={200} value={newItem} onChange={event => setNewItem(event.target.value)} /></label>
-              <div className="tasks-select-field"><span>截止时间</span><TaskDateTimePicker label="新子项截止时间" value={newItemDue} onChange={value => { setNewItemDue(value); setNewItemRemind('none') }} /></div>
-              <label>提醒<select aria-label="新子项提醒" disabled={!newItemDue} value={newItemRemind} onChange={event => setNewItemRemind(event.target.value as RemindChoiceId)}>{REMIND_CHOICES.map(choice => <option key={choice.id} value={choice.id}>{choice.label}</option>)}</select></label>
-              <div className="tasks-form-actions"><button type="button" onClick={closeItemDialog}>取消</button><button type="submit" disabled={busy || !newItem.trim()}>保存</button></div>
-            </form>
-          </dialog>}
         </div>
       </div>
+      {active && itemDialogOpen && <dialog ref={itemDialogRef} className="tasks-dialog tasks-subitem-dialog" aria-labelledby="tasks-subitem-title"
+        onCancel={event => { event.preventDefault(); closeItemDialog() }}
+        onKeyDown={event => event.stopPropagation()}
+        onMouseDown={event => { itemBackdropDown.current = event.target === event.currentTarget && isOutsideDialog(event) }}
+        onClick={event => {
+          if (itemBackdropDown.current && event.target === event.currentTarget && isOutsideDialog(event)) closeItemDialog()
+          itemBackdropDown.current = false
+        }}>
+        <header className="tasks-dialog-header"><h2 id="tasks-subitem-title">新增子项</h2><button type="button" aria-label="关闭新增子项弹窗" onClick={closeItemDialog}>×</button></header>
+        <form className="tasks-form" onSubmit={addItem}>
+          <label>子项名称<input aria-label="新子项名称" autoFocus required maxLength={200} value={newItem} onChange={event => setNewItem(event.target.value)} /></label>
+          <div className="tasks-select-field"><span>截止时间</span><TaskDateTimePicker label="新子项截止时间" value={newItemDue} onChange={value => { setNewItemDue(value); setNewItemRemind('none') }} /></div>
+          <label>提醒<select aria-label="新子项提醒" disabled={!newItemDue} value={newItemRemind} onChange={event => setNewItemRemind(event.target.value as RemindChoiceId)}>{REMIND_CHOICES.map(choice => <option key={choice.id} value={choice.id}>{choice.label}</option>)}</select></label>
+          <div className="tasks-form-actions"><button type="button" onClick={closeItemDialog}>取消</button><button type="submit" disabled={busy || !newItem.trim()}>保存</button></div>
+        </form>
+      </dialog>}</>
 }

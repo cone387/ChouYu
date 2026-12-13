@@ -131,6 +131,11 @@ export default function TasksView({ active, focusTaskId, searchRequest, conversi
     filterDue, doneCounts, changeSeq, reload, reloadRef } = useTaskData({ selection, setSelection, query, groupMode,
     groupFieldId, customGroups, effectiveStatus, temporaryPriorities, temporaryProjects, temporaryDue, onError: setError }, active)
   const [notice, setNotice] = useState('')
+  useEffect(() => {
+    if (!notice) return
+    const timer = window.setTimeout(() => setNotice(''), 3200)
+    return () => window.clearTimeout(timer)
+  }, [notice])
   const [navConfig, setNavConfig] = useState<TaskNavConfig>(() => { try { return parseTaskNavConfig(localStorage.getItem(TASK_VIEW_CONFIG_KEY)) } catch { return defaultTaskNavConfig() } })
   const [navStorageError, setNavStorageError] = useState('')
   const nav = normalizeTaskNavConfig(navConfig, views)
@@ -517,7 +522,7 @@ export default function TasksView({ active, focusTaskId, searchRequest, conversi
           </form>
         : <>
 
-            <button type="button" className="tasks-project-select" {...(favorite ? {} : layoutOrder.handle(projectScope, project.id, projectIds))} aria-current={selection === id || undefined} onClick={() => setSelection(id)}><TaskIcon name="task" /><span className="tasks-nav-label">{project.name}</span></button>
+            <button type="button" className="tasks-project-select" {...(favorite ? {} : layoutOrder.handle(projectScope, project.id, projectIds))} aria-current={selection === id || undefined} onClick={() => setSelection(id)}><TaskIcon name={project.isDefault ? 'inbox' : 'task'} /><span className="tasks-nav-label">{project.name}</span></button>
             <details className="tasks-project-menu">
               <summary aria-label={`管理清单 ${project.name}`} title="管理清单"><TaskIcon name="more" /></summary>
               <div className="tasks-item-menu-popover">
@@ -613,6 +618,17 @@ export default function TasksView({ active, focusTaskId, searchRequest, conversi
     void persistTaskMove(id, {}, target, after, listGrouped ? groupId : undefined).catch(reason => setError(`移动失败：${String(reason)}`))
   }
 
+  const isBoardMode = selection !== 'done' && mode === 'board'
+  const canCreateDisplayGroup = (mode === 'list' && !listGrouped) || boardGroupMode === 'custom'
+  const listIsEmpty = (selection === 'done' ? doneVisible.length : sorted.length) === 0
+  const headingIcon: IconName = selection in SMART_ICONS
+    ? SMART_ICONS[selection as SmartView]
+    : selection.startsWith('view:')
+    ? 'filter'
+    : selection.startsWith('project:') && projects.find(project => project.id === selection.slice(8))?.isDefault
+    ? 'inbox'
+    : 'task'
+
   return <ChecklistDisplayContext.Provider value={{ scope: selection, expanded: preferences.value.expandChecklist }}><div className="tasks-view" ref={menusRef}>
     <aside id="tasks-sidebar" className="tasks-sidebar" aria-label="任务视图筛选" hidden={sidebarCollapsed} ref={sidebarRef}>
       <header className="tasks-sidebar-title"><span>任务</span><button ref={sidebarCollapsed ? undefined : sidebarToggleRef} type="button" className="tasks-sidebar-toggle" aria-label="收起任务侧栏" title="收起任务侧栏" aria-expanded="true" aria-controls="tasks-sidebar" onClick={toggleSidebar}><TaskIcon name="sidebar" /></button></header>
@@ -682,7 +698,7 @@ export default function TasksView({ active, focusTaskId, searchRequest, conversi
       </div>
     </aside>
 
-    <section className="tasks-main" aria-label="任务列表" data-hide-priority={hiddenFields.includes('priority') || undefined} data-hide-project={hiddenFields.includes('project') || undefined} data-hide-start={hiddenFields.includes('start') || undefined} data-hide-due={hiddenFields.includes('due') || undefined}>
+    <section className="tasks-main" aria-label="任务列表" data-view-mode={isBoardMode ? 'board' : 'list'} data-hide-priority={hiddenFields.includes('priority') || undefined} data-hide-project={hiddenFields.includes('project') || undefined} data-hide-start={hiddenFields.includes('start') || undefined} data-hide-due={hiddenFields.includes('due') || undefined}>
       {layoutOrder.storageError && <p role="status" className="tasks-notice">{layoutOrder.storageError}</p>}
       {preferences.storageError && <p role="status" className="tasks-notice">{preferences.storageError}</p>}
       {sidebarGroupError && <p role="status" className="tasks-notice">{sidebarGroupError}</p>}
@@ -690,10 +706,9 @@ export default function TasksView({ active, focusTaskId, searchRequest, conversi
       {navStorageError && <p role="status" className="tasks-notice">{navStorageError}</p>}
       {quarantineNotice && <p role="alert" className="tasks-quarantine">{quarantineNotice}</p>}
       {error && !draft && !viewDraft && !fieldsOpen && !collectionDialogOpen && <p role="alert" className="tasks-error">{error}</p>}
-      {notice && <p role="status" className="tasks-notice">{notice}<button type="button" aria-label="关闭提示" onClick={() => setNotice('')}>×</button></p>}
       <header className="tasks-page-heading">
         {sidebarCollapsed && <button ref={sidebarToggleRef} type="button" className="tasks-sidebar-toggle" aria-label="展开任务侧栏" title="展开任务侧栏" aria-expanded="false" aria-controls="tasks-sidebar" onClick={toggleSidebar}><TaskIcon name="sidebar" /></button>}
-        <span className="tasks-heading-icon"><TaskIcon name="task" /></span><h1>{periodOptions ? <span className="tasks-period-switch" role="group" aria-label="任务时间范围">
+        <span className="tasks-heading-icon"><TaskIcon name={headingIcon} /></span><h1>{periodOptions ? <span className="tasks-period-switch" role="group" aria-label="任务时间范围">
           {periodOptions.map(period => <button key={period.id} type="button" data-task-period={period.id} aria-pressed={selection === period.id} onClick={() => setSelection(period.id)}>{period.label}</button>)}
         </span> : selectionTitle}</h1>
         <details className="tasks-tool-menu tasks-heading-menu">
@@ -716,21 +731,21 @@ export default function TasksView({ active, focusTaskId, searchRequest, conversi
         <div className="tasks-toolbar-group">
           <div className="tasks-create-split">
             <button type="button" className="tasks-create" onClick={startCreate}><TaskIcon name="plus" />新建任务</button>
-            <details className="tasks-tool-menu tasks-create-options">
+            {canCreateDisplayGroup && <details className="tasks-tool-menu tasks-create-options">
               <summary aria-label="新建任务选项" title="新建任务选项"><TaskIcon name="chevron" /></summary>
               <div className="tasks-item-menu-popover">
                 <button type="button" onClick={startCreate}><TaskIcon name="task" />新建任务</button>
-                {((mode === 'list' && !listGrouped) || boardGroupMode === 'custom') && <button type="button" onClick={startDisplayGroup}><TaskIcon name="group" />新建分组</button>}
+                <button type="button" onClick={startDisplayGroup}><TaskIcon name="group" />新建分组</button>
               </div>
-            </details>
+            </details>}
           </div>
           {selection !== 'done' && <details className="tasks-tool-menu">
             <summary aria-label="任务完成状态" title={`状态：${effectiveStatus === 'open' ? '未完成' : effectiveStatus === 'done' ? '已完成' : '全部任务'}`} data-active={effectiveStatus !== 'open' || undefined}><TaskIcon name="done" /><span>{effectiveStatus === 'open' ? '未完成' : effectiveStatus === 'done' ? '已完成' : '全部任务'}</span></summary>
             <div className="tasks-item-menu-popover tasks-tool-popover">{(['open', 'done', 'all'] as const).map(status => <button type="button" key={status} aria-current={effectiveStatus === status || undefined} onClick={() => setStatusFilter(status)}>{status === 'open' ? '未完成' : status === 'done' ? '已完成' : '全部任务'}</button>)}</div>
           </details>}
-          <details className="tasks-tool-menu">
+          <details className="tasks-tool-menu tasks-filter-menu">
             <summary aria-label="筛选任务" title="筛选任务" data-active={filterCount > 0 || undefined}><TaskIcon name="filter" /><span>筛选</span>{filterCount > 0 && <span className="tasks-tool-badge">{filterCount}</span>}</summary>
-            <div className="tasks-item-menu-popover tasks-tool-popover" role="group" aria-label="筛选优先级">
+            <div className="tasks-item-menu-popover tasks-tool-popover tasks-filter-popover" role="group" aria-label="筛选优先级">
               <p className="tasks-tool-title">筛选 · 同时满足以下条件</p><p className="tasks-tool-title">优先级（可多选）</p>
               {(['high', 'medium', 'low'] as TaskPriority[]).map(priority => (
                 <label key={priority} className="tasks-view-check">
@@ -799,13 +814,13 @@ export default function TasksView({ active, focusTaskId, searchRequest, conversi
       </div>
 
       {query && <div className="tasks-search-context">搜索结果：{query}<button type="button" aria-label="清除任务搜索条件" onClick={() => setQuery('')}>清除</button></div>}
-      {(selection === 'done' ? doneVisible.length : sorted.length) === 0 && (mode === 'list' || selection === 'done') && !draft && hasLoaded && <div className="tasks-empty">
+      {listIsEmpty && !isBoardMode && !draft && hasLoaded && <div className="tasks-empty">
         <span className="tasks-empty-icon"><TaskIcon name={selection === 'unplanned' ? 'unplanned' : 'task'} /></span>
         {filterCount > 0
-          ? <><h2>当前条件下没有匹配的任务</h2><p>{query.trim() ? '可以调整筛选条件或搜索关键词。' : '可以在工具栏中调整筛选条件。'}</p></>
+          ? <><h2>当前条件下没有匹配的任务</h2><p>{query.trim() ? '可以调整筛选条件或搜索关键词。' : '可以在工具栏中调整筛选条件。'}</p><div className="tasks-empty-actions"><button type="button" className="tasks-empty-action" disabled={viewFilterSaving} onClick={clearCurrentFilters}>清除筛选</button>{query.trim() && <button type="button" className="tasks-empty-action" onClick={() => setQuery('')}>清空搜索</button>}</div></>
           : effectiveStatus === 'done'
-          ? <><h2>{query.trim() ? '没有匹配的已完成任务' : '还没有已完成的任务'}</h2><p>{query.trim() ? '试试其他关键词，或清空搜索。' : '完成的任务会保留在这里，可随时恢复。'}</p></>
-          : <><h2>{query.trim() ? '没有匹配的任务' : periodOptions ? `${selectionTitle}没有匹配的任务` : selection === 'unplanned' ? '没有待规划的任务' : selection.startsWith('project:') ? '这个清单还没有任务' : selection.startsWith('view:') ? '这个视图还没有匹配的任务' : '这里没有待办任务'}</h2><p>{query.trim() ? '试试其他关键词，或清空搜索。' : selection === 'unplanned' ? '未设置开始时间和截止时间的任务会显示在这里。' : '点击「新建任务」，记录下一件要做的事。'}</p></>}
+          ? <><h2>{query.trim() ? '没有匹配的已完成任务' : '还没有已完成的任务'}</h2><p>{query.trim() ? '试试其他关键词，或清空搜索。' : '完成的任务会保留在这里，可随时恢复。'}</p>{query.trim() && <div className="tasks-empty-actions"><button type="button" className="tasks-empty-action" onClick={() => setQuery('')}>清空搜索</button></div>}</>
+          : <><h2>{query.trim() ? '没有匹配的任务' : periodOptions ? `${selectionTitle}没有匹配的任务` : selection === 'unplanned' ? '没有待规划的任务' : selection.startsWith('project:') ? '这个清单还没有任务' : selection.startsWith('view:') ? '这个视图还没有匹配的任务' : '这里没有待办任务'}</h2><p>{query.trim() ? '试试其他关键词，或清空搜索。' : selection === 'unplanned' ? '未设置开始时间和截止时间的任务会显示在这里。' : '点击「新建任务」，记录下一件要做的事。'}</p><div className="tasks-empty-actions">{query.trim() ? <button type="button" className="tasks-empty-action" onClick={() => setQuery('')}>清空搜索</button> : <button type="button" className="tasks-empty-action tasks-empty-action-primary" onClick={startCreate}><TaskIcon name="plus" />新建任务</button>}</div></>}
       </div>}
 
       {collectionDialogOpen && <TaskCollectionDialog
@@ -864,8 +879,8 @@ export default function TasksView({ active, focusTaskId, searchRequest, conversi
             </fieldset>
             <p className="tasks-tool-title">筛选和排序在视图工具栏中调整，会自动保存到当前视图。</p>
             <div className="tasks-form-actions">
-              <button type="submit" disabled={busy}>{viewDraft.id ? '保存' : '创建'}</button>
               <button type="button" onClick={() => setViewDraft(null)}>取消</button>
+              <button type="submit" disabled={busy}>{viewDraft.id ? '保存' : '创建'}</button>
             </div>
           </form>
         </div>
@@ -892,7 +907,7 @@ export default function TasksView({ active, focusTaskId, searchRequest, conversi
       {(mode === 'board' || listGrouped) && boardGroupMode === 'week' && <p className="tasks-view-description">跨天任务单独展示；单日任务可拖到其他日期改期，跨天任务请编辑起止时间。</p>}
       {(mode === 'board' || listGrouped) && (boardGroupMode === 'overdue' || boardGroupMode === 'completed') && <p className="tasks-view-description">分组由实际日期自动计算，可在组内拖动排序。</p>}
       {displayGroupDraft && <TaskDisplayGroupDialog key={displayGroupDraft.id} initialName={displayGroupDraft.name} editing={Boolean(displayGroupDraft.id)} onSave={saveDisplayGroup} onCancel={() => setDisplayGroupDraft(null)} />}
-      {!hasLoaded ? <p className="tasks-initial-loading" role="status">正在加载任务…</p> : selection !== 'done' && mode === 'board'
+      {!hasLoaded ? <p className="tasks-initial-loading" role="status">正在加载任务…</p> : isBoardMode
         ? <TasksBoard renderOverdueCount={renderOverdueCount} active={active} weekPeriod={weekPeriod} orderScope={selection} tasks={listTasks} projects={groupingProjects} fields={displayFields} sortMode={sortMode} doneCounts={doneCounts} groupingFields={fields} customGroups={customGroups} renderGroupActions={renderDisplayGroupActions} onRenameGroup={renameDisplayGroup} onNewGroup={startDisplayGroup} savedOrder={layoutOrder.orders[columnOrderScope] ?? []} onOrder={keys => layoutOrder.save(columnOrderScope, keys)} hideNote={hiddenFields.includes('note')} groupMode={boardGroupMode} groupFieldId={groupFieldId}
             onOpenProject={openProject}
             onSource={setSourcePreview}
@@ -902,8 +917,9 @@ export default function TasksView({ active, focusTaskId, searchRequest, conversi
             onReopen={reopen}
             onCreate={(patch, groupId) => { setError(''); setDraft({ ...createDraft(patch), displayGroupId: boardGroupMode === 'custom' ? groupId : '' }) }}
             onEditField={editField} onMove={persistTaskMove} />
-        : <TaskList model={{ renderOverdueCount, listGrouped, listColumns, listTasks, selection, columnOrderScope, columnIds, layoutOrder, boardGroupMode, groupFieldId, collapsedGroups, setCollapsedGroups, focusTaskId, taskRefs, actionPending, complete, reopen, remove, hiddenFields, projects, displayFields, editField, openProject, setSourcePreview, canMoveToColumn, canReorderListTask, moveListTask, taskGroupKey, renameDisplayGroup, renderDisplayGroupActions, onEdit: task => setDraft(draftFromTask(task)) }} />}
+        : (!listIsEmpty || (listGrouped && boardGroupMode === 'custom' && customGroups.length > 0 && draft !== null)) && <TaskList model={{ renderOverdueCount, listGrouped, listColumns, listTasks, selection, columnOrderScope, columnIds, layoutOrder, boardGroupMode, groupFieldId, collapsedGroups, setCollapsedGroups, focusTaskId, taskRefs, actionPending, complete, reopen, remove, hiddenFields, projects, displayFields, editField, openProject, setSourcePreview, canMoveToColumn, canReorderListTask, moveListTask, taskGroupKey, renameDisplayGroup, renderDisplayGroupActions, onEdit: task => setDraft(draftFromTask(task)) }} />}
       {effectiveStatus !== 'open' && doneTasks.length < matchedDone && <button className="tasks-load-more" type="button" disabled={loading} onClick={() => setDoneLimit(limit => limit + 50)}>加载更多（已加载 {doneTasks.length} / {matchedDone}）</button>}
     </section>
+    {notice && <p role="status" className="tasks-toast">{notice}<button type="button" aria-label="关闭提示" onClick={() => setNotice('')}>×</button></p>}
   </div></ChecklistDisplayContext.Provider>
 }

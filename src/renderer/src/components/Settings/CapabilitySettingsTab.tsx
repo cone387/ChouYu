@@ -61,17 +61,17 @@ export default function CapabilitySettingsTab({ active = true, config, onSave, o
       {error && <div className="capability-error" role="alert">{error}</div>}
       {!loading && GROUPS.map((group) => {
         const items = capabilities.filter((capability) => capability.kind === group.kind)
-        return <section className="capability-group" key={group.kind}>
-          <div className="capability-group-heading"><div><strong>{group.title}</strong><span>{group.description}</span></div><button type="button" onClick={() => onNavigate('memory')}>在记忆中心配置</button></div>
+        return <section className="capability-group" key={group.kind} id={`settings-capabilities-${group.kind}`}>
+          <div className="capability-group-heading"><div><strong>{group.title}</strong><span>{group.description}</span></div><button type="button" className="app-button" onClick={() => onNavigate('memory')}>在记忆中心配置</button></div>
           <div className="capability-list">
-            {group.kind === 'embedding' && <article className={`capability-card${config.embeddingEnabled ? ' active' : ''}`}>
-              <div className="capability-card-main"><span className="capability-state">{config.embeddingEnabled ? '已启用' : '未启用'}</span><strong>关键词检索</strong><p>不调用向量服务，记忆内容留在本机。</p></div><div className="capability-badges"><span className="local">完全本地</span><span>不发送数据</span></div>
+            {group.kind === 'embedding' && <article className={`capability-card${!config.embeddingEnabled ? ' active' : ''}`}>
+              <div className="capability-card-main"><span className={`capability-state${!config.embeddingEnabled ? ' on' : ''}`}>{!config.embeddingEnabled ? '已启用' : '未启用'}</span><strong>关键词检索</strong><p>不调用向量服务，记忆内容留在本机。</p></div><div className="capability-badges"><span className="local">完全本地</span><span>不发送数据</span></div>
             </article>}
             {items.map((capability) => {
               const isPrimaryActive = capability.kind === 'memory-engine' && capability.active
               return <article key={capability.id} className={`capability-card${isPrimaryActive ? ' active' : ''}`}>
               <div className="capability-card-main"><span className={`capability-state${isPrimaryActive ? ' on' : ''}`}>{capabilityState(capability)}</span><strong>{capability.name}</strong><p>{capability.description}</p></div>
-              <div className="capability-card-side"><div className="capability-badges"><span className={capability.networkAccess ? 'network' : 'local'}>{capability.networkAccess ? '需要网络' : '完全本地'}</span><span>{capability.sendsMemoryData ? '会发送记忆数据' : '不发送数据'}</span></div><button type="button" className={isPrimaryActive ? 'selected' : ''} onClick={() => { selectCapability(capability) }} disabled={isPrimaryActive}>{isPrimaryActive ? '当前使用' : '选择此能力'}</button></div>
+              <div className="capability-card-side"><div className="capability-badges"><span className={capability.networkAccess ? 'network' : 'local'}>{capability.networkAccess ? '需要网络' : '完全本地'}</span><span>{capability.sendsMemoryData ? '会发送记忆数据' : '不发送数据'}</span></div><button type="button" className={`app-button${isPrimaryActive ? ' selected' : ' app-button-primary'}`} onClick={() => { selectCapability(capability) }} disabled={isPrimaryActive}>{isPrimaryActive ? '当前使用' : '选择此能力'}</button></div>
             </article>
             })}
           </div>

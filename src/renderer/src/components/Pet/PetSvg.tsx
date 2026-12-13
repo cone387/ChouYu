@@ -8,15 +8,15 @@ export default function PetSvg({ state }: PetSvgProps) {
   const getMouth = () => {
     switch (state) {
       case 'thinking':
-        return <path d="M 32 52 Q 36 50 40 52 Q 44 50 48 52" stroke="#2d2d2d" fill="none" strokeWidth="2" strokeLinecap="round" />
+        return <path d="M 32 52 Q 36 50 40 52 Q 44 50 48 52" stroke="var(--on-accent)" fill="none" strokeWidth="2.2" strokeLinecap="round" />
       case 'talking':
-        return <ellipse cx="40" cy="53" rx="4" ry="3" fill="#2d2d2d" />
+        return <ellipse cx="40" cy="53" rx="4.2" ry="3.2" fill="var(--on-accent)" />
       case 'sleeping':
-        return <path d="M 36 52 Q 40 54 44 52" stroke="#2d2d2d" fill="none" strokeWidth="1.5" strokeLinecap="round" />
+        return <path d="M 36 52 Q 40 54.5 44 52" stroke="var(--on-accent)" fill="none" strokeWidth="1.8" strokeLinecap="round" />
       case 'happy':
-        return <path d="M 30 50 Q 40 60 50 50" stroke="#2d2d2d" fill="none" strokeWidth="2" strokeLinecap="round" />
+        return <path d="M 30 50 Q 40 60 50 50" stroke="var(--on-accent)" fill="none" strokeWidth="2.2" strokeLinecap="round" />
       default:
-        return <path d="M 32 52 Q 40 58 48 52" stroke="#2d2d2d" fill="none" strokeWidth="2" strokeLinecap="round" />
+        return <path d="M 32 52 Q 40 58 48 52" stroke="var(--on-accent)" fill="none" strokeWidth="2.2" strokeLinecap="round" />
     }
   }
 
@@ -25,24 +25,26 @@ export default function PetSvg({ state }: PetSvgProps) {
       case 'sleeping':
         return (
           <>
-            <path d="M 26 38 L 34 38" stroke="#2d2d2d" strokeWidth="2" strokeLinecap="round" />
-            <path d="M 46 38 L 54 38" stroke="#2d2d2d" strokeWidth="2" strokeLinecap="round" />
+            <path d="M 25 38 Q 30 41 35 38" stroke="var(--on-accent)" strokeWidth="2.2" strokeLinecap="round" fill="none" />
+            <path d="M 45 38 Q 50 41 55 38" stroke="var(--on-accent)" strokeWidth="2.2" strokeLinecap="round" fill="none" />
           </>
         )
       case 'happy':
         return (
           <>
-            <path d="M 26 38 Q 30 34 34 38" stroke="#2d2d2d" strokeWidth="2" strokeLinecap="round" fill="none" />
-            <path d="M 46 38 Q 50 34 54 38" stroke="#2d2d2d" strokeWidth="2" strokeLinecap="round" fill="none" />
+            <path d="M 25 39 Q 30 33 35 39" stroke="var(--on-accent)" strokeWidth="2.2" strokeLinecap="round" fill="none" />
+            <path d="M 45 39 Q 50 33 55 39" stroke="var(--on-accent)" strokeWidth="2.2" strokeLinecap="round" fill="none" />
           </>
         )
       default:
         return (
           <>
-            <ellipse cx="30" cy="38" rx="4" ry="5" fill="white" />
-            <ellipse cx="50" cy="38" rx="4" ry="5" fill="white" />
-            <circle className="eye-pupil" cx="30" cy="39" r="2.5" fill="#2d2d2d" />
-            <circle className="eye-pupil" cx="50" cy="39" r="2.5" fill="#2d2d2d" />
+            <ellipse cx="30" cy="38" rx="4.2" ry="5.2" fill="#ffffff" stroke="color-mix(in srgb, var(--on-accent) 26%, rgba(0, 0, 0, 0.24))" strokeWidth="1" />
+            <ellipse cx="50" cy="38" rx="4.2" ry="5.2" fill="#ffffff" stroke="color-mix(in srgb, var(--on-accent) 26%, rgba(0, 0, 0, 0.24))" strokeWidth="1" />
+            <circle className="eye-pupil" cx="30" cy="39" r="2.4" fill="#1e1e24" />
+            <circle className="eye-pupil" cx="50" cy="39" r="2.4" fill="#1e1e24" />
+            <circle cx="31" cy="37.6" r="0.85" fill="#ffffff" />
+            <circle cx="51" cy="37.6" r="0.85" fill="#ffffff" />
           </>
         )
     }
@@ -51,12 +53,17 @@ export default function PetSvg({ state }: PetSvgProps) {
   return (
     <svg width="80" height="80" viewBox="0 0 80 80" className="pet-svg">
       <circle cx="40" cy="44" r="28" fill="var(--accent)" />
+      <circle cx="40" cy="44" r="27.25" fill="none" stroke="color-mix(in srgb, var(--on-accent) 16%, transparent)" strokeWidth="1.5" />
+      <ellipse cx="33" cy="27" rx="9" ry="4.5" fill="color-mix(in srgb, var(--on-accent) 10%, transparent)" transform="rotate(-18 33 27)" />
       {getEyes()}
       {getMouth()}
-      <circle cx="24" cy="48" r="4" fill="rgba(255,100,100,0.3)" />
-      <circle cx="56" cy="48" r="4" fill="rgba(255,100,100,0.3)" />
+      <circle cx="23.5" cy="47.5" r="4" fill="rgba(255, 118, 134, 0.36)" />
+      <circle cx="56.5" cy="47.5" r="4" fill="rgba(255, 118, 134, 0.36)" />
       {state === 'sleeping' && (
-        <text x="58" y="24" className="zzz-text" fontSize="12" fill="#666">Z</text>
+        <g className="zzz-text" aria-hidden="true">
+          <text x="53" y="25" fontSize="12" fontWeight="700" fill="var(--text-primary)" stroke="var(--bg-panel)" strokeWidth="2.5" paintOrder="stroke">z</text>
+          <text x="61" y="17" fontSize="13" fontWeight="700" fill="var(--text-primary)" stroke="var(--bg-panel)" strokeWidth="2.5" paintOrder="stroke">Z</text>
+        </g>
       )}
     </svg>
   )

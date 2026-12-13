@@ -16,29 +16,34 @@ export function TimeChart({ points, unit, label, bars = false, format = number, 
     if (root.current) observer.observe(root.current)
     return () => observer.disconnect()
   }, [])
-  const plotWidth = Math.max(1, width - 54)
+  const left = 48
+  const plotWidth = Math.max(1, width - left - 12)
   const values = points.filter(point => point.value !== null)
   const maximum = Math.max(1, ...values.map(point => point.value!))
   const max = maximum <= 5 ? Math.ceil(maximum) : Math.ceil(maximum / 5) * 5
-  const x = (index: number) => 42 + (index + .5) * plotWidth / points.length
+  const x = (index: number) => left + (index + .5) * plotWidth / points.length
   const y = (value: number) => 160 - value / max * 130
   const segments: string[][] = [[]]
   points.forEach((point, index) => { if (point.value === null) segments.push([]); else segments.at(-1)!.push(`${x(index)},${y(point.value)}`) })
-  const pick = points.find(point => point.id === selected)
+  const selectedIndex = points.findIndex(point => point.id === selected)
+  const pick = selectedIndex >= 0 ? points[selectedIndex] : undefined
   const describe = (point: ChartValue) => point.value === null ? point.note || missingLabel : `${format(point.value)} ${unit}${point.note ? `（${point.note}）` : ''}`
   return <div ref={root} className={`dashboard-time-chart${bars ? ' dashboard-time-bars' : ''}`}>
-    <svg viewBox={`0 0 ${width} 190`} role="group" aria-label={`${label}，单位${unit}，下方可查看数据表`}>
-      {[0, .5, 1].map(ratio => <g key={ratio}><line x1="42" x2={width - 12} y1={y(max * ratio)} y2={y(max * ratio)} className="dashboard-gridline" /><text x="34" y={y(max * ratio) + 4} textAnchor="end">{axisFormat(max * ratio)}</text></g>)}
+    <svg viewBox={`0 0 ${width} 190`} role="group" aria-label={`${label}，单位${unit}，下方可查看数据表`} data-has-selection={selected ? 'true' : undefined}
+      onMouseLeave={() => setSelected(undefined)}
+      onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setSelected(undefined) }}>
+      {[0, .5, 1].map(ratio => <g key={ratio}><line x1={left} x2={width - 12} y1={y(max * ratio)} y2={y(max * ratio)} className="dashboard-gridline" /><text x={left - 6} y={y(max * ratio) + 4} textAnchor="end">{axisFormat(max * ratio)}</text></g>)}
       {!bars && segments.filter(segment => segment.length).map((segment, index) => <g key={index}>
         <polygon points={`${segment[0].split(',')[0]},160 ${segment.join(' ')} ${segment.at(-1)!.split(',')[0]},160`} className="dashboard-area" />
         <polyline points={segment.join(' ')} className="dashboard-line" />
       </g>)}
+      {!bars && selectedIndex >= 0 && <line x1={x(selectedIndex)} x2={x(selectedIndex)} y1="20" y2="160" className="dashboard-crosshair" />}
       {points.map((point, index) => <g key={point.id} tabIndex={0} role="img" aria-label={`${point.id}：${describe(point)}`} onFocus={() => setSelected(point.id)} onMouseEnter={() => setSelected(point.id)}>
         <rect x={x(index) - plotWidth / 2 / points.length} y="20" width={plotWidth / points.length} height="144" fill="transparent" />
         {point.value === null ? <text x={x(index)} y="154" textAnchor="middle">?</text> : bars
-          ? <rect x={x(index) - plotWidth * .32 / points.length} y={y(point.value)} width={plotWidth * .64 / points.length} height={160 - y(point.value)} rx="2" className="dashboard-column" />
-          : <circle cx={x(index)} cy={y(point.value)} r={selected === point.id ? 4 : 2.5} className="dashboard-point" />}
-        {(index % Math.max(1, Math.ceil(points.length / Math.max(2, Math.floor(plotWidth / 42)))) === 0) && <text x={x(index)} y="182" textAnchor="middle">{point.label}</text>}
+          ? <rect x={x(index) - plotWidth * .32 / points.length} y={y(point.value)} width={plotWidth * .64 / points.length} height={160 - y(point.value)} rx="2" className={`dashboard-column${selected === point.id ? ' is-selected' : ''}`} />
+          : <circle cx={x(index)} cy={y(point.value)} r={selected === point.id ? 4.5 : 2.5} className={`dashboard-point${selected === point.id ? ' is-selected' : ''}`} />}
+        {(index % Math.max(1, Math.ceil(points.length / Math.max(2, Math.floor(plotWidth / 48)))) === 0) && <text x={x(index)} y="182" textAnchor="middle">{point.label}</text>}
         <title>{point.id}：{describe(point)}</title>
       </g>)}
     </svg>
@@ -65,5 +70,5 @@ export function HorizontalBars({ items, unit, onSelect, format = number, limit =
   return <><div className="dashboard-bars">{items.slice(0, limit).map((item, index) => onSelect
     ? <button key={item.id} data-chart-id={item.id} type="button" className="dashboard-bar" onClick={() => onSelect(item.id)}>{row(item, index)}</button>
     : <div key={item.id} className="dashboard-bar">{row(item, index)}</div>)}</div>
-    {items.length > limit && <details className="dashboard-data-table"><summary>查看全部（{items.length}）</summary><table><thead><tr><th>名称</th><th>{unit}</th></tr></thead><tbody>{items.map(item => <tr key={item.id}><td>{onSelect ? <button type="button" onClick={() => onSelect(item.id)}>{item.label}</button> : item.label}</td><td>{item.value === null ? '未记录' : format(item.value)}{item.note}</td></tr>)}</tbody></table></details>}</>
+    {items.length > limit && <details className="dashboard-data-table"><summary>查看全部（{items.length}）</summary><table><thead><tr><th>名称</th><th>{unit}</th></tr></thead><tbody>{items.map(item => <tr key={item.id}><td>{onSelect ? <button type="button" onClick={() => onSelect(item.id)}>{item.label}</button> : item.label}</td><td>{item.value === null ? '未记录' : format(item.value)}{item.note ? `（${item.note}）` : ''}</td></tr>)}</tbody></table></details>}</>
 }

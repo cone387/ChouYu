@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { KeyboardEvent, PointerEvent, RefObject } from 'react'
 
 const HEIGHT_KEY = 'composer-height'
-const MIN_HEIGHT = 92
+const MIN_HEIGHT = 58
 
 export function useComposerResize(textareaRef: RefObject<HTMLTextAreaElement>, value: string, active = true) {
   const [height, setHeight] = useState<number | null>(null)
@@ -29,7 +29,7 @@ export function useComposerResize(textareaRef: RefObject<HTMLTextAreaElement>, v
     const measure = () => {
       if (!panel.clientHeight) return
       // Reserve the toolbar, attachments, other notices and some message history.
-      const siblings = Array.from(panel.children).filter((el) => el !== area && !el.classList.contains('message-area'))
+      const siblings = Array.from(panel.children).filter((el) => el !== area && !el.classList.contains('message-area') && !el.classList.contains('message-stage'))
       const occupied = siblings.reduce((sum, el) => sum + el.getBoundingClientRect().height, 0)
       const overhead = area.getBoundingClientRect().height - textarea.getBoundingClientRect().height
       setMaximum(Math.max(MIN_HEIGHT, Math.floor(panel.clientHeight - occupied - overhead - 96)))

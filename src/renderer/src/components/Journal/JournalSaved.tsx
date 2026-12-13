@@ -100,7 +100,11 @@ export function JournalSaved({ active: visible = true, focusId = '' }: { active?
     </section>
     <div className="journal-saved-filters"><label>显示<select value={filter} onChange={event => setFilter(event.target.value)}><option value="open">待继续</option><option value="bookmark">书签</option><option value="done">已完成</option><option value="all">全部收藏</option></select></label><label>搜索收藏<input value={query} maxLength={200} onChange={event => setQuery(event.target.value)} placeholder="事项或备注" /></label></div>
     {error && <p className="journal-error" role="alert">{error}<button onClick={() => setRevision(value => value + 1)}>重试加载</button></p>}
-    {loading ? <p role="status">正在读取收藏…</p> : !shown.length ? <div className="journal-empty"><h3>{items.length ? '没有符合筛选的收藏' : '留下一个下次继续的位置'}</h3><p>{items.length ? '试试其他筛选或搜索词。' : '打开活动事项，添加接续卡；选好画面后，也可以保存书签。'}</p></div> :
+    {loading ? <div className="journal-skeleton-group" role="status" aria-label="正在读取收藏"><i /><i /></div> : !shown.length ? <div className="journal-empty">
+      <svg className="journal-empty-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 4h12v17l-6-4-6 4V4z"/></svg>
+      <h3>{items.length ? '没有符合筛选的收藏' : '留下一个下次继续的位置'}</h3>
+      <p>{items.length ? '试试其他筛选或搜索词。' : '打开活动事项，添加接续卡；选好画面后，也可以保存书签。'}</p>
+    </div> :
       <div className="journal-list-scroll" tabIndex={0} aria-label="收藏列表">{shown.map(item => <article className="journal-saved-card" key={item.id}>
         <div className="journal-saved-heading"><span>{item.kind === 'continuation' ? '接续卡' : '画面书签'}{item.pinned ? ' · 已固定' : ''}{item.completed ? ' · 已完成' : ''}</span><time>{new Date(item.createdAt).toLocaleDateString()}</time></div>
         <h3>{item.title}</h3>{item.task.text && <p>{item.task.text}</p>}

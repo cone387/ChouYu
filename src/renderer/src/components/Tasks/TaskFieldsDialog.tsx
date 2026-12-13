@@ -72,12 +72,12 @@ export default function TaskFieldsDialog({ fields, busy, error, onSave, onDelete
               <button type="button" disabled={busy || row.options.length >= 30} onClick={() => setRows(rows.map(item => item.id === row.id ? { ...item, options: [...item.options, { id: `new:${crypto.randomUUID()}`, name: '' }] } : item))}>添加选项 +</button>
             </div>
             <div className="tasks-form-actions">
-              <button type="submit" disabled={busy || !row.name.trim()}>{busy ? '保存中…' : '保存'}</button>
               <button type="button" className="tasks-item-menu-danger" disabled={busy}
                 onClick={async () => {
                   const target = fields.find(field => field.id === row.id)
                   if (target && await confirm({ title: '删除字段', message: `删除字段「${row.name}」？任务上的对应值会被清除。` })) onDelete(target)
                 }}>删除</button>
+              <button type="submit" disabled={busy || !row.name.trim()}>{busy ? '保存中…' : '保存'}</button>
             </div>
           </form>
         ))}
@@ -95,8 +95,8 @@ export default function TaskFieldsDialog({ fields, busy, error, onSave, onDelete
                 onChange={event => setCreating({ ...creating, options: event.target.value })} />
             </label>
             <div className="tasks-form-actions">
-              <button type="submit" disabled={busy || !creating.name.trim()}>{busy ? '创建中…' : '创建'}</button>
               <button type="button" onClick={() => setCreating(null)}>取消</button>
+              <button type="submit" disabled={busy || !creating.name.trim()}>{busy ? '创建中…' : '创建'}</button>
             </div>
           </form>}
       </div>

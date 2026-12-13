@@ -20,7 +20,7 @@ export default function ContactPortfolio({ characterId, onOpen, initialRef, init
   const root = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
     const element = root.current, header = element?.closest('.contacts-detail')?.querySelector<HTMLElement>('.contacts-detail-topbar')
-    if (!element || !header || !opened || !active) return
+    if (!element || !header || getComputedStyle(header).position !== 'sticky' || !opened || !active) return
     const update = () => element.style.setProperty('--portfolio-sticky-offset', `${Math.max(0, header.offsetHeight + (parseFloat(getComputedStyle(header).top) || 0))}px`)
     const observer = new ResizeObserver(update); observer.observe(header); update()
     return () => { observer.disconnect(); element.style.removeProperty('--portfolio-sticky-offset') }

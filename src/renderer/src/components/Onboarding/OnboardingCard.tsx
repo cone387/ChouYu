@@ -8,8 +8,9 @@ export default function OnboardingCard({ onConfigure }: OnboardingCardProps) {
   return (
     <section className="onboarding-card" aria-labelledby="onboarding-title">
       <div className="onboarding-mark" aria-hidden="true">
-        <svg width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M8 12h16v13H8zM11 12V8a5 5 0 0110 0v4M12 18h8M16 15v6"/>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M10 13a5 5 0 0 0 7.07 0l2.12-2.12a5 5 0 0 0-7.07-7.07L10.9 5.03"/>
+          <path d="M14 11a5 5 0 0 0-7.07 0L4.81 13.12a5 5 0 1 0 7.07 7.07L13.1 19"/>
         </svg>
       </div>
       <div className="onboarding-copy">

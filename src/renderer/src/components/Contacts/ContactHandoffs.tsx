@@ -6,7 +6,7 @@ import type { HandoffState } from '../../../../shared/contact-handoffs'
 import ContactRevisionDialog from './ContactRevisionDialog'
 import { navigateContact } from './contactNavigation'
 export default function ContactHandoffs({ owner, topicId, getCitation, active = true }: { active?: boolean; owner: string; topicId: string; getCitation(): Promise<ContentCitation> }) {
-  const [states, setStates] = useState<HandoffState[]>([]), [names, setNames] = useState<Record<string, string>>({}), [error, setError] = useState('')
+  const [states, setStates] = useState<HandoffState[]>([]), [names, setNames] = useState<Record<string, string>>({}), [error, setError] = useState(''), [notice, setNotice] = useState('')
   const [revision, setRevision] = useState<{ topic: AgentTopic; source: ContentCitation; review: ContentCitation; handoffId: string } | null>(null), alive = useRef(true)
   useEffect(() => {
     if (!active) return
@@ -21,19 +21,20 @@ export default function ContactHandoffs({ owner, topicId, getCitation, active = 
     return () => { alive.current = false; epoch++; off() }
   }, [owner, topicId, active])
   const returnReview = async (state: HandoffState) => {
+    setError(''); setNotice('')
     try {
       const review = await getCitation(), overview = await window.electronAPI.agents.get(state.handoff.source.characterId), topic = overview.topics.find(t => t.id === state.handoff.source.topicId)
       if (!topic) throw new Error('原任务已移除。')
       if (alive.current) setRevision({ topic, source: { ref: { ...state.handoff.source, version: state.reviewedVersion ?? state.handoff.source.version } }, review, handoffId: state.handoff.id })
     } catch (reason) { if (alive.current) setError(String(reason)) }
   }
-  const navigate = (fn: () => Promise<void>) => { void fn().catch(reason => { if (alive.current) setError(String(reason)) }) }
-  if (!states.length && !error) return null
-  return <section className="contact-handoffs"><h4>评审交接</h4>{error && <p role="alert">{error}</p>}{states.map(state => <article key={state.handoff.id} data-handoff-record={state.handoff.id}>
+  const navigate = (fn: () => Promise<void>) => { setError(''); setNotice(''); void fn().catch(reason => { if (alive.current) setError(String(reason)) }) }
+  if (!states.length && !error && !notice) return null
+  return <section className="contact-handoffs"><h4>评审交接</h4>{error && <p role="alert" className="agent-error">{error}</p>}{notice && <p role="status" className="agent-caption">{notice}</p>}{states.map(state => <article key={state.handoff.id} data-handoff-record={state.handoff.id}>
     <p title={state.state?.description}>{names[state.handoff.source.characterId] || '原作者'} → {names[state.handoff.recipientId] || '接收者'} · {state.state?.label || TOPIC_STATUS[state.status as keyof typeof TOPIC_STATUS] || state.status}</p>
     <p className="agent-caption">{state.reviewedVersion ? `已评审原文第 ${state.reviewedVersion} 版` : `交接原文第 ${state.handoff.source.version} 版，尚未完成评审`}{state.latestVersion > (state.reviewedVersion ?? state.handoff.source.version) ? ` · 原文已有第 ${state.latestVersion} 版，尚未评审` : ''}{state.handoff.continuous ? ' · 持续跟进正文变化' : ' · 仅本次交接'}</p>
     <div className="agent-actions"><button type="button" onClick={() => navigate(() => navigateContact({ kind: 'delivery', ref: state.handoff.source }))}>交接原文</button><button type="button" onClick={() => navigate(() => navigateContact({ kind: 'task', characterId: state.handoff.recipientId, topicId: state.handoff.topicId }))}>评审任务</button>{owner === state.handoff.recipientId && <button type="button" data-return-review onMouseDown={e => e.preventDefault()} onClick={() => void returnReview(state)}>将所选意见交回作者</button>}</div>
   </article>)}
-    {revision && <ContactRevisionDialog characterId={revision.source.ref.characterId} topic={revision.topic} citation={revision.source} review={{ handoffId: revision.handoffId, citation: revision.review }} onClose={() => setRevision(null)} onSaved={() => setError('意见已交回，原作者将按你的修改要求修订。')} />}
+    {revision && <ContactRevisionDialog characterId={revision.source.ref.characterId} topic={revision.topic} citation={revision.source} review={{ handoffId: revision.handoffId, citation: revision.review }} onClose={() => setRevision(null)} onSaved={() => { setError(''); setNotice('意见已交回，原作者将按你的修改要求修订。') }} />}
   </section>
 }

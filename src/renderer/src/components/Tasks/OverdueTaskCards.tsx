@@ -51,11 +51,13 @@ export function OverdueDetails({ members, onClose, onEdit, onComplete, onDelete,
   }
   const title = ordered[0].title
   return <TaskUtilityDialog title="逾期明细" busy={busy} onClose={onClose}>
-    <div className="tasks-series-summary">
-      <div className="tasks-series-symbol"><TaskIcon name="week" /></div>
-      <div className="tasks-series-heading">
-        <div className="tasks-series-title"><strong>{title}</strong><span aria-live="polite">{ordered.length} 期未完成</span></div>
-        <small>{occurrenceDate.formatRange(ordered[ordered.length - 1].dueAt!, ordered[0].dueAt!)}</small>
+    <div className="tasks-series-header">
+      <div className="tasks-series-summary">
+        <div className="tasks-series-symbol"><TaskIcon name="week" /></div>
+        <div className="tasks-series-heading">
+          <div className="tasks-series-title"><strong>{title}</strong><span aria-live="polite">{ordered.length} 期未完成</span></div>
+          <small>{occurrenceDate.formatRange(ordered[ordered.length - 1].dueAt!, ordered[0].dueAt!)}</small>
+        </div>
       </div>
       <div className="tasks-series-actions">
         <button type="button" className="tasks-series-complete-all" title="完成后可在「已完成」中查看" disabled={busy} onClick={onCompleteAll}><TaskIcon name="done" />完成全部 {ordered.length} 期</button>
@@ -69,7 +71,7 @@ export function OverdueDetails({ members, onClose, onEdit, onComplete, onDelete,
         <ul>{tasks.map(task => {
           const date = new Date(task.dueAt!)
           const label = occurrenceDate.format(date)
-          return <li key={task.id}>
+          return <li key={task.id} data-priority={task.priority}>
             <button type="button" className="tasks-complete" disabled={busy} title="完成这期任务" aria-label={`完成 ${task.title} ${label}`} onClick={() => onComplete(task.id)} />
             <time dateTime={date.toISOString()}>
               <strong>{date.getDate()}日</strong><small>{occurrenceWeekday.format(date)}</small>

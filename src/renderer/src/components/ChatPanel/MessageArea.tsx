@@ -38,6 +38,7 @@ interface MessageAreaProps {
   onRead?: () => void
   onAgentNotice?: (ref: AgentMessageRef, tab: 'work' | 'history') => void
   active?: boolean
+  hideEmptyState?: boolean
   character?: AvatarIdentity | null
   searchOpen?: boolean
   initialSearch?: string
@@ -110,10 +111,7 @@ function CodeBlock({ className, children }: { className?: string; children: stri
   return (
     <div className="code-block">
       <div className="code-block-header">
-        <span className="code-block-dots" aria-hidden="true">
-          <i /><i /><i />
-        </span>
-        <span className="code-block-lang">{lang}</span>
+        <span className="code-block-lang">{lang || 'code'}</span>
         <CopyButton text={raw} />
       </div>
       {highlightedHtml !== null ? (
@@ -146,7 +144,7 @@ function ImagePreview({ src, onClose }: { src: string; onClose: () => void }) {
   )
 }
 
-export default function MessageArea({ sessionId = '', focusMessageId, onClearMessageFocus, replyViewportRef, onRead, onAgentNotice, active = true, character, searchOpen = false, initialSearch = '', onCloseSearch, messages, isStreaming, onRetry, onEditMessage, onContinueMessage, contextLimit, onMemoryFeedback, onCorrectMemory, canSnooze }: MessageAreaProps) {
+export default function MessageArea({ sessionId = '', focusMessageId, onClearMessageFocus, replyViewportRef, onRead, onAgentNotice, active = true, hideEmptyState = false, character, searchOpen = false, initialSearch = '', onCloseSearch, messages, isStreaming, onRetry, onEditMessage, onContinueMessage, contextLimit, onMemoryFeedback, onCorrectMemory, canSnooze }: MessageAreaProps) {
   const bottomRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState(initialSearch)
@@ -258,7 +256,17 @@ export default function MessageArea({ sessionId = '', focusMessageId, onClearMes
           <button type="button" disabled={(page + 1) * 25 >= matches.length} onClick={() => { setSearchPage(page + 1); if (scrollRef.current) scrollRef.current.scrollTop = 0 }}>下一页</button>
         </div>}
       </div>}
+    <div className="message-stage">
     <div className="message-area" ref={scrollRef} aria-live={searching ? 'off' : 'polite'} aria-busy={isStreaming}>
+      {!searching && messages.length === 0 && !isStreaming && !hideEmptyState && (
+        <div className="message-empty-state">
+          <div className="message-empty-avatar" aria-hidden="true">
+            <CharacterAvatar character={character} />
+          </div>
+          <h3 className="message-empty-name">{character?.name || 'ChouYu'}</h3>
+          <p className="message-empty-hint">开始新的对话，或输入 <kbd>/</kbd> 查看可用指令</p>
+        </div>
+      )}
       <div className="message-list" ref={listRef}
         style={useWindowing && windowed.dragContentHeight != null ? { height: windowed.dragContentHeight, overflow: 'clip' } : undefined}>
       {searching && matches.length === 0 && <p className="message-search-empty" role="status">{focusMessageId ? '对应消息已删除，执行结果仍可在任务历史中查看。' : '没有匹配的消息，试试其他关键词。'}</p>}
@@ -280,6 +288,7 @@ export default function MessageArea({ sessionId = '', focusMessageId, onClearMes
         const canRetry = !msg.agentNotice && !isStreaming && getConversationForRetry(messages, msg.id) !== null
         const linkedInteractions = character?.id === DEFAULT_CHARACTER_ID && msg.role === 'assistant' && !msg.toolData && !msg.agentNotice && !searching ? interactionReferences(msg.content) : { content: msg.content, refs: [] }
         const memorySourceCount = msg.memoryRefs?.reduce((total, memory) => total + (memory.compressedCount || 1), 0) || 0
+        const persistentActions = index === messages.length - 1 || msg.responseStatus === 'error' || msg.responseStatus === 'stopped' || Boolean(assistantKind || msg.reminderIds?.length)
         return (
         <div
           key={msg.id}
@@ -381,48 +390,50 @@ export default function MessageArea({ sessionId = '', focusMessageId, onClearMes
             </div>}
             </TrackedReminderActions>
               {!msg.reminderIds?.length && sessionId && assistantKind && ['rest', 'task', 'snooze', 'task-backlog'].includes(assistantKind) && <ReminderActions sessionId={sessionId} message={msg} pending={snoozes} canPostpone={assistantKind !== 'task-backlog'} />}
-            <div className="message-meta">
+            <div className={`message-meta${persistentActions ? ' is-persistent' : ''}`}>
               <span className="message-time">{formatTime(msg.timestamp)}</span>
               {msg.responseStatus === 'stopped' && <span className="message-state">已停止</span>}
-              {msg.role === 'assistant' && msg.content && !msg.toolData && (
-                <CopyButton text={msg.content} />
-              )}
-              {msg.role === 'user' && !isStreaming && !msg.agentNotice && !msg.toolData && !msg.pluginData && onEditMessage && msg.id !== editingId && (
-                <button
-                  className="message-edit-btn"
-                  onClick={() => { setEditingId(msg.id); setEditDraft(msg.content) }}
-                  aria-label="编辑这条消息"
-                >
-                  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M11.3 2.7l2 2L6 12l-3 1 1-3z"/>
-                  </svg>
-                  编辑
-                </button>
-              )}
-              {canRetry && (
-                <button
-                  className="message-retry-btn"
-                  onClick={() => onRetry?.(msg.id)}
-                  aria-label={msg.responseStatus === 'error' ? '重试失败的回复' : '重新生成回复'}
-                >
-                  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M13 5V2l-2 2A5.5 5.5 0 1013.5 8"/>
-                  </svg>
-                  {msg.responseStatus === 'error' ? '重试' : '重新生成'}
-                </button>
-              )}
-              {!isStreaming && index === messages.length - 1 && msg.role === 'assistant' && msg.responseStatus === 'stopped' && !msg.agentNotice && !msg.toolData && !msg.pluginData && onContinueMessage && (
-                <button
-                  className="message-continue-btn"
-                  onClick={() => onContinueMessage(msg.id)}
-                  aria-label="继续生成这条回复"
-                >
-                  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M4 2.5v11l9-5.5z"/>
-                  </svg>
-                  继续生成
-                </button>
-              )}
+              <span className="message-meta-actions">
+                {msg.role === 'assistant' && msg.content && !msg.toolData && (
+                  <CopyButton text={msg.content} />
+                )}
+                {msg.role === 'user' && !isStreaming && !msg.agentNotice && !msg.toolData && !msg.pluginData && onEditMessage && msg.id !== editingId && (
+                  <button
+                    className="message-edit-btn"
+                    onClick={() => { setEditingId(msg.id); setEditDraft(msg.content) }}
+                    aria-label="编辑这条消息"
+                  >
+                    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M11.3 2.7l2 2L6 12l-3 1 1-3z"/>
+                    </svg>
+                    编辑
+                  </button>
+                )}
+                {canRetry && (
+                  <button
+                    className="message-retry-btn"
+                    onClick={() => onRetry?.(msg.id)}
+                    aria-label={msg.responseStatus === 'error' ? '重试失败的回复' : '重新生成回复'}
+                  >
+                    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M13 5V2l-2 2A5.5 5.5 0 1013.5 8"/>
+                    </svg>
+                    {msg.responseStatus === 'error' ? '重试' : '重新生成'}
+                  </button>
+                )}
+                {!isStreaming && index === messages.length - 1 && msg.role === 'assistant' && msg.responseStatus === 'stopped' && !msg.agentNotice && !msg.toolData && !msg.pluginData && onContinueMessage && (
+                  <button
+                    className="message-continue-btn"
+                    onClick={() => onContinueMessage(msg.id)}
+                    aria-label="继续生成这条回复"
+                  >
+                    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M4 2.5v11l9-5.5z"/>
+                    </svg>
+                    继续生成
+                  </button>
+                )}
+              </span>
             </div>
             {msg.contactCitations?.map((citation, index) => <ContactCitation key={index} citation={citation} />)}
             {msg.contactContext && <ContactContextReferences record={msg.contactContext} />}
@@ -474,6 +485,7 @@ export default function MessageArea({ sessionId = '', focusMessageId, onClearMes
       </div>
     </div>
       {!searching && hasNewContent && <button type="button" className="message-jump-latest" onClick={scrollToLatest}>有新内容 · 回到最新消息 ↓</button>}
+    </div>
       {previewImage && <ImagePreview src={previewImage} onClose={() => setPreviewImage(null)} />}
     </>
   )

@@ -1,6 +1,11 @@
 import { DateTimeDialog } from '../common/DateTimePicker'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { PRIORITY_LABELS, type TaskPriority, type TaskRecord, type TaskUpdateInput } from '../../../../shared/tasks'
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react'
+import { PRIORITY_LABELS, type TaskRecord, type TaskUpdateInput } from '../../../../shared/tasks'
+
+const isOutsideDialog = (event: MouseEvent<HTMLDialogElement>) => {
+  const rect = event.currentTarget.getBoundingClientRect()
+  return event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom
+}
 
 export type EditableTaskField = 'priority' | 'dueAt'
 export const taskDateInput = (at: number | null): string => {
@@ -36,6 +41,7 @@ function TaskPriorityEditor({ task, onClose, onSaved }: TaskFieldEditorProps) {
   const [priority, setPriority] = useState(task.priority)
   const [busy, setBusy] = useState(false)
   const lock = useRef(false)
+  const backdropDown = useRef(false)
   const [error, setError] = useState('')
   const [discard, setDiscard] = useState(false)
   const changed = priority !== task.priority
@@ -61,21 +67,37 @@ function TaskPriorityEditor({ task, onClose, onSaved }: TaskFieldEditorProps) {
   }
   return <dialog ref={dialog} className="tasks-field-editor" data-interactive aria-labelledby="task-field-title"
     onCancel={event => { event.preventDefault(); if (discard) setDiscard(false); else close() }}
-    onKeyDown={event => event.stopPropagation()}>
+    onKeyDown={event => event.stopPropagation()}
+    onMouseDown={event => { backdropDown.current = event.target === event.currentTarget && isOutsideDialog(event) }}
+    onClick={event => {
+      if (backdropDown.current && event.target === event.currentTarget && isOutsideDialog(event)) {
+        if (discard) setDiscard(false)
+        else close()
+      }
+      backdropDown.current = false
+    }}>
     <form onSubmit={event => void save(event)}>
       <header className="tasks-field-header">
         <div><h2 id="task-field-title">修改优先级</h2><p className="tasks-field-task-title" title={task.title}>{task.title}</p></div>
         <button type="button" className="tasks-field-close" aria-label="关闭字段编辑" disabled={busy} onClick={close}>×</button>
       </header>
       <div className="tasks-field-body">
-      <label>优先级<select autoFocus aria-label="卡片优先级" disabled={busy} value={priority} onChange={event => { setPriority(event.target.value as TaskPriority); setDiscard(false) }}>
-        {(['high', 'medium', 'low'] as const).map(value => <option key={value} value={value}>{PRIORITY_LABELS[value]}</option>)}
-      </select></label>
+      <div className="tasks-field-priority-group">
+        <span className="tasks-field-priority-label">优先级</span>
+        <div className="tasks-priority-options" role="group" aria-label="卡片优先级">
+          {(['high', 'medium', 'low'] as const).map(value => (
+            <button key={value} type="button" autoFocus={priority === value} disabled={busy} data-priority={value} aria-pressed={priority === value}
+              onClick={() => { setPriority(value); setDiscard(false) }}>
+              <span aria-hidden="true" />{PRIORITY_LABELS[value]}
+            </button>
+          ))}
+        </div>
+      </div>
       {error && <p role="alert" className="tasks-error">{error}</p>}
       {discard && <p role="alert" className="tasks-field-discard">修改尚未保存。可以保存、继续编辑，或放弃修改。</p>}
       </div>
       <footer className="tasks-form-actions">
-        {discard ? <><button type="button" disabled={busy} onClick={() => setDiscard(false)}>继续编辑</button><button type="button" disabled={busy} onClick={onClose}>放弃修改</button></> : <button type="button" className="tasks-field-cancel" disabled={busy} onClick={close}>取消</button>}
+        {discard ? <><button type="button" disabled={busy} onClick={() => setDiscard(false)}>继续编辑</button><button type="button" className="tasks-field-discard-confirm" disabled={busy} onClick={onClose}>放弃修改</button></> : <button type="button" className="tasks-field-cancel" disabled={busy} onClick={close}>取消</button>}
         <button type="submit" disabled={busy}>{busy ? '保存中…' : '保存'}</button>
       </footer>
     </form>

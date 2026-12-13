@@ -79,7 +79,6 @@ export default function ChatPanel({ model }: { model: ChatPanelModel }) {
                   <span className="character-context-avatar" aria-hidden="true"><CharacterAvatar character={activeCharacter} /></span>
                   <span className="character-context-name">{activeCharacter.name}</span>
                   {activeCharacter.builtIn && <em className="character-context-badge">内置</em>}
-                  <span className="character-context-model">{activeCharacter.id === DEFAULT_CHARACTER_ID || !activeCharacter.model ? config.model : activeCharacter.model}</span>
                   {activeCharacter.category && <span className="character-context-category">{INDUSTRY_LABELS[activeCharacter.category] ?? activeCharacter.category}</span>}
                 </button>
               </div>
@@ -92,6 +91,7 @@ export default function ChatPanel({ model }: { model: ChatPanelModel }) {
                 onClearMessageFocus={() => setMessageFocus(null)}
                 onAgentNotice={(ref, tab) => setAgentFocus({ ...ref, tab, nonce: Date.now(), sessionId: activeSessionId })}
                 active={visible && isChat && !toolApprovalRequest && !confirmClear}
+                hideEmptyState={showOnboarding && !customCharacterActive}
                 character={activeCharacter}
                 key={activeSessionId}
                 searchOpen={showMessageSearch}

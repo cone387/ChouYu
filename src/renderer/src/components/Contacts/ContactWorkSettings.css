@@ -15,13 +15,13 @@
 .work-setting-switch-row > label { display: flex; justify-content: space-between; align-items: center; gap: var(--space-6); cursor: pointer; min-height: 34px; }
 .work-settings-flat button { padding: 7px 12px; min-height: 34px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-secondary); color: var(--text-primary); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
 .work-settings-flat button:disabled { opacity: .55; cursor: default; }
-.work-settings-flat button:hover:not(:disabled) { background: var(--bg-hover, var(--bg-primary)); }
+.work-settings-flat button:hover:not(:disabled) { background: var(--hover-bg); }
 .work-setting-options { display: flex; gap: var(--space-3); flex-wrap: wrap; }
 .work-settings-flat .work-setting-options button[aria-pressed=true] { background: var(--text-primary); color: var(--bg-primary); border-color: var(--text-primary); }
 .work-setting-unit { white-space: nowrap; font-size: 13px; color: var(--text-secondary); }
 .work-setting-hint, .work-setting-feedback, .work-setting-error { flex: 1 0 100%; margin: var(--space-1) 0 0; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
 .work-setting-hint, .work-setting-feedback { color: var(--text-secondary); }
-.work-setting-error { color: var(--danger, #c94040); }
+.work-setting-error { color: var(--error); }
 .work-settings-flat a { margin-left: var(--space-4); color: var(--accent); }
 @container (max-width: 500px) { .work-setting-row { gap: var(--space-4); } .work-setting-row > label, .work-setting-row > span:first-child, .work-setting-editor { flex-basis: 100%; } }
 

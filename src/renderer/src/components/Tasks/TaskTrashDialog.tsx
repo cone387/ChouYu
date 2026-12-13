@@ -30,7 +30,7 @@ export default function TaskTrashDialog({ onClose, onChanged }: { onClose: () =>
     {!busy && !items.length && <p>回收站为空。</p>}
     <ul className="tasks-recovery-list">{items.map(entry => <li key={entry.id}>
       <div><strong>{entry.name}</strong><p>{entry.kind === 'task' ? '任务' : entry.kind === 'project' ? '清单' : '分组'} · {entry.taskCount} 项任务 · {new Date(entry.deletedAt).toLocaleString()}</p></div>
-      <div className="tasks-form-actions"><button type="button" disabled={busy} onClick={() => void act(entry, false)}>恢复</button><button type="button" disabled={busy} onClick={() => void act(entry, true)}>永久删除</button></div>
+      <div className="tasks-form-actions"><button type="button" disabled={busy} onClick={() => void act(entry, false)}>恢复</button><button type="button" className="tasks-item-menu-danger" disabled={busy} onClick={() => void act(entry, true)}>永久删除</button></div>
     </li>)}</ul>
   </TaskUtilityDialog>
 }

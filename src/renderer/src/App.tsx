@@ -517,6 +517,22 @@ function App() {
     }
   }, [petPosition, positionLoaded])
 
+  const getPetBubbleStyle = (bubbleWidth: number, bubbleHeight: number) => {
+    const margin = 12
+    const gap = 10
+    const petCenterX = petPosition.x + config.petSize / 2
+    const openLeft = petCenterX > window.innerWidth / 2
+    const rawLeft = openLeft
+      ? petPosition.x - bubbleWidth - gap
+      : petPosition.x + config.petSize + gap
+    const maxLeft = Math.max(margin, window.innerWidth - bubbleWidth - margin)
+    const left = Math.min(Math.max(margin, rawLeft), maxLeft)
+    const rawTop = petPosition.y + 12
+    const maxTop = Math.max(margin, window.innerHeight - bubbleHeight - margin)
+    const top = Math.min(Math.max(margin, rawTop), maxTop)
+    return { left, top }
+  }
+
   return (
     <div className="app-container">
       <StorageNotice />
@@ -542,7 +558,7 @@ function App() {
         <div
           data-interactive
           className="pet-bubble clipboard-bubble"
-          style={{ left: petPosition.x + config.petSize + 10, top: petPosition.y + 20 }}
+          style={getPetBubbleStyle(240, 110)}
           role="status"
           aria-live="polite"
         >
@@ -559,7 +575,7 @@ function App() {
         <div
           data-interactive
           className="pet-bubble file-error-bubble"
-          style={{ left: petPosition.x + config.petSize + 10, top: petPosition.y + 20 }}
+          style={getPetBubbleStyle(280, 72)}
           role="alert"
         >
           <span>{fileDropError}</span>

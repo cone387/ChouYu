@@ -144,7 +144,7 @@ describe('settings field search', () => {
   })
 
   it('surfaces the palette picker through settings search', () => {
-    expect(searchSettings('配色').some((entry) => entry.fieldId === 'settings-theme-label')).toBe(true)
+    expect(searchSettings('配色').some((entry) => entry.fieldId === 'settings-palette-label')).toBe(true)
     expect(settingsSource).toContain('settings-palette-swatch')
     expect(settingsSource).toContain('PALETTE_SWATCHES')
     for (const id of PALETTE_IDS) {

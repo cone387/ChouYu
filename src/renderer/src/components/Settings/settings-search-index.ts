@@ -16,14 +16,14 @@ export interface SettingsSearchEntry {
 
 export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   { nav: 'journal', navLabel: '工作日志', label: '活动记录与时间线', keywords: ['日志', '记录', '暂停', '排除应用', '保留期限', 'journal'] },
-  // AI 提供者
-  { nav: 'ai', navLabel: 'AI 提供者', label: '服务类型', keywords: ['provider', 'openai', 'claude'], fieldId: 'settings-provider' },
-  { nav: 'ai', navLabel: 'AI 提供者', label: 'Base URL', keywords: ['接口地址', 'api 地址', 'endpoint'], fieldId: 'settings-base-url' },
-  { nav: 'ai', navLabel: 'AI 提供者', label: 'API Key', keywords: ['密钥', '凭据', 'token'], fieldId: 'settings-api-key' },
-  { nav: 'ai', navLabel: 'AI 提供者', label: '默认模型', keywords: ['model', '模型选择', '测试连接'], fieldId: 'settings-model' },
-  // AI 工具
-  { nav: 'tools', navLabel: 'AI 工具', label: 'AI 工具调用', keywords: ['工具开关', 'tool'] },
-  { nav: 'tools', navLabel: 'AI 工具', label: '工具授权模式', keywords: ['权限', '逐次确认', '自动授权'] },
+  // 连接 AI
+  { nav: 'ai', navLabel: '连接 AI', label: '服务类型', keywords: ['provider', 'openai', 'claude', 'ai 提供者'], fieldId: 'settings-provider' },
+  { nav: 'ai', navLabel: '连接 AI', label: 'Base URL', keywords: ['接口地址', 'api 地址', 'endpoint'], fieldId: 'settings-base-url' },
+  { nav: 'ai', navLabel: '连接 AI', label: 'API Key', keywords: ['密钥', '凭据', 'token'], fieldId: 'settings-api-key' },
+  { nav: 'ai', navLabel: '连接 AI', label: '默认模型', keywords: ['model', '模型选择', '测试连接'], fieldId: 'settings-model' },
+  // 操作权限
+  { nav: 'tools', navLabel: '操作权限', label: 'AI 工具调用', keywords: ['工具开关', 'tool', 'ai 工具'], fieldId: 'settings-tools-global' },
+  { nav: 'tools', navLabel: '操作权限', label: '操作权限模式', keywords: ['权限', '逐次确认', '自动授权', '工具授权模式', '手动确认', '自动审核', '完全访问'], fieldId: 'settings-tools-permission' },
   // 记忆中心
   { nav: 'memory', navLabel: '记忆中心', label: '记忆总开关', keywords: ['长期记忆', 'memory'] },
   { nav: 'memory', navLabel: '记忆中心', label: '记忆引擎', keywords: ['mem0', 'sqlite', '远程同步'] },
@@ -31,23 +31,26 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   { nav: 'memory', navLabel: '记忆中心', label: '记忆生命周期', keywords: ['容量上限', 'ttl', '过期', '清理'] },
   { nav: 'memory', navLabel: '记忆中心', label: '主题聚类', keywords: ['cluster', '摘要压缩', '合并'] },
   // 能力中心
-  { nav: 'capabilities', navLabel: '能力中心', label: '截图与 OCR', keywords: ['截屏', '识图', '翻译', '总结'] },
+  { nav: 'capabilities', navLabel: '能力中心', label: '记忆引擎能力', keywords: ['记忆引擎', '能力插件', 'sqlite', 'mem0'], fieldId: 'settings-capabilities-memory-engine' },
+  { nav: 'capabilities', navLabel: '能力中心', label: 'Embedding 与检索', keywords: ['embedding', '关键词检索', '语义向量', '截图', 'ocr'], fieldId: 'settings-capabilities-embedding' },
   // 角色人格
   { nav: 'persona', navLabel: '角色人格', label: 'SOUL.md 人格设定', keywords: ['性格', '语气', 'prompt', '提示词'], fieldId: 'settings-soul' },
   // 通用
   { nav: 'general', navLabel: '通用', label: '显示桌面悬浮宠物', keywords: ['隐藏宠物', '悬浮窗'], fieldId: 'settings-pet-visible' },
   { nav: 'general', navLabel: '通用', label: '开机自启', keywords: ['自动启动', '登录启动', 'autostart'], fieldId: 'settings-autostart' },
   { nav: 'general', navLabel: '通用', label: '宠物大小', keywords: ['尺寸', '缩放'], fieldId: 'settings-pet-size' },
-  { nav: 'general', navLabel: '通用', label: '外观主题', keywords: ['深色', '浅色', '暗夜', 'dark', 'light', '亮暗', '配色', '主题色', '换色'], fieldId: 'settings-theme-label' },
+  { nav: 'general', navLabel: '通用', label: '外观主题', keywords: ['深色', '浅色', '暗夜', 'dark', 'light', '亮暗'], fieldId: 'settings-theme-label' },
+  { nav: 'general', navLabel: '通用', label: '配色主题', keywords: ['配色', '主题色', '换色', 'palette'], fieldId: 'settings-palette-label' },
   { nav: 'general', navLabel: '通用', label: '全局搜索快捷键', keywords: ['搜索', '快捷键', 'hotkey', '通讯录', '任务'], fieldId: 'settings-search-hotkey' },
   { nav: 'general', navLabel: '通用', label: '唤出面板', keywords: ['快捷键', 'hotkey', '呼出'], fieldId: 'settings-hotkey' },
-  { nav: 'general', navLabel: '通用', label: '开机问好', keywords: ['问候', '主动打招呼'] },
+  { nav: 'general', navLabel: '通用', label: '开机问好', keywords: ['问候', '主动打招呼'], fieldId: 'settings-proactive-greeting' },
   { nav: 'general', navLabel: '通用', label: 'ChouYu 的助手任务与晨间总结', keywords: ['chouyu', '丑鱼', '助手', '联系人', '晨报', '早上', '每天', '问好', '回来', '休息', '定时提醒', '长期安排'], fieldId: 'settings-assistant-routines' },
-  { nav: 'general', navLabel: '通用', label: '休息提醒', keywords: ['久坐提醒', '健康'] },
-  { nav: 'general', navLabel: '通用', label: '回来时打招呼', keywords: ['欢迎回来', '主动提醒'] },
-  { nav: 'general', navLabel: '通用', label: '剪贴板感知', keywords: ['复制', 'clipboard'] },
+  { nav: 'general', navLabel: '通用', label: '休息提醒', keywords: ['久坐提醒', '健康'], fieldId: 'settings-proactive-rest' },
+  { nav: 'general', navLabel: '通用', label: '回来时打招呼', keywords: ['欢迎回来', '主动提醒'], fieldId: 'settings-proactive-return' },
+  { nav: 'general', navLabel: '通用', label: '任务系统通知', keywords: ['任务提醒', '到期通知'], fieldId: 'settings-task-notifications' },
+  { nav: 'general', navLabel: '通用', label: '剪贴板感知', keywords: ['复制', 'clipboard'], fieldId: 'settings-clipboard-watch' },
   // 关于
-  { nav: 'about', navLabel: '关于', label: '检查更新', keywords: ['版本', '升级', 'update'] }
+  { nav: 'about', navLabel: '关于', label: '检查更新', keywords: ['版本', '升级', 'update'], fieldId: 'settings-about-update' }
 ]
 
 export function searchSettings(query: string, index: SettingsSearchEntry[] = SETTINGS_SEARCH_INDEX): SettingsSearchEntry[] {

@@ -1,4 +1,5 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
 import './ModelPicker.css'
 
 export type ModelPickerStatus = 'loading' | 'ready' | 'unavailable'
@@ -44,12 +45,54 @@ export default function ModelPicker({
   const listboxId = `model-picker-list-${generatedId}`
   const rootRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const popoverRef = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([])
   const [open, setOpen] = useState(false)
+  const [popoverStyle, setPopoverStyle] = useState<CSSProperties>({})
+  const [resolvedPlacement, setResolvedPlacement] = useState<'top' | 'bottom'>(placement)
   const [query, setQuery] = useState('')
   const filteredModels = useMemo(() => filterModels(models, query), [models, query])
   const [activeIndex, setActiveIndex] = useState(0)
+
+  const updatePopoverPosition = useCallback(() => {
+    const trigger = triggerRef.current
+    if (!trigger) return
+    const rect = trigger.getBoundingClientRect()
+    const margin = 8
+    const gap = 6
+    const popoverWidth = Math.min(280, Math.max(220, window.innerWidth - margin * 2))
+    const estimatedHeight = popoverRef.current?.offsetHeight || 310
+    const spaceAbove = rect.top - margin
+    const spaceBelow = window.innerHeight - rect.bottom - margin
+
+    let nextPlacement: 'top' | 'bottom' = placement
+    if (placement === 'top' && spaceAbove < estimatedHeight && spaceBelow > spaceAbove) {
+      nextPlacement = 'bottom'
+    } else if (placement === 'bottom' && spaceBelow < estimatedHeight && spaceAbove > spaceBelow) {
+      nextPlacement = 'top'
+    }
+
+    const preferredLeft = variant === 'toolbar' ? rect.right - popoverWidth : rect.left
+    const maxLeft = Math.max(margin, window.innerWidth - popoverWidth - margin)
+    const left = Math.min(Math.max(margin, preferredLeft), maxLeft)
+
+    const style: CSSProperties = {
+      position: 'fixed',
+      left,
+      width: popoverWidth,
+      right: 'auto'
+    }
+    if (nextPlacement === 'top') {
+      style.bottom = Math.max(margin, window.innerHeight - rect.top + gap)
+      style.top = 'auto'
+    } else {
+      style.top = Math.min(window.innerHeight - margin - 120, rect.bottom + gap)
+      style.bottom = 'auto'
+    }
+    setResolvedPlacement(nextPlacement)
+    setPopoverStyle(style)
+  }, [placement, variant])
 
   const openPicker = () => {
     setQuery('')
@@ -71,12 +114,35 @@ export default function ModelPicker({
   useEffect(() => {
     if (!open) return
     const dismiss = (event: MouseEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) closePicker()
+      const target = event.target as Node
+      if (!rootRef.current?.contains(target) && !popoverRef.current?.contains(target)) closePicker()
+    }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      closePicker(true)
     }
     document.addEventListener('mousedown', dismiss)
+    window.addEventListener('keydown', closeOnEscape, true)
     requestAnimationFrame(() => searchRef.current?.focus())
-    return () => document.removeEventListener('mousedown', dismiss)
+    return () => {
+      document.removeEventListener('mousedown', dismiss)
+      window.removeEventListener('keydown', closeOnEscape, true)
+    }
   }, [open])
+
+  useLayoutEffect(() => {
+    if (!open) return
+    updatePopoverPosition()
+    const reposition = () => updatePopoverPosition()
+    window.addEventListener('resize', reposition)
+    window.addEventListener('scroll', reposition, true)
+    return () => {
+      window.removeEventListener('resize', reposition)
+      window.removeEventListener('scroll', reposition, true)
+    }
+  }, [open, updatePopoverPosition, filteredModels.length, status])
 
   useEffect(() => {
     if (openRequest && openRequest > 0) openPicker()
@@ -139,14 +205,24 @@ export default function ModelPicker({
         title={value || '选择模型'}
       >
         <span className="model-picker-trigger-label">{value || '选择模型'}</span>
-        {invalid && <span className="model-picker-warning-dot" aria-hidden="true">!</span>}
+        {invalid && (
+          <svg className="model-picker-warning-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M8 2.2 14.2 13H1.8L8 2.2zM8 6.4v3.2M8 11.4v.2"/>
+          </svg>
+        )}
         <svg className="model-picker-chevron" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
           <path d="M2 4l3 3 3-3"/>
         </svg>
       </button>
 
-      {open && (
-        <div data-escape-overlay className={`model-picker-popover placement-${placement}`}>
+      {open && createPortal(
+        <div
+          ref={popoverRef}
+          data-interactive
+          data-escape-overlay
+          className={`model-picker-popover placement-${resolvedPlacement}`}
+          style={popoverStyle}
+        >
           <div className="model-picker-search-wrap">
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
               <circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/>
@@ -163,13 +239,34 @@ export default function ModelPicker({
               aria-activedescendant={filteredModels[activeIndex] ? `${listboxId}-${activeIndex}` : undefined}
             />
             {query && (
-              <button type="button" className="model-picker-clear" onClick={() => { setQuery(''); setActiveIndex(0); searchRef.current?.focus() }} aria-label="清空模型搜索">×</button>
+              <button type="button" className="model-picker-clear" onClick={() => { setQuery(''); setActiveIndex(0); searchRef.current?.focus() }} aria-label="清空模型搜索">
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+                  <path d="M3 3l6 6m0-6-6 6"/>
+                </svg>
+              </button>
             )}
           </div>
 
           <div className="model-picker-summary">
-            <span>{query ? `${filteredModels.length} 个匹配结果` : `${models.length} 个可用模型`}</span>
-            {invalid && <span className="model-picker-current-invalid">当前模型不可用</span>}
+            <span className="model-picker-summary-text">
+              <span>{query ? `${filteredModels.length} 个匹配结果` : `${models.length} 个可用模型`}</span>
+              {invalid && <span className="model-picker-current-invalid"> · 当前不可用</span>}
+            </span>
+            {onRefresh && (
+              <button
+                type="button"
+                className={`model-picker-refresh${status === 'loading' ? ' is-loading' : ''}`}
+                onClick={onRefresh}
+                disabled={status === 'loading'}
+                aria-label="刷新模型列表"
+                title="刷新模型列表"
+              >
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.7M13.5 2.5v2.8h-2.8"/>
+                </svg>
+                <span>{status === 'loading' ? '刷新中' : '刷新'}</span>
+              </button>
+            )}
           </div>
 
           <div id={listboxId} className="model-picker-list" role="listbox" aria-label="可用模型">
@@ -221,7 +318,8 @@ export default function ModelPicker({
               手动输入其他模型
             </button>
           )}
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   )

@@ -63,21 +63,22 @@ export default function WorkspaceNav({ activePage, onNavigate, status, unreadCou
 
   return <nav className="workspace-nav" aria-label="全局导航" onKeyDown={handleKeyDown}>
     <div className="workspace-brand" title={`ChouYu · ${status}`} aria-label={`ChouYu · ${status}`} role="status">
-      <svg width="36" height="36" viewBox="0 0 80 80" aria-hidden="true">
+      <svg width="34" height="34" viewBox="0 0 80 80" aria-hidden="true">
         <circle cx="40" cy="44" r="28" fill="var(--accent)" />
-        <ellipse cx="30" cy="38" rx="4" ry="5" fill="white" />
-        <ellipse cx="50" cy="38" rx="4" ry="5" fill="white" />
-        <circle cx="30" cy="39" r="2.5" fill="#2d2d2d" />
-        <circle cx="50" cy="39" r="2.5" fill="#2d2d2d" />
-        <path d="M 32 52 Q 40 58 48 52" stroke="#2d2d2d" fill="none" strokeWidth="2" strokeLinecap="round" />
+        <ellipse cx="30" cy="38" rx="4.2" ry="5.2" fill="#ffffff" stroke="var(--on-accent)" strokeWidth="0.8" strokeOpacity="0.25" />
+        <ellipse cx="50" cy="38" rx="4.2" ry="5.2" fill="#ffffff" stroke="var(--on-accent)" strokeWidth="0.8" strokeOpacity="0.25" />
+        <circle cx="30" cy="39" r="2.4" fill="#1f1f1f" />
+        <circle cx="50" cy="39" r="2.4" fill="#1f1f1f" />
+        <path d="M 32 52 Q 40 58 48 52" stroke="var(--on-accent)" fill="none" strokeWidth="2.4" strokeLinecap="round" />
       </svg>
     </div>
     {pages.map(page => <button key={page.id} type="button" className={`workspace-nav-item${page.id === 'settings' ? ' workspace-nav-bottom' : ''}`}
       data-workspace-nav={page.id} aria-label={page.id === 'chat' && unreadCount > 0 ? `${page.label}，${unreadCount} 条未读消息` : page.label} title={page.id === 'chat' && unreadCount > 0 ? `${page.label} · ${unreadCount} 条未读消息` : page.label}
       aria-current={activePage === page.id ? 'page' : undefined} onClick={() => onNavigate(page.id)}>
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={page.path}/></svg>
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={page.path}/></svg>
+      <span className="workspace-nav-label" aria-hidden="true">{page.label}</span>
       {page.id === 'chat' && unreadCount > 0 && <span className="workspace-nav-badge" aria-hidden="true">{unreadCount > 99 ? '99+' : unreadCount}</span>}
-      {page.id === 'tasks' && todayTaskCount > 0 && <span className="workspace-nav-badge" aria-label={`${todayTaskCount} 个今天待办任务`}>{todayTaskCount > 99 ? '99+' : todayTaskCount}</span>}
+      {page.id === 'tasks' && todayTaskCount > 0 && <span className="workspace-nav-badge workspace-nav-badge-neutral" aria-label={`${todayTaskCount} 个今天待办任务`}>{todayTaskCount > 99 ? '99+' : todayTaskCount}</span>}
     </button>)}
   </nav>
 }

@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type HTMLAttributes } from 'react'
+import { useEffect, useRef, useState, type HTMLAttributes, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { DEFAULT_CHARACTER_ID, DEFAULT_CHARACTER_NAME, type CharacterStats } from '../../../../shared/characters'
 import type { ChatSessionSummary } from '../../shared/types'
 import CharacterAvatar from '../CharacterAvatar/CharacterAvatar'
+import { useConfirm } from '../common/ConfirmProvider'
 import './ConversationSidebar.css'
 import { formatSessionTime, sessionTimeTitle } from './sessionTime'
 
@@ -40,29 +41,19 @@ export default function ConversationSidebar({
     document.addEventListener('visibilitychange', refresh)
     return () => { window.clearInterval(timer); window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh) }
   }, [])
+  const confirm = useConfirm()
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editingTitle, setEditingTitle] = useState('')
-  const [deletingId, setDeletingId] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
   const operationPending = useRef(false)
   const [feedback, setFeedback] = useState('')
   const [feedbackType, setFeedbackType] = useState<'success' | 'error'>('error')
   const [menuId, setMenuId] = useState<string | null>(null)
+  const [menuFlipUp, setMenuFlipUp] = useState(false)
+  const listRef = useRef<HTMLDivElement>(null)
+  const itemRefs = useRef<Map<string, HTMLButtonElement | null>>(new Map())
   const renameInputRef = useRef<HTMLInputElement>(null)
   const cancelRenameRef = useRef(false)
-  const deletingSession = sessions.find((session) => session.id === deletingId)
-
-  useEffect(() => {
-    if (!deletingId) return
-    const cancelDelete = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.stopImmediatePropagation()
-        setDeletingId(null)
-      }
-    }
-    window.addEventListener('keydown', cancelDelete, true)
-    return () => window.removeEventListener('keydown', cancelDelete, true)
-  }, [deletingId])
 
   useEffect(() => {
     if (!menuId) return
@@ -122,6 +113,47 @@ export default function ConversationSidebar({
     })
   }
 
+  const toggleItemMenu = (sessionId: string, trigger: HTMLButtonElement) => {
+    if (menuId === sessionId) {
+      setMenuId(null)
+      return
+    }
+    const triggerRect = trigger.getBoundingClientRect()
+    const listBottom = listRef.current?.getBoundingClientRect().bottom ?? window.innerHeight
+    const boundaryBottom = Math.min(listBottom, window.innerHeight)
+    setMenuFlipUp(boundaryBottom - triggerRect.bottom < 132)
+    setMenuId(sessionId)
+  }
+
+  const requestDelete = (session: ChatSessionSummary, displayTitle: string) => {
+    setMenuId(null)
+    void (async () => {
+      const confirmed = await confirm({
+        title: `删除“${displayTitle}”？`,
+        message: '该会话及其消息将被永久删除。',
+        confirmLabel: '确认删除'
+      })
+      if (confirmed) await run(session.id, () => onDelete(session.id))
+    })()
+  }
+
+  const handleItemKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>, index: number) => {
+    if (sessions.length <= 1) return
+    let nextIndex: number | null = null
+    if (event.key === 'ArrowDown') nextIndex = (index + 1) % sessions.length
+    else if (event.key === 'ArrowUp') nextIndex = (index - 1 + sessions.length) % sessions.length
+    else if (event.key === 'Home') nextIndex = 0
+    else if (event.key === 'End') nextIndex = sessions.length - 1
+    if (nextIndex === null) return
+    event.preventDefault()
+    const nextSession = sessions[nextIndex]
+    if (!nextSession) return
+    itemRefs.current.get(nextSession.id)?.focus()
+    if (nextSession.id !== activeSessionId) {
+      void run(nextSession.id, () => onSelect(nextSession.id))
+    }
+  }
+
   return (
     <aside className="conversation-sidebar" aria-label="对话历史" style={{ width, minWidth: width }}>
       <div className="conversation-sidebar-header chat-panel-drag-handle" {...dragHandleProps}>
@@ -145,48 +177,64 @@ export default function ConversationSidebar({
         </div>
       </div>
 
-      <div className="conversation-list" role="listbox" aria-label="会话列表">
-        {sessions.map((session) => {
+      <div className="conversation-list" ref={listRef} role="listbox" aria-label="会话列表">
+        {sessions.map((session, index) => {
           const active = session.id === activeSessionId
           const editing = editingId === session.id
           const character = characters.find((item) => item.id === (session.characterId || DEFAULT_CHARACTER_ID))
+          const characterName = character?.name ?? DEFAULT_CHARACTER_NAME
+          const trimmedTitle = session.title.trim()
+          const displayTitle = trimmedTitle && trimmedTitle !== characterName && trimmedTitle !== '新对话' ? trimmedTitle : characterName
           return (
             <div key={session.id} className={`conversation-item${active ? ' active' : ''}`}>
               {editing ? (
-                <div className="conversation-rename-row">
-                  <input
-                    ref={renameInputRef}
-                    value={editingTitle}
-                    maxLength={80}
-                    onChange={(event) => setEditingTitle(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() }
-                      if (event.key === 'Escape') {
-                        event.preventDefault()
-                        cancelRenameRef.current = true
-                        setEditingId(null)
-                      }
-                    }}
-                    onBlur={() => {
-                      if (cancelRenameRef.current) {
-                        cancelRenameRef.current = false
-                        return
-                      }
-                      void commitRename()
-                    }}
-                    aria-label="会话标题"
-                  />
+                <div className="conversation-item-main is-editing">
+                  <span className="conversation-item-avatar">
+                    <CharacterAvatar character={character} />
+                  </span>
+                  <span className="conversation-item-body">
+                    <span className="conversation-rename-row">
+                      <input
+                        ref={renameInputRef}
+                        value={editingTitle}
+                        maxLength={80}
+                        onChange={(event) => setEditingTitle(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() }
+                          if (event.key === 'Escape') {
+                            event.preventDefault()
+                            event.stopPropagation()
+                            cancelRenameRef.current = true
+                            setEditingId(null)
+                          }
+                        }}
+                        onBlur={() => {
+                          if (cancelRenameRef.current) {
+                            cancelRenameRef.current = false
+                            return
+                          }
+                          void commitRename()
+                        }}
+                        aria-label="会话标题"
+                      />
+                    </span>
+                    <span className="conversation-item-preview-row">
+                      <span className="conversation-item-preview">{session.preview || '暂无消息'}</span>
+                    </span>
+                  </span>
                 </div>
               ) : (
                 <button
+                  ref={(node) => { itemRefs.current.set(session.id, node) }}
                   type="button"
                   className="conversation-item-main"
                   onClick={() => { if (!active) void run(session.id, () => onSelect(session.id)) }}
+                  onKeyDown={(event) => handleItemKeyDown(event, index)}
                   role="option"
                   aria-selected={active}
                   aria-disabled={busyId !== null}
                   aria-busy={busyId === session.id}
-                  title={session.title}
+                  title={displayTitle === characterName ? characterName : `${displayTitle} · ${characterName}`}
                 >
                   <span className="conversation-item-avatar">
                     <CharacterAvatar character={character} />
@@ -194,7 +242,7 @@ export default function ConversationSidebar({
                   </span>
                   <span className="conversation-item-body">
                     <span className="conversation-item-title-row">
-                      <span className="conversation-item-character">{character?.name ?? DEFAULT_CHARACTER_NAME}</span>
+                      <span className="conversation-item-character">{displayTitle}</span>
                       <time className="conversation-item-time" dateTime={new Date(session.lastMessageAt ?? session.updatedAt).toISOString()} title={sessionTimeTitle(session.lastMessageAt ?? session.updatedAt)}>{formatSessionTime(session.lastMessageAt ?? session.updatedAt, now)}</time>
                     </span>
                     <span className="conversation-item-preview-row">
@@ -210,8 +258,8 @@ export default function ConversationSidebar({
                   <button
                     type="button"
                     className="conversation-menu-trigger"
-                    onClick={(event) => { event.stopPropagation(); setMenuId((current) => current === session.id ? null : session.id) }}
-                    aria-label={`操作 ${session.title}`}
+                    onClick={(event) => { event.stopPropagation(); toggleItemMenu(session.id, event.currentTarget) }}
+                    aria-label={`操作 ${displayTitle}`}
                     aria-expanded={menuId === session.id}
                     aria-haspopup="menu"
                     title="会话操作"
@@ -221,7 +269,7 @@ export default function ConversationSidebar({
                     </svg>
                   </button>
                   {menuId === session.id && (
-                    <div className="conversation-item-menu-popover" role="menu" aria-label={`${session.title} 操作`}>
+                    <div className={`conversation-item-menu-popover${menuFlipUp ? ' flip-up' : ''}`} role="menu" aria-label={`${displayTitle} 操作`}>
                       <button type="button" role="menuitem" onClick={() => { setMenuId(null); startRename(session) }}>重命名</button>
                       <button type="button" role="menuitem" onClick={() => {
                         setMenuId(null)
@@ -232,7 +280,7 @@ export default function ConversationSidebar({
                           }
                         })
                       }}>导出 Markdown</button>
-                      <button type="button" role="menuitem" className="danger" onClick={() => { setMenuId(null); setDeletingId(session.id) }}>删除</button>
+                      <button type="button" role="menuitem" className="danger" onClick={() => requestDelete(session, displayTitle)}>删除</button>
                     </div>
                   )}
                 </div>
@@ -253,26 +301,6 @@ export default function ConversationSidebar({
       </div>
 
       {feedback && <div className={`conversation-feedback ${feedbackType}`} role={feedbackType === 'error' ? 'alert' : 'status'}>{feedback}</div>}
-
-      {deletingSession && (
-        <div className="conversation-confirm-backdrop">
-          <div className="conversation-confirm" role="alertdialog" aria-modal="true" aria-labelledby="conversation-delete-title">
-            <strong id="conversation-delete-title">删除“{deletingSession.title}”？</strong>
-            <p>该会话及其消息将被永久删除。</p>
-            <div>
-              <button type="button" autoFocus onClick={() => setDeletingId(null)}>取消</button>
-              <button
-                type="button"
-                className="danger"
-                onClick={() => {
-                  const id = deletingSession.id
-                  void run(id, async () => { await onDelete(id); setDeletingId(null) })
-                }}
-              >确认删除</button>
-            </div>
-          </div>
-        </div>
-      )}
     </aside>
   )
 }

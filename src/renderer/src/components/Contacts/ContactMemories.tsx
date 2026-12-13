@@ -36,8 +36,11 @@ export default function ContactMemories({ characterId, name, data, onSaved }: { 
       <div className="agent-memory-footer"><span className="agent-caption">{MEMORY_KIND_LABELS[memory.kind]} · {scope(memory)} · {memorySource(memory)} · 第 {memory.revision} 版{memory.status === 'candidate' ? ' · 待确认' : ''}</span>
         <div className="agent-memory-actions">
         <button type="button" data-memory-edit disabled={busy} onClick={() => setEditing(memory)}>{memory.status === 'candidate' ? '确认或修正' : '纠正'}</button>
-        <button type="button" data-memory-history disabled={busy} onClick={() => void act(async () => { const versions = await window.electronAPI.agents.memoryHistory(characterId, memory.id); setHistory(h => ({ ...h, [memory.id]: versions })) })}>历史与来源</button>
-        <button type="button" data-memory-forget disabled={busy} aria-label={`忘记：${memory.content.slice(0, 20)}`} onClick={() => void act(async () => { await window.electronAPI.agents.forgetMemory(characterId, memory.id, memory.revision); const next = await window.electronAPI.agents.get(characterId); if (mounted.current) onSaved(next) })}>忘记</button>
+        <button type="button" data-memory-history aria-expanded={Boolean(history[memory.id])} disabled={busy} onClick={() => {
+          if (history[memory.id]) { setHistory(h => { const next = { ...h }; delete next[memory.id]; return next }); return }
+          void act(async () => { const versions = await window.electronAPI.agents.memoryHistory(characterId, memory.id); setHistory(h => ({ ...h, [memory.id]: versions })) })
+        }}>{history[memory.id] ? '收起历史与来源' : '历史与来源'}</button>
+        <button type="button" className="agent-danger-subtle" data-memory-forget disabled={busy} aria-label={`忘记：${memory.content.slice(0, 20)}`} onClick={() => void act(async () => { await window.electronAPI.agents.forgetMemory(characterId, memory.id, memory.revision); const next = await window.electronAPI.agents.get(characterId); if (mounted.current) onSaved(next) })}>忘记</button>
         </div>
       </div>
       {history[memory.id] && <ol>{history[memory.id].map(version => <li key={version.revision}><span className="agent-caption">第 {version.revision} 版 · {memorySource(version)} · {scope(version)} · {new Date(version.updatedAt).toLocaleString()}</span><p>{version.status === 'forgotten' ? '此记忆已移除。' : version.content}</p></li>)}</ol>}

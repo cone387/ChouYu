@@ -109,10 +109,11 @@ describe('message windowing', () => {
   })
 })
 
-describe('code block mac window styling', () => {
-  it('renders decorative window dots in the code header', () => {
-    expect(messageAreaSource).toContain('code-block-dots')
-    expect(messageAreaSource).toContain('aria-hidden="true"')
+describe('code block card styling', () => {
+  it('keeps a clean code header without decorative traffic-light dots', () => {
+    expect(messageAreaSource).not.toContain('code-block-dots')
+    expect(messageAreaSource).toContain('code-block-lang')
+    expect(chatPanelCssSource).not.toContain('.code-block-dots')
   })
 
   it('unwraps the markdown pre so the card is not nested in a second pre', () => {

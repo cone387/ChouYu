@@ -35,44 +35,29 @@ const allStylesheets = readdirSync(resolve(process.cwd(), STYLES_ROOT), { recurs
  * scale first if a value keeps recurring.
  */
 const REMAINING_BASELINES: Record<string, number> = {
-  'components/Tasks/Tasks.css': 100,
-  'components/Contacts/ContactTopics.css': 20,
-  'components/Journal/Journal.css': 19,
-  'components/Contacts/Contacts.css': 18,
-  'components/Memory/MemoryCandidateCard.css': 18,
   'components/WindowCapturePicker/WindowCapturePicker.css': 18,
-  'components/Contacts/ContactAgentPanel.css': 14,
-  'components/Contacts/ContactSkills.css': 14,
-  'components/Settings/ToolsSettingsTab.css': 12,
-  'components/Settings/CapabilitySettingsTab.css': 11,
-  'components/ModelPicker/ModelPicker.css': 9,
+  'components/Contacts/ContactTopics.css': 16,
+  'components/Contacts/ContactSkills.css': 13,
+  'components/Contacts/ContactAgentPanel.css': 11,
+  'components/Contacts/Contacts.css': 9,
   'components/Contacts/ContactAnalytics.css': 7,
-  'components/ToolApproval/ToolApprovalDialog.css': 7,
-  'components/common/DateTimePicker.css': 7,
   'components/Contacts/ContactWorkLog.css': 6,
-  'components/Onboarding/OnboardingCard.css': 6,
-  'components/ChatPanel/ContactWorkToolbar.css': 5,
-  'components/ChatPanel/NotificationCard.css': 4,
-  'components/Workspace/Workspace.css': 4,
-  'components/ChatPanel/ContactInteractionCard.css': 3,
   'components/Contacts/ContactDailyOverview.css': 3,
   'components/Contacts/ContactPortfolio.css': 2,
   'components/Contacts/ResultA2uiReader.css': 2,
+  'components/Tasks/Tasks.css': 2,
   'components/ChatPanel/AgentProgressCard.css': 1,
   'components/Contacts/ContactHome.css': 1,
-  'components/Contacts/ContactMarkdown.css': 1,
   'components/Contacts/ContactWorkSettings.css': 1,
   'components/Contacts/ContactsActivityLog.css': 1,
   'components/Contacts/WorkTimePicker.css': 1,
-  'components/Dashboard/DashboardView.css': 1,
   'styles/index.css': 1,
   'styles/select.css': 1
 }
 
 const journalStyles = readFileSync(resolve(process.cwd(), 'src/renderer/src/components/Journal/Journal.css'), 'utf8')
-// Remaining hard-coded spacing/radius declarations in Journal.css after the
-// 2026-12-12 lossless token migration. Lower this only by tokenising more values.
-const JOURNAL_TOKEN_BASELINE = 19
+// Journal.css reached zero hard-coded spacing/radius declarations in the 2026-12-13 UI polish pass.
+const JOURNAL_TOKEN_BASELINE = 0
 
 describe('design token guardrails', () => {
   it('defines the spacing, radius and typography token scales', () => {
@@ -149,11 +134,11 @@ describe('design token guardrails', () => {
     const hardBackdrops: string[] = []
     for (const entry of allStylesheets) {
       const css = readFileSync(resolve(process.cwd(), STYLES_ROOT, entry), 'utf8')
-      if (/font-size\s*:\s*11px\b/.test(css)) subFloor.push(entry)
+      if (/(?:font-size|font)\s*:[^;}]*?(?<![.\d])(?:[1-9]|1[01])px\b/.test(css)) subFloor.push(entry)
       const backdropMatches = css.match(/::backdrop\s*\{[^}]*background\s*:\s*([^;}]+)/g) || []
       if (backdropMatches.some(rule => !/background\s*:\s*(?:transparent|var\(--dialog-backdrop\))\s*$/.test(rule))) hardBackdrops.push(entry)
     }
-    expect(subFloor, `Stylesheets still using 11px font-size:\n${subFloor.join('\n')}`).toEqual([])
+    expect(subFloor, `Stylesheets still using sub-12px font-size:\n${subFloor.join('\n')}`).toEqual([])
     expect(hardBackdrops, `Stylesheets with hard-coded opaque ::backdrop:\n${hardBackdrops.join('\n')}`).toEqual([])
   })
 })

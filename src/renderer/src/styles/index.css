@@ -339,7 +339,7 @@ html, body, #root {
 
 .clipboard-bubble-actions button:hover {
   background: var(--accent);
-  color: white;
+  color: var(--on-accent);
 }
 
 .file-error-bubble {

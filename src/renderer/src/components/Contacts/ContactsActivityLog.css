@@ -4,7 +4,10 @@
 .contacts-activity header i { width: 7px; height: 7px; border-radius: 50%; background: var(--text-muted); }
 .contacts-activity header i[data-live=true] { background: var(--accent); animation: contacts-live-pulse 1s ease-in-out infinite; }
 .contacts-activity header > span, .contacts-activity time, .contacts-activity footer { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
-.contacts-activity-viewport { flex: 1; min-height: 0; overflow: hidden; overscroll-behavior: contain; overflow-anchor: none; border-radius: var(--radius-md); background: var(--bg-secondary); }
+.contacts-activity-viewport-wrap { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.contacts-activity-viewport { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; overflow-anchor: none; border-radius: var(--radius-md); background: var(--bg-secondary); scrollbar-gutter: stable; }
+.contacts-activity-jump { position: absolute; left: 50%; bottom: var(--space-4); transform: translateX(-50%); z-index: 2; border: 1px solid var(--border); border-radius: var(--radius-pill); padding: var(--space-2) var(--space-5); background: var(--bg-primary); color: var(--text-primary); font-size: var(--font-xs); font-weight: 500; box-shadow: var(--shadow-sm); cursor: pointer; white-space: nowrap; transition: background-color .15s ease, border-color .15s ease; }
+.contacts-activity-jump:hover { background: var(--hover-bg); border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
 .contacts-activity-viewport ol { margin: 0; padding: var(--space-2) var(--space-4); list-style: none; }
 .contacts-activity-viewport p { color: var(--text-secondary); padding: var(--space-5); }
 .contacts-activity-viewport li { display: grid; grid-template-columns: 60px minmax(0, 1fr); align-items: center; gap: var(--space-1) var(--space-4); padding: var(--space-4) 0; border-bottom: 1px solid var(--border); }
@@ -14,7 +17,7 @@
 .contacts-activity-viewport li[data-kind=heartbeat] { animation: contacts-log-enter 240ms ease-out; }
 .contacts-activity-viewport li[data-kind=heartbeat] > span { color: var(--text-secondary); }
 .contacts-activity-viewport li[data-kind=failed] > span { color: var(--error); }
-.contacts-activity-viewport b { font-size: 10px; color: var(--accent); font-weight: 500; margin-right: var(--space-3); }
+.contacts-activity-viewport b { font-size: var(--font-xs); color: var(--accent); font-weight: 500; margin-right: var(--space-3); }
 .contacts-activity footer { padding-top: 8px; font-size: var(--font-xs); line-height: 1.5; }
 @keyframes contacts-live-pulse { 50% { opacity: .4; } }
 @keyframes contacts-log-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }

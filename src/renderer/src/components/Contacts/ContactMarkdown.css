@@ -2,21 +2,24 @@
 .contact-markdown.contact-markdown :is(p, div) { white-space: normal; }
 .contact-markdown > :first-child { margin-top: 0; }
 .contact-markdown > :last-child { margin-bottom: 0; }
-.contact-markdown :is(h1, h2, h3, h4, h5, h6) { margin: 1.2em 0 .55em; line-height: 1.4; }
-.contact-markdown :is(h1, h2) { font-size: 1.15em; }
-.contact-markdown :is(h3, h4, h5, h6) { font-size: 1em; }
+.contact-markdown :is(h1, h2, h3, h4, h5, h6) { margin: 1.25em 0 .55em; line-height: 1.4; }
+.contact-markdown h1 { font-size: 1.4em; font-weight: 650; }
+.contact-markdown h2 { font-size: 1.22em; font-weight: 600; }
+.contact-markdown h3 { font-size: 1.08em; font-weight: 600; }
+.contact-markdown :is(h4, h5, h6) { font-size: 1em; font-weight: 600; }
 .contact-markdown p { margin: .65em 0; }
 .contact-markdown :is(ul, ol) { padding-left: 1.6em; margin: .65em 0; }
 .contact-markdown li { margin: .25em 0; }
 .contact-markdown.contact-markdown strong { display: inline; margin: 0; }
 .contact-markdown blockquote { border-left: 3px solid var(--border); margin: .8em 0; padding: .1em 1em; color: var(--text-secondary); }
-.contact-markdown pre { overflow-x: auto; max-width: 100%; white-space: pre; padding: var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-lg); }
-.contact-markdown code { font-family: Consolas, monospace; font-size: .92em; }
-.contact-markdown :not(pre) > code { white-space: break-spaces; padding: 1px 4px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.contact-markdown pre { overflow-x: auto; max-width: 100%; white-space: pre; padding: var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--code-bg); }
+.contact-markdown code { font-family: var(--font-mono); font-size: .92em; }
+.contact-markdown :not(pre) > code { white-space: break-spaces; padding: var(--space-1) var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--code-bg); }
 .contact-markdown img { max-width: 100%; height: auto; }
 .contact-markdown .contact-markdown-table { max-width: 100%; overflow-x: auto; margin: .8em 0; }
 .contact-markdown-table:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .contact-markdown table { border-collapse: collapse; width: 100%; font-size: .95em; }
 .contact-markdown :is(th, td) { border: 1px solid var(--border); padding: var(--space-4) var(--space-5); min-width: 5em; vertical-align: top; }
-.contact-markdown th { font-weight: 600; }
+.contact-markdown th { font-weight: 600; background: var(--bg-secondary); text-align: left; }
 .contact-markdown hr { border: 0; border-top: 1px solid var(--border); margin: 1em 0; }
+.delivery-reader .contact-markdown, .agent-report .contact-markdown { max-width: 72ch; }

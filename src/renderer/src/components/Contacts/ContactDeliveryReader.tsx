@@ -204,7 +204,14 @@ export default function ContactDeliveryReader({ characterId, topic, busy = false
     {!loading && !error && !artifact && <div className="delivery-empty"><p>尚未保存可阅读的成果正文。</p><p className="agent-caption">进展中提到“已完成”不代表已有正文。旧任务的内容可能保存在工作报告中。</p>{onReport && <button type="button" onClick={onReport}>查看最近工作报告</button>}</div>}
     {artifact && !loading && <>
       {latest > artifact.version && <p role="status">有新版成果可读。<button type="button" data-delivery-latest onClick={() => void load(latest, resume)}>查看版本 {latest}</button></p>}
-      {resume && <button type="button" data-delivery-resume onClick={() => { setPlain(true); void load(resume.ref.version, resume) }}>继续阅读 · 版本 {resume.ref.version}</button>}
+      <div className="delivery-action-bar" role="toolbar" aria-label="正文引用与修订">
+        {resume && <button type="button" data-delivery-resume onClick={() => { setPlain(true); void load(resume.ref.version, resume) }}>继续阅读 · 版本 {resume.ref.version}</button>}
+        <button type="button" data-delivery-output-preference onClick={() => setOutputDialog(true)}>阅读偏好</button>
+        <button type="button" data-delivery-discuss onMouseDown={e => e.preventDefault()} onClick={() => void cite('discuss')}>引用讨论</button>
+        <button type="button" data-delivery-revise disabled={busy} onMouseDown={e => e.preventDefault()} onClick={() => void cite('content')}>提出修改</button>
+        <button type="button" data-delivery-handoff disabled={busy} onClick={() => setHandoff(true)}>交给联系人评审</button>
+      </div>
+      {citationError && <p role="alert" className="agent-error">{citationError}</p>}
       {readingError && <p role="alert">{readingError}<button type="button" onClick={flushReading}>重试保存位置</button></p>}
       <ResultDesignView task={{domain:"contact",ownerId:characterId,taskId:topic.id}} sourceId={String(artifact.version)} active={active && view === "delivery"} forcePlain={plain} initialSectionId={initialRef?.sectionId} onReadingPosition={(sectionId, ratio)=>{
         const section=artifact.sections.find(s=>s.id===sectionId)
@@ -225,13 +232,6 @@ export default function ContactDeliveryReader({ characterId, topic, busy = false
       })}<p className="agent-caption">完成条件与阶段以当前查看版本为准；未列出的分节正文保持不变。</p></details>}
       </details>
     </>}
-      {artifact && <div className="agent-actions" aria-label="正文引用与修订">
-      <button type="button" data-delivery-output-preference onClick={() => setOutputDialog(true)}>阅读偏好</button>
-      <button type="button" data-delivery-discuss onMouseDown={e => e.preventDefault()} onClick={() => void cite('discuss')}>引用讨论</button>
-      <button type="button" data-delivery-revise disabled={busy} onMouseDown={e => e.preventDefault()} onClick={() => void cite('content')}>提出修改</button>
-      <button type="button" data-delivery-handoff disabled={busy} onClick={() => setHandoff(true)}>交给联系人评审</button>
-    </div>}
-    {citationError && <p role="alert">{citationError}</p>}
     {artifact && outputDialog && <ContactOutputDialog characterId={characterId} topicId={topic.id} version={artifact.version} onClose={() => setOutputDialog(false)} />}
     {contextRecord && <ContactContextReferences key={contextRecord.requestId} record={contextRecord} />}
     <ContactDeliveryFeedback owner={characterId} topicId={topic.id} active={active && view === 'delivery'} onOpen={version => load(version)} />

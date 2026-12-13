@@ -109,6 +109,11 @@ export default function Settings({ onClose, petVisible, onPetVisibleChange, drag
   const [soulHistory, setSoulHistory] = useState<SoulVersion[]>([])
   const [selectedSoulVersionId, setSelectedSoulVersionId] = useState('')
   const settingsNavRef = useRef<HTMLElement>(null)
+  const settingsContentRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    settingsContentRef.current?.scrollTo({ top: 0 })
+  }, [activeNav])
 
   const fetchAvailableModels = useCallback(async () => {
     const epoch = ++diagnosticEpoch.current
@@ -204,10 +209,11 @@ export default function Settings({ onClose, petVisible, onPetVisibleChange, drag
       requestAnimationFrame(() => {
         const target = document.getElementById(entry.fieldId as string)
         if (!target) return
-        target.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
-        target.classList.add('settings-field-flash')
-        window.setTimeout(() => target.classList.remove('settings-field-flash'), 1600)
-        if (target instanceof HTMLElement) target.focus({ preventScroll: true })
+        const flashTarget = target.closest('.settings-field') ?? target
+        flashTarget.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+        flashTarget.classList.add('settings-field-flash')
+        window.setTimeout(() => flashTarget.classList.remove('settings-field-flash'), 1600)
+        if (target instanceof HTMLElement && typeof target.focus === 'function') target.focus({ preventScroll: true })
       })
     })
   }, [onOpenMemoryWorkspace, onOpenJournalWorkspace])
@@ -337,45 +343,60 @@ export default function Settings({ onClose, petVisible, onPetVisibleChange, drag
               )}
             </div>
           )}
-          {filteredNavItems.filter(item => !embedded || !['memory', 'journal'].includes(item.key)).map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              data-settings-nav
-              className={`settings-nav-item${activeNav === item.key ? ' active' : ''}`}
-              title={item.key === 'memory' ? '打开记忆工作区（与主导航「记忆」同一入口）' : item.key === 'journal' ? '打开工作日志工作区（与主导航「活动」同一入口）' : undefined}
-              onClick={() => {
-                if (item.key === 'journal') { if (onOpenJournalWorkspace) onOpenJournalWorkspace(); else void window.electronAPI.journal.open() }
-                else if (item.key === 'memory' && onOpenMemoryWorkspace) onOpenMemoryWorkspace()
-                else setActiveNav(item.key)
-              }}
-              onKeyDown={handleNavKeyDown}
-              aria-current={activeNav === item.key ? 'page' : undefined}
-            >
-              {item.key.startsWith('plugin-') ? (
-                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M6 2.5v2M10 2.5v2M3.5 6h9M4.5 6v6.5h7V6M6 12.5v1M10 12.5v1" />
-                  <path d="M5 4.5h6a2 2 0 012 2v1H3v-1a2 2 0 012-2z" />
-                </svg>
-              ) : (
-                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  {item.key === 'ai' && <><rect x="2" y="3" width="10" height="9" rx="2"/><circle cx="5" cy="7.5" r="1"/><circle cx="9" cy="7.5" r="1"/><path d="M5 3V1.5M9 3V1.5"/></>}
-                  {item.key === 'tools' && <><path d="M3 3.5h8v7H3z"/><path d="M5 1.5v2M9 1.5v2M5 10.5v2M9 10.5v2M1.5 5h1.5M11 5h1.5M1.5 9h1.5M11 9h1.5"/></>}
-                  {item.key === 'memory' && <><path d="M4 3.5a3 3 0 016 0v7a3 3 0 01-6 0z"/><path d="M5.5 6h3M5.5 8.5h3"/></>}
-                  {item.key === 'journal' && <><rect x="3" y="1.5" width="8" height="11" rx="1"/><path d="M5 4h4M5 7h4M5 10h2"/></>}
-                  {item.key === 'capabilities' && <><circle cx="7" cy="7" r="2"/><path d="M7 1.5v2M7 10.5v2M1.5 7h2M10.5 7h2M3 3l1.4 1.4M9.6 9.6l1.4 1.4M11 3l-1.4 1.4M4.4 9.6L3 11"/></>}
-                  {item.key === 'persona' && <><circle cx="7" cy="5" r="2.5"/><path d="M2.5 12c.7-2.3 2.2-3.5 4.5-3.5s3.8 1.2 4.5 3.5"/></>}
-                  {item.key === 'general' && <><circle cx="7" cy="7" r="2"/><path d={item.icon}/></>}
-                  {item.key === 'about' && <><circle cx="7" cy="7" r="5.5"/><path d={item.icon}/></>}
-                </svg>
-              )}
-              <span>{item.label}</span>
-            </button>
-          ))}
+          <div className="settings-nav-list">
+          {(() => {
+            const visibleNavItems = filteredNavItems.filter(item => !embedded || !['memory', 'journal'].includes(item.key))
+            const coreKeys = new Set(['ai', 'tools', 'memory', 'journal', 'capabilities'])
+            let renderedDivider = false
+            const hasCore = visibleNavItems.some((item) => coreKeys.has(item.key))
+            const hasPersonal = visibleNavItems.some((item) => !coreKeys.has(item.key))
+            return visibleNavItems.map((item) => {
+              const showDivider = hasCore && hasPersonal && !renderedDivider && !coreKeys.has(item.key)
+              if (showDivider) renderedDivider = true
+              return (
+                <div key={item.key} className="settings-nav-item-wrap">
+                  {showDivider && <div className="settings-nav-divider" role="separator" aria-hidden="true" />}
+                  <button
+                    type="button"
+                    data-settings-nav
+                    className={`settings-nav-item${activeNav === item.key ? ' active' : ''}`}
+                    title={item.key === 'memory' ? '打开记忆工作区（与主导航「记忆」同一入口）' : item.key === 'journal' ? '打开工作日志工作区（与主导航「活动」同一入口）' : undefined}
+                    onClick={() => {
+                      if (item.key === 'journal') { if (onOpenJournalWorkspace) onOpenJournalWorkspace(); else void window.electronAPI.journal.open() }
+                      else if (item.key === 'memory' && onOpenMemoryWorkspace) onOpenMemoryWorkspace()
+                      else setActiveNav(item.key)
+                    }}
+                    onKeyDown={handleNavKeyDown}
+                    aria-current={activeNav === item.key ? 'page' : undefined}
+                  >
+                    {item.key.startsWith('plugin-') ? (
+                      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M6 2.5v2M10 2.5v2M3.5 6h9M4.5 6v6.5h7V6M6 12.5v1M10 12.5v1" />
+                        <path d="M5 4.5h6a2 2 0 012 2v1H3v-1a2 2 0 012-2z" />
+                      </svg>
+                    ) : (
+                      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        {item.key === 'ai' && <><rect x="2" y="3" width="10" height="9" rx="2"/><circle cx="5" cy="7.5" r="1"/><circle cx="9" cy="7.5" r="1"/><path d="M5 3V1.5M9 3V1.5"/></>}
+                        {item.key === 'tools' && <><path d="M3 3.5h8v7H3z"/><path d="M5 1.5v2M9 1.5v2M5 10.5v2M9 10.5v2M1.5 5h1.5M11 5h1.5M1.5 9h1.5M11 9h1.5"/></>}
+                        {item.key === 'memory' && <><path d="M4 3.5a3 3 0 016 0v7a3 3 0 01-6 0z"/><path d="M5.5 6h3M5.5 8.5h3"/></>}
+                        {item.key === 'journal' && <><rect x="3" y="1.5" width="8" height="11" rx="1"/><path d="M5 4h4M5 7h4M5 10h2"/></>}
+                        {item.key === 'capabilities' && <><circle cx="7" cy="7" r="2"/><path d="M7 1.5v2M7 10.5v2M1.5 7h2M10.5 7h2M3 3l1.4 1.4M9.6 9.6l1.4 1.4M11 3l-1.4 1.4M4.4 9.6L3 11"/></>}
+                        {item.key === 'persona' && <><circle cx="7" cy="5" r="2.5"/><path d="M2.5 12c.7-2.3 2.2-3.5 4.5-3.5s3.8 1.2 4.5 3.5"/></>}
+                        {item.key === 'general' && <><circle cx="7" cy="7" r="2"/><path d={item.icon}/></>}
+                        {item.key === 'about' && <><circle cx="7" cy="7" r="5.5"/><path d={item.icon}/></>}
+                      </svg>
+                    )}
+                    <span>{item.label}</span>
+                  </button>
+                </div>
+              )
+            })
+          })()}
+          </div>
           {filteredNavItems.length === 0 && !navQuery.trim() && <span className="settings-nav-empty">没有匹配项</span>}
         </nav>
 
-        <div className="settings-content">
+        <div ref={settingsContentRef} className="settings-content">
           {activeNav === 'ai' && (
             <div className="settings-pane">
               <div className="settings-pane-heading">
@@ -417,7 +438,7 @@ export default function Settings({ onClose, petVisible, onPetVisibleChange, drag
                     onBlur={() => { void save({ apiKey: config.apiKey }) }}
                     placeholder="sk-..."
                   />
-                  <button className="settings-key-toggle" onClick={() => setShowKey(!showKey)} aria-label={showKey ? '隐藏 API Key' : '显示 API Key'}>
+                  <button type="button" className="app-button settings-key-toggle" onClick={() => setShowKey(!showKey)} aria-label={showKey ? '隐藏 API Key' : '显示 API Key'}>
                     {showKey ? '隐藏' : '显示'}
                   </button>
                 </div>
@@ -445,7 +466,6 @@ export default function Settings({ onClose, petVisible, onPetVisibleChange, drag
                       <input
                         id="settings-model"
                         type="text"
-                        autoFocus
                         value={config.model}
                         onChange={(e) => { setConfig((prev) => ({ ...prev, model: e.target.value })); setSaveStatus('修改后移出输入框即可保存。') }}
                         onBlur={() => { void save({ model: config.model }) }}
@@ -456,7 +476,7 @@ export default function Settings({ onClose, petVisible, onPetVisibleChange, drag
                       {modelOptions.length > 0 && (
                         <button
                           type="button"
-                          className="settings-model-mode-btn"
+                          className="app-button settings-model-mode-btn"
                           onClick={() => setManualModelEntry(false)}
                         >返回列表</button>
                       )}
@@ -464,7 +484,7 @@ export default function Settings({ onClose, petVisible, onPetVisibleChange, drag
                   )}
                   <button
                     type="button"
-                    className="settings-fetch-btn"
+                    className="app-button settings-fetch-btn"
                     onClick={() => { void fetchAvailableModels() }}
                     disabled={modelFetchStatus === 'loading'}
                   >
@@ -515,7 +535,8 @@ export default function Settings({ onClose, petVisible, onPetVisibleChange, drag
                 <label htmlFor="settings-soul">SOUL.md 人格设定</label>
                 <div id="settings-soul-help" className="settings-help">保存后会立即应用到下一次 AI 对话。</div>
                 <button
-                  className="settings-secondary-btn"
+                  type="button"
+                  className="app-button settings-secondary-btn"
                   onClick={() => { setConfig((prev) => ({ ...prev, soulMd: DEFAULT_SOUL_MD })); void saveSoulVersion(DEFAULT_SOUL_MD) }}
                 >恢复默认人格</button>
                 <textarea
@@ -537,7 +558,12 @@ export default function Settings({ onClose, petVisible, onPetVisibleChange, drag
                     </label>
                     {selectedSoulVersion && (
                       <pre className="settings-soul-diff" aria-label="SOUL.md 版本差异">
-                        {soulDiff.length > 0 ? soulDiff.join('\n') : '当前版本与所选版本没有差异。'}
+                        {soulDiff.length > 0 ? soulDiff.map((line, index) => (
+                          <span
+                            key={index}
+                            className={line.startsWith('+ ') ? 'is-add' : line.startsWith('- ') ? 'is-del' : 'is-ctx'}
+                          >{line}</span>
+                        )) : '当前版本与所选版本没有差异。'}
                       </pre>
                     )}
                   </div>
@@ -577,7 +603,7 @@ export default function Settings({ onClose, petVisible, onPetVisibleChange, drag
           {activeNav === 'general' && (
             <div className="settings-pane">
               <div className="settings-pane-heading">
-                <h2>通用设置</h2>
+                <h2>通用</h2>
                 <p>调整启动行为、宠物显示和常用快捷键。</p>
               </div>
               <div className="settings-card">
@@ -678,7 +704,7 @@ export default function Settings({ onClose, petVisible, onPetVisibleChange, drag
                     onKeyDown={(e) => { if (e.key === 'Enter') void save({ hotkey: hotkeyDraft }) }}
                     aria-describedby="settings-hotkey-help"
                   />
-                  <button className="settings-secondary-btn" onClick={() => { void save({ hotkey: hotkeyDraft }) }}>应用</button>
+                  <button type="button" className="app-button settings-secondary-btn" onClick={() => { void save({ hotkey: hotkeyDraft }) }}>应用</button>
                 </div>
               </div>
               <div id="settings-hotkey-help" className="settings-help">示例：Alt+Space、CommandOrControl+Shift+Y</div>
@@ -687,8 +713,8 @@ export default function Settings({ onClose, petVisible, onPetVisibleChange, drag
                 <div className="settings-hotkey-row settings-search-hotkey-row">
                   <input id="settings-search-hotkey" value={searchHotkeyDraft} maxLength={128} placeholder="CommandOrControl+K" aria-describedby="settings-search-hotkey-help"
                     onChange={event => setSearchHotkeyDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') void save({ searchHotkey: searchHotkeyDraft }) }} />
-                  <button className="settings-secondary-btn" onClick={() => { void save({ searchHotkey: searchHotkeyDraft }) }}>应用</button>
-                  <button className="settings-secondary-btn" onClick={() => { void save({ searchHotkey: DEFAULT_CONFIG.searchHotkey }) }}>恢复默认</button>
+                  <button type="button" className="app-button settings-secondary-btn" onClick={() => { void save({ searchHotkey: searchHotkeyDraft }) }}>应用</button>
+                  <button type="button" className="app-button settings-secondary-btn" onClick={() => { void save({ searchHotkey: DEFAULT_CONFIG.searchHotkey }) }}>恢复默认</button>
                 </div>
                 <div id="settings-search-hotkey-help" className="settings-help">在应用面板内生效。默认 Ctrl+K（Mac 为 ⌘K），支持如 Alt+K、CommandOrControl+Shift+K；留空应用可关闭。</div>
               </div>
@@ -698,9 +724,10 @@ export default function Settings({ onClose, petVisible, onPetVisibleChange, drag
               <div className="settings-help">问候、回来提示和休息提醒由 ChouYu 发到聊天。每日问候在当天首次活跃时发送。下方可配置定时提醒和联系人晨间总结，与 ChouYu 聊天中的“任务”同步。</div>
               <div className="settings-card settings-toggle-card">
               <div className="settings-field settings-field-row">
-                <label>开机问好</label>
+                <label htmlFor="settings-proactive-greeting">开机问好</label>
                 <label className="settings-switch">
                   <input
+                    id="settings-proactive-greeting"
                     type="checkbox"
                     aria-label="开机问好"
                     checked={config.proactiveGreeting}
@@ -710,13 +737,14 @@ export default function Settings({ onClose, petVisible, onPetVisibleChange, drag
                 </label>
               </div>
               <div className="settings-field settings-field-row">
-                <label>回来时打招呼</label>
-                <label className="settings-switch"><input type="checkbox" aria-label="回来时打招呼" checked={config.proactiveReturn} onChange={e => save({ proactiveReturn: e.target.checked })} /><span className="settings-switch-slider" /></label>
+                <label htmlFor="settings-proactive-return">回来时打招呼</label>
+                <label className="settings-switch"><input id="settings-proactive-return" type="checkbox" aria-label="回来时打招呼" checked={config.proactiveReturn} onChange={e => save({ proactiveReturn: e.target.checked })} /><span className="settings-switch-slider" /></label>
               </div>
               <div className="settings-field settings-field-row">
-                <label>休息提醒</label>
+                <label htmlFor="settings-proactive-rest">休息提醒</label>
                 <label className="settings-switch">
                   <input
+                    id="settings-proactive-rest"
                     type="checkbox"
                     aria-label="休息提醒"
                     checked={config.proactiveRestReminder}
@@ -726,9 +754,10 @@ export default function Settings({ onClose, petVisible, onPetVisibleChange, drag
                 </label>
               </div>
               <div className="settings-field settings-field-row">
-                <label>任务系统通知（仍保留聊天提醒）</label>
+                <label htmlFor="settings-task-notifications">任务系统通知（仍保留聊天提醒）</label>
                 <label className="settings-switch">
                   <input
+                    id="settings-task-notifications"
                     type="checkbox"
                     aria-label="任务到期通知"
                     checked={config.taskNotifications !== false}
@@ -738,9 +767,10 @@ export default function Settings({ onClose, petVisible, onPetVisibleChange, drag
                 </label>
               </div>
               <div className="settings-field settings-field-row">
-                <label>剪贴板感知</label>
+                <label htmlFor="settings-clipboard-watch">剪贴板感知</label>
                 <label className="settings-switch">
                   <input
+                    id="settings-clipboard-watch"
                     type="checkbox"
                     aria-label="剪贴板感知"
                     checked={config.clipboardWatch}
@@ -750,16 +780,11 @@ export default function Settings({ onClose, petVisible, onPetVisibleChange, drag
                 </label>
               </div>
               <div className="settings-field settings-field-row">
-                <label>AI 工具调用</label>
-                <label className="settings-switch">
-                  <input
-                    type="checkbox"
-                    aria-label="AI 工具调用"
-                    checked={config.aiToolsEnabled}
-                    onChange={(e) => save({ aiToolsEnabled: e.target.checked })}
-                  />
-                  <span className="settings-switch-slider" />
-                </label>
+                <div>
+                  <label>AI 工具调用</label>
+                  <div className="settings-help">当前{config.aiToolsEnabled ? '已开启' : '已关闭'}，可在「操作权限」中统一管理总开关与授权模式。</div>
+                </div>
+                <button type="button" className="app-button settings-secondary-btn" onClick={() => setActiveNav('tools')}>前往操作权限</button>
               </div>
               </div>
             </div>
@@ -770,19 +795,19 @@ export default function Settings({ onClose, petVisible, onPetVisibleChange, drag
           {activeNav === 'about' && (
             <div className="settings-pane settings-about-pane">
               <div className="settings-about-logo">
-                <svg width="48" height="48" viewBox="0 0 80 80">
+                <svg width="48" height="48" viewBox="0 0 80 80" aria-hidden="true">
                   <circle cx="40" cy="44" r="28" fill="var(--accent)"/>
-                  <ellipse cx="30" cy="38" rx="4" ry="5" fill="white"/>
-                  <ellipse cx="50" cy="38" rx="4" ry="5" fill="white"/>
+                  <ellipse cx="30" cy="38" rx="4" ry="5" fill="#ffffff" stroke="color-mix(in srgb, var(--on-accent) 24%, transparent)" strokeWidth="1"/>
+                  <ellipse cx="50" cy="38" rx="4" ry="5" fill="#ffffff" stroke="color-mix(in srgb, var(--on-accent) 24%, transparent)" strokeWidth="1"/>
                   <circle cx="30" cy="39" r="2.5" fill="#2d2d2d"/>
                   <circle cx="50" cy="39" r="2.5" fill="#2d2d2d"/>
-                  <path d="M 32 52 Q 40 58 48 52" stroke="#2d2d2d" fill="none" strokeWidth="2" strokeLinecap="round"/>
+                  <path d="M 32 52 Q 40 58 48 52" stroke="var(--on-accent)" fill="none" strokeWidth="2" strokeLinecap="round"/>
                 </svg>
               </div>
               <div className="settings-about-name">ChouYu</div>
               <div className="settings-about-version">v{appVersion}</div>
               <div className="settings-about-desc">你的桌面 AI 宠物助手</div>
-              <UpdateStatus />
+              <div id="settings-about-update"><UpdateStatus /></div>
             </div>
           )}
 
@@ -792,9 +817,9 @@ export default function Settings({ onClose, petVisible, onPetVisibleChange, drag
             if (!plugin) return null
             return <PluginSettingsTab plugin={plugin} />
           })()}
-          {saveError && <div className="settings-error" role="alert">{saveError}</div>}
         </div>
       </div>
+      {saveError && <div className="settings-error" role="alert">{saveError}</div>}
     </div>
   )
 }

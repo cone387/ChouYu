@@ -1,4 +1,4 @@
-import { useRef, useCallback, useEffect, useState } from 'react'
+import { useRef, useCallback, useEffect, useLayoutEffect, useState } from 'react'
 import PetSvg from './PetSvg'
 import { PetState } from '../../shared/types'
 import { SNAP_DISTANCE } from '../../shared/constants'
@@ -25,8 +25,20 @@ export default function Pet({ position, onPositionChange, onClick, onOpenSetting
   const dragStartRef = useRef({ screenX: 0, screenY: 0, posX: 0, posY: 0 })
   const posRef = useRef(position)
   const containerRef = useRef<HTMLDivElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null)
   const [dragOver, setDragOver] = useState(false)
+  const [isDragging, setIsDragging] = useState(false)
+
+  const snappedEdge = position.x < 0
+    ? 'left'
+    : position.x + size > window.innerWidth
+      ? 'right'
+      : position.y < 0
+        ? 'top'
+        : position.y + size > window.innerHeight
+          ? 'bottom'
+          : undefined
 
   const applyPosition = useCallback((x: number, y: number) => {
     const el = containerRef.current
@@ -66,6 +78,7 @@ export default function Pet({ position, onPositionChange, onClick, onOpenSetting
       if (!draggingRef.current && (Math.abs(dx) > 3 || Math.abs(dy) > 3)) {
         draggingRef.current = true
         hasDraggedRef.current = true
+        setIsDragging(true)
       }
       if (!draggingRef.current) return
 
@@ -80,6 +93,7 @@ export default function Pet({ position, onPositionChange, onClick, onOpenSetting
       window.removeEventListener('pointerup', onUp, true)
       window.removeEventListener('pointercancel', onUp, true)
       ;(window as any).__petDragging = false
+      setIsDragging(false)
 
       if (!hasDraggedRef.current) {
         onClick()
@@ -127,16 +141,19 @@ export default function Pet({ position, onPositionChange, onClick, onOpenSetting
   const handleContextMenu = useCallback((e: React.MouseEvent) => {
     e.preventDefault()
     e.stopPropagation()
-    const menuW = 120
-    const menuH = 80
-    let x = e.clientX
-    let y = e.clientY
-    if (x + menuW > window.innerWidth) x = window.innerWidth - menuW - 4
-    if (y + menuH > window.innerHeight) y = window.innerHeight - menuH - 4
-    if (x < 4) x = 4
-    if (y < 4) y = 4
-    setContextMenu({ x, y })
+    setContextMenu({ x: e.clientX, y: e.clientY })
   }, [])
+
+  useLayoutEffect(() => {
+    if (!contextMenu || !menuRef.current) return
+    const rect = menuRef.current.getBoundingClientRect()
+    const margin = 8
+    const clampedX = Math.max(margin, Math.min(contextMenu.x, window.innerWidth - rect.width - margin))
+    const clampedY = Math.max(margin, Math.min(contextMenu.y, window.innerHeight - rect.height - margin))
+    if (clampedX !== contextMenu.x || clampedY !== contextMenu.y) {
+      setContextMenu({ x: clampedX, y: clampedY })
+    }
+  }, [contextMenu])
 
   useEffect(() => {
     if (!contextMenu) return
@@ -205,6 +222,8 @@ export default function Pet({ position, onPositionChange, onClick, onOpenSetting
       <div
         ref={containerRef}
         data-interactive
+        data-snapped={snappedEdge}
+        data-dragging={isDragging ? 'true' : undefined}
         role="button"
         tabIndex={0}
         aria-label="ChouYu 桌面宠物，按 Enter 打开聊天"
@@ -228,13 +247,18 @@ export default function Pet({ position, onPositionChange, onClick, onOpenSetting
       </div>
       {contextMenu && (
         <div
+          ref={menuRef}
           data-interactive
-          data-escape-overlay className="pet-context-menu"
+          data-escape-overlay
+          className="pet-context-menu"
+          role="menu"
+          aria-label="桌面宠物菜单"
           style={{ left: contextMenu.x, top: contextMenu.y }}
         >
-          <button onClick={() => { setContextMenu(null); onOpenAssistantChat() }}>查看消息</button>
-          <button onClick={() => { setContextMenu(null); onOpenSettings() }}>设置</button>
-          <button onClick={() => { setContextMenu(null); void window.electronAPI.quitApp() }}>退出</button>
+          <button type="button" role="menuitem" onClick={() => { setContextMenu(null); onOpenAssistantChat() }}>查看消息</button>
+          <button type="button" role="menuitem" onClick={() => { setContextMenu(null); onOpenSettings() }}>设置</button>
+          <div className="pet-context-divider" role="separator" />
+          <button type="button" role="menuitem" className="pet-context-danger" onClick={() => { setContextMenu(null); void window.electronAPI.quitApp() }}>退出</button>
         </div>
       )}
     </>

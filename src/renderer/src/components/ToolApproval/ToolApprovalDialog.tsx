@@ -9,13 +9,14 @@ interface ToolApprovalDialogProps {
   onResolve: (approved: boolean) => void
 }
 
-function formatArguments(arguments_: Record<string, unknown>): string {
-  const entries = Object.entries(arguments_)
-  if (entries.length === 0) return '此工具不需要额外参数。'
-  return entries.map(([key, value]) => {
+function formatArgumentEntries(arguments_: Record<string, unknown>): Array<{ key: string; value: string }> {
+  return Object.entries(arguments_).map(([key, value]) => {
     const formatted = typeof value === 'string' ? value : JSON.stringify(value)
-    return `${key}: ${formatted.length > 500 ? formatted.slice(0, 500) + '…' : formatted}`
-  }).join('\n')
+    return {
+      key,
+      value: formatted.length > 500 ? formatted.slice(0, 500) + '…' : formatted
+    }
+  })
 }
 
 export default function ToolApprovalDialog({ request, onResolve }: ToolApprovalDialogProps) {
@@ -47,6 +48,8 @@ export default function ToolApprovalDialog({ request, onResolve }: ToolApprovalD
     }
   }, [onResolve])
 
+  const argumentEntries = request.preview ? [] : formatArgumentEntries(request.arguments)
+
   return createPortal(
       <dialog ref={dialogRef} data-interactive data-interactive-bounds className={`tool-approval-dialog risk-${request.risk}`} role="alertdialog" aria-modal="true" aria-labelledby="tool-approval-title" aria-describedby="tool-approval-description"
         onCancel={event => { event.preventDefault(); event.stopPropagation(); onResolve(false) }}>
@@ -64,8 +67,21 @@ export default function ToolApprovalDialog({ request, onResolve }: ToolApprovalD
           <span aria-hidden="true" />
           {getToolRiskLabel(request.risk)}
         </div>
-        <pre className={`tool-approval-arguments${request.preview ? ' tool-approval-preview' : ''}`}>{request.preview || formatArguments(request.arguments)}</pre>
-        <p className="tool-approval-help">操作会一直等待你的确认，不会因等待时间结束。允许后继续执行；点击拒绝或按 Esc 拒绝本次操作。</p>
+        {request.preview ? (
+          <pre className="tool-approval-arguments tool-approval-preview">{request.preview}</pre>
+        ) : argumentEntries.length > 0 ? (
+          <dl className="tool-approval-arguments tool-approval-kv">
+            {argumentEntries.map(({ key, value }) => (
+              <div key={key} className="tool-approval-kv-row">
+                <dt>{key}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : (
+          <p className="tool-approval-arguments tool-approval-empty">此工具不需要额外参数。</p>
+        )}
+        <p className="tool-approval-help">允许后继续执行；点击拒绝或按 Esc 取消本次操作。</p>
         <div className="tool-approval-actions">
           <button type="button" className="secondary" onClick={() => onResolve(false)}>拒绝</button>
           <button type="button" className="primary" onClick={() => onResolve(true)}>允许本次操作</button>

@@ -1,5 +1,4 @@
 .contact-analytics { padding: var(--space-7); min-width: 0; }
-.agent-tabs { flex-wrap: wrap; }
 .contact-analytics header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-5); }
 .contact-analytics h3, .contact-analytics h4 { margin: 0 0 var(--space-4); }
 .contact-analytics header p, .usage-note, .usage-chart-detail { color: var(--text-secondary); font-size: 12px; margin: var(--space-3) 0 var(--space-5-5); }
@@ -15,7 +14,7 @@
 .contact-analytics h4 small { font-size: var(--font-xs); color: var(--text-secondary); font-weight: 400; }
 .usage-timeline, .usage-chart { border: 1px solid var(--border); border-radius: var(--radius-card); padding: var(--space-5-5); margin: var(--space-5-5) 0; }
 .usage-legend { display: flex; gap: var(--space-5); flex-wrap: wrap; color: var(--text-secondary); font-size: var(--font-xs); }
-.usage-timeline-axis { display: flex; justify-content: space-between; margin: 12px 0 5px 100px; font-size: 10px; color: var(--text-secondary); }
+.usage-timeline-axis { display: flex; justify-content: space-between; margin: 12px 0 5px 100px; font-size: var(--font-xs); color: var(--text-secondary); }
 .usage-timeline-row { display: grid; grid-template-columns: 90px minmax(0,1fr); gap: var(--space-4-5); align-items: center; min-height: 42px; }
 .usage-timeline-row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .usage-track { position: relative; height: 38px; background: repeating-linear-gradient(to right, var(--border) 0 1px, transparent 1px 25%); border-bottom: 1px solid var(--border); }
@@ -26,7 +25,7 @@
 .usage-mode { margin-top: 22px; }
 .usage-mode > span { margin-right: auto; font-weight: 600; }
 .usage-chart svg { display: block; width: 100%; overflow: visible; }
-.usage-chart svg text { fill: var(--text-secondary); font-size: 10px; }
+.usage-chart svg text { fill: var(--text-secondary); font-size: var(--font-xs); }
 .usage-grid { stroke: var(--border); stroke-width: 1; }
 .usage-line { fill: none; stroke: var(--accent); stroke-width: 2; }
 .usage-token-bar { fill: var(--accent); }

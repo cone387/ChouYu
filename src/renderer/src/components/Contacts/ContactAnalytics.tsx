@@ -25,7 +25,7 @@ export function Trend({ data, time, cumulative, days, onDay }: { data: AgentAnal
   const visible = data.buckets.filter(b => b.start <= data.measuredAt)
   let sum = 0
   const values = visible.map(b => { const n = time ? b.executionMs / 60000 : b.tokens; sum += n; return cumulative ? sum : n })
-  const max = Math.max(time ? 1 / 60 : 1, ...values), height = 170, left = 44, base = 136, plot = width - left - 18
+  const max = Math.max(time ? 1 / 60 : 1, ...values), height = 170, left = 52, base = 136, plot = width - left - 18
   const x = (i: number) => left + (i + .5) * plot / data.buckets.length
   const y = (v: number) => base - v / max * 110
   const label = (b: UsageBucket) => days === 1 ? new Date(b.start).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false }) : new Date(b.start).toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' })
