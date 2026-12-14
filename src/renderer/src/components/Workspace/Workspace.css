@@ -120,7 +120,7 @@
 }
 .workspace-nav-item:hover { background: var(--hover-bg); color: var(--text-primary); }
 .workspace-nav-item[aria-current="page"],
-.workspace-nav-item[aria-current="page"]:hover { color: var(--accent); background: transparent; }
+.workspace-nav-item[aria-current="page"]:hover { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .workspace-nav-item[aria-current="page"]::before {
   content: '';
   position: absolute;

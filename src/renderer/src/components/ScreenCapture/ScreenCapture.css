@@ -24,7 +24,7 @@
 
 .screen-capture-selection {
   position: absolute;
-  border: 2px solid #4a9eff;
+  border: 2px solid var(--accent, #0a74da);
   background: transparent;
   box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.4);
   pointer-events: none;
@@ -55,21 +55,21 @@
 }
 
 .sc-btn-cancel {
-  background: #f0f0f0;
-  color: #666;
+  background: var(--bg-secondary, #f4f4f4);
+  color: var(--text-secondary, #5d6268);
 }
 
 .sc-btn-cancel:hover {
-  background: #e0e0e0;
+  background: var(--hover-bg, rgba(0, 0, 0, 0.08));
 }
 
 .sc-btn-confirm {
-  background: #4a9eff;
-  color: #fff;
+  background: var(--accent, #0a74da);
+  color: var(--on-accent, #ffffff);
 }
 
 .sc-btn-confirm:hover {
-  background: #3a8eef;
+  background: var(--accent-hover, #075eb3);
 }
 
 .screen-capture-hint {
