@@ -137,7 +137,7 @@
   cursor: default;
 }
 
-/* 微信式双行会话：圆角方头像跨两行，未读数叠放在头像右上角。 */
+/* 统一圆形头像，与右侧顶栏和消息区保持一致；未读数叠放在头像右上角。 */
 .conversation-item-avatar {
   position: relative;
   flex: none;
@@ -145,8 +145,8 @@
   width: 40px;
   height: 40px;
   place-items: center;
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border-radius: var(--radius-round);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
   font-size: 20px;
   line-height: 1;
 }

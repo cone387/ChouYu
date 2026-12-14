@@ -6,8 +6,8 @@
 :root {
   color-scheme: light;
   --bg-primary: #ffffff;
-  --bg-secondary: #f8fafc;
-  --bg-chrome: #eef3f8;
+  --bg-secondary: #f9f9f9;
+  --bg-chrome: #f3f3f3;
   --bg-panel: #ffffff;
   --text-primary: #171717;
   --text-secondary: #5d6268;
@@ -17,7 +17,7 @@
   --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.06);
   --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.12);
   --dialog-backdrop: rgba(0, 0, 0, 0.36);
-  --user-msg-bg: #f1f3f5;
+  --user-msg-bg: #f4f4f4;
   --ai-msg-bg: transparent;
   --code-bg: #f4f4f4;
   --accent: #171717;
