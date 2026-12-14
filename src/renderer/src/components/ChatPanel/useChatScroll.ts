@@ -4,6 +4,10 @@ export function isNearBottom(scrollTop: number, scrollHeight: number, clientHeig
   return scrollHeight - clientHeight - scrollTop <= 48
 }
 
+export function isFarFromBottom(scrollTop: number, scrollHeight: number, clientHeight: number): boolean {
+  return scrollHeight - clientHeight - scrollTop > 160
+}
+
 export function useChatScroll(
   container: RefObject<HTMLDivElement>,
   content: RefObject<HTMLDivElement>,
@@ -15,6 +19,7 @@ export function useChatScroll(
   const following = useRef(true)
   const previousTop = useRef(0)
   const [hasNewContent, setHasNewContent] = useState(false)
+  const [isAwayFromBottom, setIsAwayFromBottom] = useState(false)
   const previousMessages = useRef(messages)
 
   const scrollToLatest = useCallback(() => {
@@ -24,12 +29,14 @@ export function useChatScroll(
     element.scrollTop = element.scrollHeight
     previousTop.current = element.scrollTop
     setHasNewContent(false)
+    setIsAwayFromBottom(false)
   }, [container])
 
   useLayoutEffect(() => {
     following.current = !searching
     previousTop.current = 0
     setHasNewContent(false)
+    setIsAwayFromBottom(false)
     if (container.current) container.current.scrollTop = 0
   }, [sessionKey, searching, container])
 
@@ -82,11 +89,17 @@ export function useChatScroll(
       if ((following.current || pointerDown || towardBottom) && isNearBottom(element.scrollTop, element.scrollHeight, element.clientHeight)) {
         following.current = !searching
         setHasNewContent(false)
+        setIsAwayFromBottom(false)
+      } else if (!searching) {
+        setIsAwayFromBottom(isFarFromBottom(element.scrollTop, element.scrollHeight, element.clientHeight))
       }
       previousTop.current = element.scrollTop
     }
     const observer = new ResizeObserver(() => {
       if (following.current && !searching) scrollToLatest()
+      else if (!searching && element.clientHeight) {
+        setIsAwayFromBottom(isFarFromBottom(element.scrollTop, element.scrollHeight, element.clientHeight))
+      }
     })
     observer.observe(list)
     observer.observe(element)
@@ -107,5 +120,5 @@ export function useChatScroll(
     }
   }, [active, container, content, searching, sessionKey, scrollToLatest, messages.length > 0])
 
-  return { hasNewContent, scrollToLatest }
+  return { hasNewContent, isAwayFromBottom, scrollToLatest }
 }

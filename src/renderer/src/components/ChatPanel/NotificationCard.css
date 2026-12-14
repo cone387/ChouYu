@@ -1,32 +1,304 @@
-.reminder-actions.notification-card { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-4-5); width: 100%; min-width: 0; box-sizing: border-box; margin: var(--space-3) 0 0; padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--bg-primary); color: var(--text-primary); }
-.notification-card-header { display: flex; align-items: center; gap: var(--space-4-5); min-width: 0; }
-.notification-card-kind { display: flex; align-items: center; gap: var(--space-4); font-weight: 500; font-size: 13px; flex: 1; min-width: 0; }
-.notification-card-kind svg { color: var(--accent); flex: none; }
-.notification-card-read { color: var(--text-secondary); font-size: 12px; white-space: nowrap; }
-.notification-card-read.is-unread::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: var(--radius-round); margin-right: var(--space-2); background: var(--accent); vertical-align: middle; }
-.notification-card button.notification-card-more { border: 0; background: transparent; padding: 0; min-height: 28px; min-width: 28px; font-size: 20px; line-height: 1; color: var(--text-secondary); border-radius: var(--radius-md); }
-.notification-card button.notification-card-more:hover { background: var(--hover-bg); color: var(--text-primary); }
-.notification-card-content { min-width: 0; overflow-wrap: anywhere; font-size: var(--font-base); line-height: var(--leading-relaxed); }
-.notification-card .reminder-followup-title { font-size: var(--font-lg); line-height: 1.5; margin: var(--space-1) 0 0; font-weight: 600; }
-.message:has(.notification-card) { width: min(640px, 85%); }
-.message .reminder-actions.notification-card .message-bubble { border: 0; background: transparent; border-radius: 0; padding: 0; max-width: none; box-shadow: none; }
-.notification-card .reminder-followup-state { color: var(--text-secondary); font-size: 12px; }
-.notification-card-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-4); margin-top: var(--space-1); }
-.notification-card-actions button { min-height: 34px; padding: var(--space-3) var(--space-5-5); border-radius: var(--radius-lg); transition: background 150ms, border-color 150ms, color 150ms; }
-.notification-card-actions button:not(.notification-card-primary):hover:not(:disabled) { background: var(--hover-bg); }
-.notification-card-actions button.notification-card-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 500; }
-.notification-card-actions button.notification-card-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
-.notification-card-delay { display: inline-flex; gap: var(--space-4-5); align-items: center; justify-content: center; }
-.notification-card .notification-card-popup { position: fixed; inset: auto; margin: 0; box-sizing: border-box; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--bg-primary); color: var(--text-primary); box-shadow: var(--shadow-lg); overflow-y: auto; z-index: 1000; font-size: 13px; }
-.notification-card .notification-card-popup > button { display: block; text-align: left; width: 100%; border: 0; background: transparent; padding: var(--space-4) var(--space-4-5); }
-.notification-card .notification-card-popup > button:enabled:hover { background: var(--bg-secondary); }
-.notification-card-popup button:disabled { cursor: default; opacity: .45; }
-.notification-card-popup > strong, .notification-card-popup > p { display: block; margin: var(--space-4) var(--space-4-5); line-height: 1.6; }
-.notification-card-popup > p { color: var(--text-secondary); }
-.notification-card-popup form { margin: 0 var(--space-4-5) var(--space-3); }
-.notification-card-popup .reminder-interval-editor { padding: var(--space-2) 0 var(--space-4-5); }
-.notification-card-popup .reminder-interval-editor input { flex: 1; min-width: 0; width: 5em; }
-.notification-card-popup .reminder-interval-editor input:focus { outline: none; box-shadow: none; border-color: var(--border); }
-.notification-settings-actions { display: flex; justify-content: flex-end; gap: var(--space-4); }
-.notification-card-popup [role='alert'] { display: block; padding: var(--space-3) var(--space-4-5); overflow-wrap: anywhere; }
-@media (max-width: 480px) { .message:has(.notification-card) { width: 100%; max-width: 100%; } .reminder-actions.notification-card { padding: var(--space-5); gap: var(--space-4); } .notification-card-actions button { padding-inline: var(--space-4-5); } }
+.reminder-actions.notification-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-4);
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  margin: var(--space-2) 0 0;
+  padding: var(--space-5-5) var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  transition: background 160ms ease, border-color 160ms ease;
+}
+
+.reminder-actions.notification-card[data-reminder-status='processed'],
+.reminder-actions.notification-card[data-reminder-status='expired'] {
+  background: var(--bg-secondary);
+  border-color: var(--divider);
+}
+
+.reminder-actions.notification-card[data-reminder-status='processed'] .reminder-followup-title,
+.reminder-actions.notification-card[data-reminder-status='expired'] .reminder-followup-title {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.notification-card-loading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  font-size: var(--font-sm);
+  color: var(--text-secondary);
+}
+
+.notification-card-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.notification-card-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-weight: 500;
+  font-size: var(--font-md);
+  flex: 1;
+  min-width: 0;
+  color: var(--text-secondary);
+}
+
+.notification-card-kind svg {
+  color: var(--accent);
+  flex: none;
+}
+
+.notification-card[data-reminder-kind='greeting'] .notification-card-kind svg { color: var(--warning); }
+.notification-card[data-reminder-kind='rest'] .notification-card-kind svg { color: var(--success); }
+.notification-card[data-reminder-kind='return'] .notification-card-kind svg { color: var(--text-secondary); }
+
+.notification-card-read {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--font-sm);
+  white-space: nowrap;
+}
+
+.notification-card-read.is-unread {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.notification-card-read.is-unread::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-round);
+  background: var(--error);
+  flex: none;
+}
+
+.notification-card button.notification-card-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  min-height: 28px;
+  min-width: 28px;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--text-secondary);
+  border-radius: var(--radius-md);
+  transition: background 150ms, color 150ms;
+}
+
+.notification-card button.notification-card-more:hover {
+  background: var(--hover-bg);
+  color: var(--text-primary);
+}
+
+.notification-card-content {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--font-base);
+  line-height: var(--leading-relaxed);
+}
+
+.notification-card .reminder-followup-title {
+  font-size: var(--font-lg);
+  line-height: 1.5;
+  margin: var(--space-1) 0 0;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.message:has(.notification-card) {
+  width: min(640px, 85%);
+}
+
+.message .reminder-actions.notification-card .message-bubble {
+  border: 0;
+  background: transparent;
+  border-radius: 0;
+  padding: 0;
+  max-width: none;
+  box-shadow: none;
+}
+
+.notification-card .reminder-followup-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--font-sm);
+}
+
+.notification-card .reminder-followup-state::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-round);
+  background: var(--text-muted);
+  flex: none;
+}
+
+.notification-card .reminder-followup-state.is-pending::before {
+  background: var(--warning);
+}
+
+.notification-card .reminder-followup-state.is-processed::before {
+  background: var(--success);
+}
+
+.notification-card .reminder-followup-state.is-expired::before {
+  background: var(--text-muted);
+}
+
+.notification-card-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin-top: var(--space-1);
+}
+
+.notification-card-actions button,
+.notification-settings-actions button {
+  min-height: 34px;
+  padding: var(--space-3) var(--space-5-5);
+  border-radius: var(--radius-lg);
+  transition: background 150ms, border-color 150ms, color 150ms;
+}
+
+.notification-card-actions button:not(.notification-card-primary):hover:not(:disabled),
+.notification-settings-actions button:not(.notification-card-primary):hover:not(:disabled) {
+  background: var(--hover-bg);
+}
+
+.notification-card-actions button.notification-card-primary,
+.notification-settings-actions button.notification-card-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 500;
+}
+
+.notification-card-actions button.notification-card-primary:hover:not(:disabled),
+.notification-settings-actions button.notification-card-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.notification-card-delay {
+  display: inline-flex;
+  gap: var(--space-4-5);
+  align-items: center;
+  justify-content: center;
+}
+
+.notification-card .notification-card-popup {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  box-sizing: border-box;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-lg);
+  overflow-y: auto;
+  z-index: 1000;
+  font-size: var(--font-md);
+}
+
+.notification-card .notification-card-popup > button {
+  display: block;
+  text-align: left;
+  width: 100%;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  padding: var(--space-4) var(--space-4-5);
+  transition: background 140ms ease;
+}
+
+.notification-card .notification-card-popup > button:enabled:hover {
+  background: var(--hover-bg);
+}
+
+.notification-card-popup button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.notification-card-popup > strong,
+.notification-card-popup > p {
+  display: block;
+  margin: var(--space-4) var(--space-4-5);
+  line-height: 1.6;
+}
+
+.notification-card-popup > p {
+  color: var(--text-secondary);
+}
+
+.notification-card-popup form {
+  margin: 0 var(--space-4-5) var(--space-3);
+}
+
+.notification-card-popup .reminder-interval-editor {
+  padding: var(--space-2) 0 var(--space-4-5);
+}
+
+.notification-card-popup .reminder-interval-editor input {
+  flex: 1;
+  min-width: 0;
+  width: 5em;
+}
+
+.notification-card-popup .reminder-interval-editor input:focus {
+  outline: none;
+  box-shadow: none;
+  border-color: var(--border);
+}
+
+.notification-settings-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-4);
+}
+
+.notification-card-popup [role='alert'] {
+  display: block;
+  padding: var(--space-3) var(--space-4-5);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .message:has(.notification-card) {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .reminder-actions.notification-card {
+    padding: var(--space-5);
+    gap: var(--space-4);
+  }
+
+  .notification-card-actions button {
+    padding-inline: var(--space-4-5);
+  }
+}

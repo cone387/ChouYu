@@ -5,8 +5,27 @@ import { openTaskWorkspace } from '../Tasks/taskNavigation'
 import './NotificationCard.css'
 
 type Panel = 'more' | 'delay' | 'settings'
-export default function FollowupActions({ item, children, label = '通知提醒', active = true, onUpdated }: {
-  item: ReminderView; children?: ReactNode; label?: string; active?: boolean; showSource?: boolean; onUpdated?: (item: ReminderView) => void
+export type NotificationCardKind = 'todo' | 'delivery' | 'rest' | 'greeting' | 'return' | 'notification'
+
+const KIND_ICON_PATHS: Record<NotificationCardKind, string> = {
+  todo: 'M5 3H3v11h10V3h-2M5 2h6v3H5V2Zm0 7 2 2 4-4',
+  delivery: 'M4 2.5h5.5L13 6v7.5H4V2.5Zm5.5 0V6H13M6.5 9h3.5M6.5 11.5h2.5',
+  rest: 'M2 4h9v5a4.5 4.5 0 0 1-9 0V4Zm9 1h1a2 2 0 0 1 0 4h-1M2 14h11M5 1v1m3-1v1',
+  greeting: 'M8 1v1m0 12v1M1 8h1m12 0h1M3 3l1 1m8 8 1 1M3 13l1-1m8-8 1-1M11 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
+  return: 'M6 4 2 8l4 4M2 8h8a4 4 0 0 1 4 4',
+  notification: 'M3 11h10l-1-2V6a4 4 0 0 0-8 0v3l-1 2Zm3 2a2 2 0 0 0 4 0'
+}
+
+function formatPostponedTime(ts: number) {
+  const target = new Date(ts), now = new Date()
+  const sameDay = target.getFullYear() === now.getFullYear() && target.getMonth() === now.getMonth() && target.getDate() === now.getDate()
+  return sameDay
+    ? target.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+    : target.toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+}
+
+export default function FollowupActions({ item, children, kind, label = '通知提醒', active = true, onUpdated }: {
+  item: ReminderView; children?: ReactNode; kind?: NotificationCardKind; label?: string; active?: boolean; showSource?: boolean; onUpdated?: (item: ReminderView) => void
 }) {
   const [busy, setBusy] = useState(false), [error, setError] = useState('')
   const [interval, setInterval] = useState(String(item.intervalMinutes))
@@ -73,16 +92,18 @@ export default function FollowupActions({ item, children, label = '通知提醒'
     } catch (error) { setError(error instanceof Error ? error.message : '无法打开来源。') }
   }
   const state = pending ? '待处理' : item.status === 'processed' ? '已处理' : '已失效'
+  const resolvedKind: NotificationCardKind = item.source.kind === 'todo' ? 'todo' : (kind ?? 'notification')
   const time = new Date(item.nextAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
-  return <section className="reminder-actions reminder-followup notification-card" aria-label={`提醒：${item.label}`} data-reminder-id={item.id} data-reminder-revision={item.revision}>
+  const postponedHint = pending && item.postponed && Number.isFinite(item.nextAt) ? ` · 已稍后提醒（${formatPostponedTime(item.nextAt)}）` : ''
+  return <section className="reminder-actions reminder-followup notification-card" aria-label={`提醒：${item.label}`} data-reminder-id={item.id} data-reminder-revision={item.revision} data-reminder-status={item.status} data-reminder-kind={resolvedKind}>
     <header className="notification-card-header">
-      <span className="notification-card-kind"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M5 17h14l-2-3V9a5 5 0 0 0-10 0v5l-2 3Zm5 3h4" strokeLinecap="round" strokeLinejoin="round" /></svg>{item.source.kind === 'todo' ? '任务提醒' : label}</span>
+      <span className="notification-card-kind"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={KIND_ICON_PATHS[resolvedKind]} /></svg>{item.source.kind === 'todo' ? '任务提醒' : label}</span>
       <span className={`notification-card-read${item.read ? '' : ' is-unread'}`}>{item.read ? '已读' : '未读'}</span>
       <button type="button" className="notification-card-more" aria-label="更多通知操作" aria-haspopup="dialog" aria-expanded={panel === 'more' || panel === 'settings'} aria-controls={panel ? popupId : undefined} onClick={event => open('more', event.currentTarget)}>⋯</button>
     </header>
     <div className="notification-card-content">{children ?? <h3 className="reminder-followup-title">{item.label}</h3>}</div>
-    <span className="reminder-followup-state" role="status" aria-label={`${item.read ? '已读' : '未读'} · ${state}`}>
-      {state}{!pending && item.reason ? ` · ${item.reason}` : ''}{pending && item.postponed ? ' · 已稍后提醒' : ''}
+    <span className={`reminder-followup-state is-${item.status}`} role="status" aria-label={`${item.read ? '已读' : '未读'} · ${state}`}>
+      {state}{!pending && item.reason ? ` · ${item.reason}` : ''}{postponedHint}
     </span>
     {pending && <footer className="notification-card-actions">
       {item.acknowledgement === 'received' || item.acknowledgement === 'done'
@@ -91,7 +112,7 @@ export default function FollowupActions({ item, children, label = '通知提醒'
           : <button type="button" className="notification-card-primary" onClick={() => void navigate()}>去处理</button>}
       <button type="button" className="notification-card-delay" disabled={busy} aria-haspopup="dialog" aria-expanded={panel === 'delay'} aria-controls={panel ? popupId : undefined} onClick={event => open('delay', event.currentTarget)}>稍后提醒<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="m2 4 4 4 4-4" /></svg></button>
     </footer>}
-    {(error || item.error) && <span role="alert">{error || item.error}</span>}
+    {((error && !panel) || item.error) && <span role="alert" className="notification-card-error">{(!panel && error) || item.error}</span>}
     {panel && active && <div id={popupId} ref={popup} className="notification-card-popup" role="dialog" aria-label={panel === 'more' ? '通知操作' : panel === 'delay' ? '稍后提醒' : '提醒设置'} data-escape-overlay data-interactive data-interactive-bounds
       onKeyDown={event => {
         if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key) || (event.target as HTMLElement).tagName === 'INPUT') return
@@ -113,7 +134,7 @@ export default function FollowupActions({ item, children, label = '通知提醒'
         <p>每 {item.intervalMinutes} 分钟提醒<br />{item.postponed ? '已安排' : '下次'} {time}</p>
         <form onSubmit={event => { event.preventDefault(); void act('interval', Number(interval)) }}>
           <label className="reminder-interval-editor">每 <input aria-label="持续提醒间隔（分钟）" type="number" min={1} max={1440} step={1} required value={interval} disabled={busy} onChange={event => setInterval(event.target.value)} /> 分钟</label>
-          <div className="notification-settings-actions"><button type="button" onClick={() => close()}>取消</button><button type="submit" disabled={busy}>保存</button></div>
+          <div className="notification-settings-actions"><button type="button" onClick={() => close()}>取消</button><button type="submit" className="notification-card-primary" disabled={busy}>保存</button></div>
         </form>
         {item.postponed && <button type="button" disabled={busy} onClick={() => void act('resume')}>恢复周期</button>}
       </>}

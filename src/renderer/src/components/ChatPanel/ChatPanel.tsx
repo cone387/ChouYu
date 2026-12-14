@@ -92,13 +92,15 @@ export default function ChatPanel({ model }: { model: ChatPanelModel }) {
             {/* 引导卡 overflow:hidden 且可被 flex 压缩，信息条占位会把它挤出可用高度裁掉按钮，故首次运行引导期间不渲染。 */}
             {activeCharacter && !(showOnboarding && !customCharacterActive) && (
               <div className="character-context-bar" role="status">
-                <button type="button" className="character-context-main" data-character-bar={activeCharacter.id}
-                  onClick={() => openContactsDetail(activeCharacter.id)} title="查看联系人详情">
-                  <span className="character-context-avatar" aria-hidden="true"><CharacterAvatar character={activeCharacter} /></span>
-                  <span className="character-context-name">{activeCharacter.name}</span>
-                  {activeCharacter.builtIn && <em className="character-context-badge">内置</em>}
-                  {activeCharacter.category && <span className="character-context-category">{INDUSTRY_LABELS[activeCharacter.category] ?? activeCharacter.category}</span>}
-                </button>
+                <div className="character-context-bar-inner">
+                  <button type="button" className="character-context-main" data-character-bar={activeCharacter.id}
+                    onClick={() => openContactsDetail(activeCharacter.id)} title="查看联系人详情">
+                    <span className="character-context-avatar" aria-hidden="true"><CharacterAvatar character={activeCharacter} /></span>
+                    <span className="character-context-name">{activeCharacter.name}</span>
+                    {activeCharacter.builtIn && <em className="character-context-badge">内置</em>}
+                    {activeCharacter.category && <span className="character-context-category">{INDUSTRY_LABELS[activeCharacter.category] ?? activeCharacter.category}</span>}
+                  </button>
+                </div>
               </div>
             )}
             {showOnboarding && !customCharacterActive && <OnboardingCard onConfigure={openAISettings} />}

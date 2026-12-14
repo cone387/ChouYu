@@ -2,20 +2,30 @@ import { useState, type ReactNode } from 'react'
 import type { Message } from '../../shared/types'
 import { reminderKey, type AssistantSnooze } from '../../../../shared/reminders'
 import { openTaskWorkspace } from '../Tasks/taskNavigation'
-import FollowupActions from './FollowupActions'
+import FollowupActions, { type NotificationCardKind } from './FollowupActions'
 import type { ReminderView } from '../../../../shared/reminder-followups'
-export function TrackedReminderActions({ message, items, error, active = true, children, onUpdated }: { message: Message; items: ReminderView[]; error?: string; active?: boolean; children?: ReactNode; onUpdated(item: ReminderView): void }) {
+export function TrackedReminderActions({ message, items, error, active = true, children, onUpdated, onRetry }: { message: Message; items: ReminderView[]; error?: string; active?: boolean; children?: ReactNode; onUpdated(item: ReminderView): void; onRetry?: () => void }) {
   if (!message.reminderIds?.length) return <>{children}</>
   const multiple = message.reminderIds.length > 1
-  const label = message.communication?.intent === 'delivery' ? '成果通知' : message.assistantKind === 'rest' ? '休息提醒'
-    : message.assistantKind === 'greeting' ? '日常问候' : message.assistantKind === 'return' ? '回来提醒' : '通知提醒'
+  const kind: NotificationCardKind = message.communication?.intent === 'delivery' ? 'delivery'
+    : message.assistantKind === 'rest' ? 'rest'
+      : message.assistantKind === 'greeting' ? 'greeting'
+        : message.assistantKind === 'return' ? 'return' : 'notification'
+  const label = kind === 'delivery' ? '成果通知' : kind === 'rest' ? '休息提醒'
+    : kind === 'greeting' ? '日常问候' : kind === 'return' ? '回来提醒' : '通知提醒'
   return <>{multiple && !message.reminderFollowup && children}{message.reminderIds.map(id => {
     const item = items.find(item => item.id === id)
-    return item ? <FollowupActions key={id} item={{ ...item, read: message.reminderReadIds?.includes(id) ?? false }} label={label} active={active} onUpdated={onUpdated}>
+    return item ? <FollowupActions key={id} item={{ ...item, read: message.reminderReadIds?.includes(id) ?? false }} kind={kind} label={label} active={active} onUpdated={onUpdated}>
       {!message.reminderFollowup && !multiple ? message.taskReminder && !message.content.includes('\n')
         ? <h3 className="reminder-followup-title">{message.content.replace(/^任务提醒：/, '')}</h3> : children : undefined}
     </FollowupActions>
-      : <div key={id} className="notification-card">{!multiple && children}<div role={error ? 'alert' : 'status'}>{error || '正在读取提醒状态…'}</div></div>
+      : <div key={id} className="reminder-actions notification-card notification-card-loading">
+        {!multiple && children}
+        <div className="notification-card-loading-row">
+          <span role={error ? 'alert' : 'status'}>{error || '正在读取提醒状态…'}</span>
+          {error && onRetry && <button type="button" onClick={onRetry}>重试</button>}
+        </div>
+      </div>
   })}</>
 }
 export default function ReminderActions({ sessionId, message, pending, canPostpone }: { sessionId: string; message: Message; pending: AssistantSnooze[]; canPostpone: boolean }) {

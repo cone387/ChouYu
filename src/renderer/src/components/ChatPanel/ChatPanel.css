@@ -163,7 +163,7 @@
 .chat-composer-dock {
   position: absolute;
   left: 0;
-  right: 10px;
+  right: 0;
   bottom: 0;
   z-index: 8;
   display: flex;
@@ -180,6 +180,15 @@
 
 .chat-composer-dock > * {
   pointer-events: auto;
+}
+
+.chat-composer-dock > .clear-session-confirm,
+.chat-composer-dock > .memory-candidate-card,
+.chat-composer-dock > .memory-candidate-error,
+.chat-composer-dock > .memory-write-notice {
+  width: min(820px, calc(100% - var(--space-6) * 2));
+  margin-inline: auto;
+  box-sizing: border-box;
 }
 
 .chat-composer-dock > .input-area {
@@ -398,17 +407,22 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
   background: var(--bg-panel);
-  color: var(--accent);
+  color: var(--text-secondary);
   font-size: var(--font-sm);
   font-weight: 500;
   box-shadow: var(--shadow-sm);
   white-space: nowrap;
   cursor: pointer;
-  transition: background 150ms, border-color 150ms;
+  transition: background 150ms, border-color 150ms, color 150ms;
+}
+.message-jump-latest.has-new {
+  color: var(--accent);
+  border-color: var(--input-border);
 }
 .message-jump-latest:hover {
   background: var(--bg-secondary);
   border-color: var(--input-border);
+  color: var(--text-primary);
 }
 
 .message-empty-state {
@@ -418,26 +432,27 @@
   align-items: center;
   justify-content: center;
   text-align: center;
-  gap: var(--space-3);
+  gap: var(--space-4);
   padding: var(--space-8) var(--space-6);
-  max-width: 320px;
+  max-width: 380px;
 }
 
 .message-empty-avatar {
-  width: 48px;
-  height: 48px;
+  width: 56px;
+  height: 56px;
   border-radius: var(--radius-round);
   overflow: hidden;
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
   display: grid;
   place-items: center;
-  font-size: 24px;
+  font-size: 26px;
 }
 
 .message-empty-name {
   margin: 0;
-  font-size: var(--font-lg);
+  font-size: var(--font-xl);
   font-weight: 600;
+  letter-spacing: -0.01em;
   color: var(--text-primary);
 }
 
@@ -445,7 +460,7 @@
   margin: 0;
   font-size: var(--font-md);
   color: var(--text-muted);
-  line-height: var(--leading-normal);
+  line-height: var(--leading-relaxed);
 }
 
 .message-empty-hint kbd {
@@ -507,6 +522,7 @@
 .message-user {
   align-self: flex-end;
   flex-direction: row-reverse;
+  max-width: min(78%, 580px);
 }
 
 .message-user .message-body {
@@ -523,6 +539,7 @@
   line-height: 1.55;
   min-width: 0;
   max-width: 100%;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
   word-break: break-word;
 }
@@ -1102,6 +1119,11 @@
   gap: var(--space-2);
 }
 
+.message-assistant .message-meta:not(.is-persistent) {
+  min-height: 18px;
+  margin-top: calc(var(--space-1) * -1);
+}
+
 .message-meta-actions {
   display: inline-flex;
   align-items: center;
@@ -1598,25 +1620,42 @@
   word-break: break-word;
 }
 
+.message-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  margin: var(--space-4) 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
 .message-bubble table {
   display: table;
   width: 100%;
-  max-width: 100%;
-  table-layout: fixed;
-  overflow: hidden;
+  min-width: max-content;
   border-collapse: collapse;
-  margin: var(--space-4) 0;
+  margin: 0;
 }
 
 .message-bubble th,
 .message-bubble td {
-  max-width: 100%;
+  max-width: 280px;
   overflow-wrap: anywhere;
   word-break: break-word;
-  padding: var(--space-4);
-  border: 1px solid var(--border);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border);
+  border-right: 1px solid var(--border);
   text-align: left;
   vertical-align: top;
+}
+
+.message-bubble th:last-child,
+.message-bubble td:last-child {
+  border-right: 0;
+}
+
+.message-bubble tr:last-child td {
+  border-bottom: 0;
 }
 
 .message-bubble th { background: var(--bg-secondary); font-weight: 600; }
@@ -1660,7 +1699,7 @@
 .input-container.drag-over {
   outline: 2px dashed var(--accent);
   outline-offset: -3px;
-  background: rgba(106, 92, 231, 0.04);
+  background: color-mix(in srgb, var(--accent) 5%, var(--input-bg));
 }
 
 /* Image Preview Overlay */
@@ -2021,11 +2060,12 @@
 }
 
 /* 联系人信息条：头像 + 名字 + 行业，点击跳转通讯录详情；内置角色也显示。 */
-.character-context-bar { display: flex; align-items: center; flex-shrink: 0; height: 52px; min-height: 52px; box-sizing: border-box; margin: 0; padding: 0 var(--space-5); border-bottom: 1px solid var(--divider); }
+.character-context-bar { display: flex; align-items: center; flex-shrink: 0; height: 52px; min-height: 52px; box-sizing: border-box; margin: 0; padding: 0 var(--space-6); border-bottom: 1px solid var(--divider); }
+.character-context-bar-inner { display: flex; align-items: center; width: 100%; max-width: 820px; margin: 0 auto; min-width: 0; }
 .character-context-main { display: inline-flex; align-items: center; gap: var(--space-3); max-width: 100%; padding: var(--space-2) var(--space-4) var(--space-2) var(--space-2); border: 1px solid transparent; border-radius: var(--radius-pill); background: transparent; color: var(--text-secondary); font-size: var(--font-xs); cursor: pointer; transition: border-color .16s ease, background .16s ease; }
 .character-context-main:hover { border-color: var(--border); background: var(--hover-bg); }
 .character-context-main:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.character-context-avatar { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--accent) 12%, transparent); font-size: 15px; line-height: 1; }
+.character-context-avatar { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; overflow: hidden; background: color-mix(in srgb, var(--accent) 12%, transparent); font-size: 15px; line-height: 1; }
 .character-context-name { color: var(--text-primary); font-size: 14px; font-weight: 600; white-space: nowrap; }
 .character-context-badge { margin-left: var(--space-1); padding: 0 var(--space-2); border-radius: var(--radius-sm); font-size: var(--font-xs); font-style: normal; font-weight: 500; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .character-context-category { flex: none; padding: var(--space-1) var(--space-3); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--text-muted) 10%, transparent); color: var(--text-muted); }

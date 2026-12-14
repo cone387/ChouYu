@@ -191,7 +191,7 @@ export default function MessageArea({ sessionId = '', focusMessageId, onClearMes
   // Identify the session by its earliest message id: switching sessions resets
   // the window, while streaming (appending) must not.
   const sessionKey = messages.length > 0 ? messages[0].id : ''
-  const { hasNewContent, scrollToLatest } = useChatScroll(scrollRef, listRef, sessionKey, messages, searching, active)
+  const { hasNewContent, isAwayFromBottom, scrollToLatest } = useChatScroll(scrollRef, listRef, sessionKey, messages, searching, active)
   const windowed = useMessageWindow(scrollRef, messages.length, [sessionKey, searching], active)
   useReminderRead(scrollRef, bottomRef, active && !searching && !previewImage, onRead)
   useLayoutEffect(() => {
@@ -203,6 +203,7 @@ export default function MessageArea({ sessionId = '', focusMessageId, onClearMes
   const [snoozes, setSnoozes] = useState<AssistantSnooze[]>([])
   const [reminderItems, setReminderItems] = useState<ReminderView[]>([])
   const [reminderError, setReminderError] = useState('')
+  const refreshRemindersRef = useRef<() => void>(() => {})
   const hasTrackedReminders = messages.some(message => message.reminderIds?.length)
   const updateReminder = (item: ReminderView) => setReminderItems(previous => previous.map(old => old.id === item.id && old.revision <= item.revision ? item : old))
   useEffect(() => {
@@ -218,6 +219,7 @@ export default function MessageArea({ sessionId = '', focusMessageId, onClearMes
         })); setReminderError('') }
       }).catch(error => { if (!disposed && request === revision) setReminderError(error instanceof Error ? error.message : '提醒状态读取失败，请重试。') })
     }
+    refreshRemindersRef.current = refresh
     const schedule = () => { if (timeout) clearTimeout(timeout); timeout = setTimeout(refresh, 100) }
     refresh()
     const off = window.electronAPI.onSessionsChanged(schedule), offRead = window.electronAPI.onAssistantUnread(schedule)
@@ -309,7 +311,8 @@ export default function MessageArea({ sessionId = '', focusMessageId, onClearMes
         const canRetry = !msg.agentNotice && !isStreaming && getConversationForRetry(messages, msg.id) !== null
         const linkedInteractions = character?.id === DEFAULT_CHARACTER_ID && msg.role === 'assistant' && !msg.toolData && !msg.agentNotice && !searching ? interactionReferences(msg.content) : { content: msg.content, refs: [] }
         const memorySourceCount = msg.memoryRefs?.reduce((total, memory) => total + (memory.compressedCount || 1), 0) || 0
-        const persistentActions = index === messages.length - 1 || msg.responseStatus === 'error' || msg.responseStatus === 'stopped' || Boolean(assistantKind || msg.reminderIds?.length)
+        const isCompactTrackedNotice = Boolean(msg.reminderIds?.length) && msg.communication?.intent !== 'delivery'
+        const persistentActions = index === messages.length - 1 || msg.responseStatus === 'error' || msg.responseStatus === 'stopped' || (Boolean(assistantKind) && !isCompactTrackedNotice)
         return (
         <div
           key={msg.id}
@@ -341,7 +344,7 @@ export default function MessageArea({ sessionId = '', focusMessageId, onClearMes
               </div>
             )}
             {searching && !focusMessageId && (msg.role !== 'user' || msg.toolData) && <SearchMatch text={searchableMessageText(msg)} query={normalizedQuery} />}
-            <TrackedReminderActions message={msg} items={reminderItems} error={reminderError} active={active} onUpdated={updateReminder}>
+            <TrackedReminderActions message={msg} items={reminderItems} error={reminderError} active={active} onUpdated={updateReminder} onRetry={() => refreshRemindersRef.current()}>
             <div className={`message-bubble${msg.agentNotice?.kind === 'question' ? ' agent-confirmation-card' : ''}`}>
               {msg.agentNotice?.kind === 'question' && !msg.agentNotice.interactionId && <><strong className="agent-confirmation-heading">任务确认</strong>{character?.id && <AgentQuestionState characterId={character.id} runId={msg.agentNotice.runId} content={msg.content} />}</>}
               {assistantKind && !msg.reminderIds?.length && <AssistantMessageLabel kind={assistantKind} />}
@@ -365,6 +368,7 @@ export default function MessageArea({ sessionId = '', focusMessageId, onClearMes
                   remarkPlugins={[remarkGfm]}
                   components={{
                     a: ({ href, children }) => <ContactLink href={href}>{children}</ContactLink>,
+                    table: ({ children }) => <div className="message-table-wrap"><table>{children}</table></div>,
                     code({ className, children }) {
                       const isBlock = className || String(children).includes('\n')
                       if (isBlock) {
@@ -519,7 +523,11 @@ export default function MessageArea({ sessionId = '', focusMessageId, onClearMes
       <div ref={bottomRef} style={{ height: 1 }} />
       </div>
     </div>
-      {!searching && hasNewContent && <button type="button" className="message-jump-latest" onClick={scrollToLatest}>有新内容 · 回到最新消息 ↓</button>}
+      {!searching && (hasNewContent || isAwayFromBottom) && (
+        <button type="button" className={`message-jump-latest${hasNewContent ? ' has-new' : ''}`} onClick={scrollToLatest}>
+          {hasNewContent ? '有新内容 · 回到最新消息 ↓' : '回到底部 ↓'}
+        </button>
+      )}
     </div>
       {previewImage && <ImagePreview src={previewImage} onClose={() => setPreviewImage(null)} />}
     </>

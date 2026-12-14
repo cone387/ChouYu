@@ -18,10 +18,12 @@
 .contact-work-count { min-width: 15px; padding: 0 var(--space-2); border-radius: var(--radius-sm); background: var(--bg-secondary); color: var(--accent); font-size: var(--font-xs); font-variant-numeric: tabular-nums; text-align: center; }
 .contact-work-usage { font-size: var(--font-xs); font-variant-numeric: tabular-nums; color: var(--text-muted); margin-left: auto; }
 .contact-work-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-5-5); border-top: 1px solid var(--border); }
-.contact-work-strip { flex-wrap: nowrap; min-width: 0; width: 100%; max-width: calc(820px + var(--space-6) * 2); margin: 0 auto; box-sizing: border-box; padding: var(--space-1) var(--space-6) var(--space-1); border-top: 0; }
+.contact-work-strip { flex-wrap: wrap; min-width: 0; width: 100%; max-width: calc(820px + var(--space-6) * 2); margin: 0 auto; box-sizing: border-box; padding: var(--space-1) var(--space-6) var(--space-1); border-top: 0; gap: var(--space-1); }
 .contact-work-strip > button { flex-shrink: 0; white-space: nowrap; }
 .contact-work-buttons button, .contact-work-sheet-heading button { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 30px; padding: var(--space-2) var(--space-4); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text-secondary); font: inherit; font-size: 12px; cursor: pointer; }
-.contact-work-buttons button:hover, .contact-work-buttons button[aria-expanded=true], .contact-work-buttons button[aria-pressed=true], .contact-work-sheet-heading button:hover { color: var(--accent); background: var(--bg-secondary); }
+.contact-work-strip button { min-height: 26px; padding: var(--space-1) var(--space-3); color: var(--text-muted); }
+.contact-work-strip .contact-work-count { background: color-mix(in srgb, var(--text-primary) 6%, transparent); color: var(--text-muted); }
+.contact-work-buttons button:hover, .contact-work-buttons button[aria-expanded=true], .contact-work-buttons button[aria-pressed=true], .contact-work-sheet-heading button:hover { color: var(--accent); background: var(--hover-bg); }
 .contact-work-more-wrapper { position: relative; margin-left: auto; flex-shrink: 0; }
 .contact-work-more-menu { position: absolute; bottom: calc(100% + 4px); right: 0; min-width: 176px; display: grid; gap: var(--space-1); padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-panel); box-shadow: var(--shadow-lg); z-index: 100; }
 .contact-work-more-menu button { width: 100%; justify-content: flex-start; white-space: nowrap; min-height: 32px; padding: var(--space-2) var(--space-4); }

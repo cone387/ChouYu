@@ -17,12 +17,16 @@ const memoryServiceSource = readFileSync(resolve(process.cwd(), 'src/main/memory
 describe('chat layout guardrails', () => {
   it('keeps the composer on one row and never enables horizontal scrolling', () => {
     expect(stylesheet).toMatch(/\.input-toolbar\s*\{[\s\S]*flex-wrap:\s*nowrap/)
-    // Code blocks may scroll horizontally for long tokens; the panel itself must not.
+    // Code blocks and wide markdown tables may scroll horizontally; the panel itself must not.
     const codePre = stylesheet.slice(
       stylesheet.indexOf('.code-block pre {'),
       stylesheet.indexOf('.code-block pre code')
     )
-    expect(stylesheet.replace(codePre, '')).not.toMatch(/overflow-x\s*:\s*(auto|scroll)/)
+    const tableWrap = stylesheet.slice(
+      stylesheet.indexOf('.message-table-wrap {'),
+      stylesheet.indexOf('.message-bubble table {')
+    )
+    expect(stylesheet.replace(codePre, '').replace(tableWrap, '')).not.toMatch(/overflow-x\s*:\s*(auto|scroll)/)
   })
 
   it('keeps upward menus visible while message content remains clipped safely', () => {
@@ -202,7 +206,7 @@ describe('contacts presence in the chat surface', () => {
     expect(sidebarSource).toContain('DEFAULT_CHARACTER_NAME')
     expect(sidebarSource).toContain('<CharacterAvatar character={character} />')
     expect(sidebarStylesheet).toMatch(/\.conversation-item-main\s*\{[\s\S]*?flex-direction:\s*row/)
-    expect(sidebarStylesheet).toMatch(/\.conversation-item-avatar\s*\{[^}]*border-radius:\s*var\(--radius-md\)/)
+    expect(sidebarStylesheet).toMatch(/\.conversation-item-avatar\s*\{[^}]*border-radius:\s*var\(--radius-round\)/)
     expect(sidebarStylesheet).toMatch(/\.conversation-item-body\s*\{[\s\S]*?min-width:\s*0/)
     expect(sidebarStylesheet).toMatch(/\.conversation-item-character,[^}]*text-overflow:\s*ellipsis/)
   })
@@ -230,5 +234,15 @@ describe('assistant contact wiring', () => {
     expect(panelSource).toContain('canSnooze={activeCharacterId === DEFAULT_CHARACTER_ID}')
     expect(panelSource).toContain('sessionId={activeSessionId}')
     expect(stylesheet).toContain('.message-snooze-btn')
+  })
+
+  it('preserves user newlines, wraps work toolbar on narrow widths, and aligns dock overlays', () => {
+    const workToolbarStylesheet = readFileSync(resolve(process.cwd(), 'src/renderer/src/components/ChatPanel/ContactWorkToolbar.css'), 'utf8')
+    expect(stylesheet).toMatch(/\.message-user \.message-bubble\s*\{[\s\S]*white-space:\s*pre-wrap/)
+    expect(stylesheet).toMatch(/\.character-context-avatar\s*\{[\s\S]*overflow:\s*hidden/)
+    expect(stylesheet).toContain('.character-context-bar-inner')
+    expect(stylesheet).toContain('.chat-composer-dock > .clear-session-confirm')
+    expect(stylesheet).not.toContain('rgba(106, 92, 231, 0.04)')
+    expect(workToolbarStylesheet).toMatch(/\.contact-work-strip\s*\{[^}]*flex-wrap:\s*wrap/)
   })
 })
