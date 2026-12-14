@@ -663,7 +663,11 @@ export default function Settings({ onClose, petVisible, onPetVisibleChange, drag
               <div className="settings-field">
                 <label id="settings-theme-label">外观主题</label>
                 <div className="settings-theme-options" role="radiogroup" aria-labelledby="settings-theme-label">
-                  {([['system', '跟随系统'], ['light', '浅色'], ['dark', '深色']] as const).map(([value, label]) => (
+                  {([
+                    ['system', '跟随系统'],
+                    ['light', '浅色'],
+                    ['dark', '深色']
+                  ] as const).map(([value, label]) => (
                     <button
                       key={value}
                       type="button"
@@ -671,7 +675,24 @@ export default function Settings({ onClose, petVisible, onPetVisibleChange, drag
                       aria-checked={config.theme === value}
                       className={`settings-theme-option${config.theme === value ? ' active' : ''}`}
                       onClick={() => { void save({ theme: value }) }}
-                    >{label}</button>
+                    >
+                      <svg className="settings-theme-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        {value === 'system' ? (
+                          <>
+                            <rect x="2" y="2.5" width="12" height="8.5" rx="1.5" />
+                            <path d="M5.5 13.5h5M8 11v2.5" />
+                          </>
+                        ) : value === 'light' ? (
+                          <>
+                            <circle cx="8" cy="8" r="3" />
+                            <path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1" />
+                          </>
+                        ) : (
+                          <path d="M13 9.8A5.5 5.5 0 0 1 6.2 3a5.5 5.5 0 1 0 6.8 6.8Z" />
+                        )}
+                      </svg>
+                      <span>{label}</span>
+                    </button>
                   ))}
                 </div>
                 <div className="settings-help">「跟随系统」会随 Windows 亮暗模式自动切换。</div>
@@ -686,10 +707,13 @@ export default function Settings({ onClose, petVisible, onPetVisibleChange, drag
                       role="radio"
                       aria-checked={config.palette === id}
                       aria-label={label}
+                      title={label}
                       className={`settings-palette-swatch${config.palette === id ? ' active' : ''}`}
-                      style={{ background: color }}
                       onClick={() => { void save({ palette: id }) }}
-                    />
+                    >
+                      <span className="settings-palette-dot" style={{ background: color }} aria-hidden="true" />
+                      <span className="settings-palette-name">{label}</span>
+                    </button>
                   ))}
                 </div>
                 <div className="settings-help">切换界面与宠物的主题色，与亮暗模式自由组合。</div>
