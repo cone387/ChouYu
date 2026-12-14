@@ -448,6 +448,25 @@ app.whenReady().then(async () => {
     })
 
   }
+}).catch((error) => {
+  const message = error instanceof Error ? error.message : String(error)
+  console.error('Failed to initialize ChouYu:', error)
+  if (isSmokeTest) {
+    console.error(`CHOUYU_SMOKE_FAILED stage=startup message=${message}`)
+    app.exit(1)
+    return
+  }
+  try { closeTray() } catch { /* ignore */ }
+  dialog.showMessageBoxSync({
+    type: 'error',
+    title: 'ChouYu 启动失败',
+    message: '应用初始化失败，无法启动。',
+    detail: message,
+    buttons: ['退出'],
+    defaultId: 0,
+    noLink: true
+  })
+  app.exit(1)
 })
 
 app.on('window-all-closed', () => {
