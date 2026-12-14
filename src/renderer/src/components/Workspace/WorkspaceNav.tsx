@@ -75,8 +75,7 @@ export default function WorkspaceNav({ activePage, onNavigate, status, unreadCou
     {pages.map(page => <button key={page.id} type="button" className={`workspace-nav-item${page.id === 'settings' ? ' workspace-nav-bottom' : ''}`}
       data-workspace-nav={page.id} aria-label={page.id === 'chat' && unreadCount > 0 ? `${page.label}，${unreadCount} 条未读消息` : page.label} title={page.id === 'chat' && unreadCount > 0 ? `${page.label} · ${unreadCount} 条未读消息` : page.label}
       aria-current={activePage === page.id ? 'page' : undefined} onClick={() => onNavigate(page.id)}>
-      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={page.path}/></svg>
-      <span className="workspace-nav-label" aria-hidden="true">{page.label}</span>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={page.path}/></svg>
       {page.id === 'chat' && unreadCount > 0 && <span className="workspace-nav-badge" aria-hidden="true">{unreadCount > 99 ? '99+' : unreadCount}</span>}
       {page.id === 'tasks' && todayTaskCount > 0 && <span className="workspace-nav-badge workspace-nav-badge-neutral" aria-label={`${todayTaskCount} 个今天待办任务`}>{todayTaskCount > 99 ? '99+' : todayTaskCount}</span>}
     </button>)}
