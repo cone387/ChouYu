@@ -1,3 +1,4 @@
+import brandMark from '../../assets/avatars/fish.png'
 import './OnboardingCard.css'
 
 interface OnboardingCardProps {
@@ -8,10 +9,7 @@ export default function OnboardingCard({ onConfigure }: OnboardingCardProps) {
   return (
     <section className="onboarding-card" aria-labelledby="onboarding-title">
       <div className="onboarding-mark" aria-hidden="true">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M10 13a5 5 0 0 0 7.07 0l2.12-2.12a5 5 0 0 0-7.07-7.07L10.9 5.03"/>
-          <path d="M14 11a5 5 0 0 0-7.07 0L4.81 13.12a5 5 0 1 0 7.07 7.07L13.1 19"/>
-        </svg>
+        <img src={brandMark} alt="" width="34" height="34" draggable={false} />
       </div>
       <div className="onboarding-copy">
         <span className="onboarding-kicker">需要配置</span>

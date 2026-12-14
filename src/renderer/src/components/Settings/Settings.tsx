@@ -13,6 +13,7 @@ import CapabilitySettingsTab from './CapabilitySettingsTab'
 import ProviderProfilesCard from './ProviderProfilesCard'
 import AssistantRoutines from '../Contacts/AssistantRoutines'
 import { searchSettings, type SettingsSearchEntry } from './settings-search-index'
+import brandMark from '../../assets/avatars/fish.png'
 import './Settings.css'
 
 const SOUL_HISTORY_STATE_KEY = 'soul-history'
@@ -795,14 +796,7 @@ export default function Settings({ onClose, petVisible, onPetVisibleChange, drag
           {activeNav === 'about' && (
             <div className="settings-pane settings-about-pane">
               <div className="settings-about-logo">
-                <svg width="48" height="48" viewBox="0 0 80 80" aria-hidden="true">
-                  <circle cx="40" cy="44" r="28" fill="var(--accent)"/>
-                  <ellipse cx="30" cy="38" rx="4" ry="5" fill="#ffffff" stroke="color-mix(in srgb, var(--on-accent) 24%, transparent)" strokeWidth="1"/>
-                  <ellipse cx="50" cy="38" rx="4" ry="5" fill="#ffffff" stroke="color-mix(in srgb, var(--on-accent) 24%, transparent)" strokeWidth="1"/>
-                  <circle cx="30" cy="39" r="2.5" fill="#2d2d2d"/>
-                  <circle cx="50" cy="39" r="2.5" fill="#2d2d2d"/>
-                  <path d="M 32 52 Q 40 58 48 52" stroke="var(--on-accent)" fill="none" strokeWidth="2" strokeLinecap="round"/>
-                </svg>
+                <img src={brandMark} alt="ChouYu" width="56" height="56" draggable={false} />
               </div>
               <div className="settings-about-name">ChouYu</div>
               <div className="settings-about-version">v{appVersion}</div>

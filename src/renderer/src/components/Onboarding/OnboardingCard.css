@@ -4,9 +4,19 @@
   margin: var(--space-5) var(--space-5-5) var(--space-2);
   padding: var(--space-6);
   border: 1px solid var(--border);
-  border-radius: var(--radius-xl);
-  background: var(--bg-secondary);
+  border-radius: var(--radius-2xl);
+  background: var(--bg-panel);
+  box-shadow: var(--surface-elevated);
+  overflow: hidden;
   animation: onboarding-in 180ms ease-out;
+}
+
+.onboarding-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: var(--brand-gradient);
 }
 
 @keyframes onboarding-in {
@@ -16,13 +26,21 @@
 
 .onboarding-mark {
   display: grid;
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   place-items: center;
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
-  background: var(--bg-panel);
-  color: var(--accent);
+  background: #ffffff;
+  box-shadow: var(--surface-elevated);
+  overflow: hidden;
+}
+
+.onboarding-mark img {
+  display: block;
+  width: 34px;
+  height: 34px;
+  object-fit: cover;
 }
 
 .onboarding-copy {
