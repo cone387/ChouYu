@@ -16,6 +16,12 @@
   --divider: rgba(0, 0, 0, 0.05);
   --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.06);
   --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.12);
+  --surface-elevated: 0 2px 10px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.03);
+  --brand-azure: #1490ff;
+  --brand-mint: #00c9a7;
+  --brand-coral: #ff7849;
+  --brand-gradient: linear-gradient(135deg, var(--brand-azure) 0%, var(--brand-mint) 54%, var(--brand-coral) 100%);
+  --brand-gradient-soft: linear-gradient(135deg, color-mix(in srgb, var(--brand-azure) 9%, transparent) 0%, color-mix(in srgb, var(--brand-mint) 8%, transparent) 54%, color-mix(in srgb, var(--brand-coral) 9%, transparent) 100%);
   --dialog-backdrop: rgba(0, 0, 0, 0.36);
   --user-msg-bg: #f4f4f4;
   --ai-msg-bg: transparent;
@@ -69,6 +75,12 @@
     --divider: rgba(255, 255, 255, 0.05);
     --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.2);
     --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.4);
+    --surface-elevated: 0 2px 12px rgba(0, 0, 0, 0.28), 0 1px 3px rgba(0, 0, 0, 0.2);
+    --brand-azure: #4dabff;
+    --brand-mint: #2ee6c5;
+    --brand-coral: #ff946e;
+    --brand-gradient: linear-gradient(135deg, var(--brand-azure) 0%, var(--brand-mint) 54%, var(--brand-coral) 100%);
+    --brand-gradient-soft: linear-gradient(135deg, color-mix(in srgb, var(--brand-azure) 14%, transparent) 0%, color-mix(in srgb, var(--brand-mint) 12%, transparent) 54%, color-mix(in srgb, var(--brand-coral) 14%, transparent) 100%);
     --dialog-backdrop: rgba(0, 0, 0, 0.56);
     --user-msg-bg: #303030;
     --ai-msg-bg: transparent;
@@ -116,6 +128,12 @@
   --divider: rgba(255, 255, 255, 0.05);
   --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.2);
   --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.4);
+  --surface-elevated: 0 2px 12px rgba(0, 0, 0, 0.28), 0 1px 3px rgba(0, 0, 0, 0.2);
+  --brand-azure: #4dabff;
+  --brand-mint: #2ee6c5;
+  --brand-coral: #ff946e;
+  --brand-gradient: linear-gradient(135deg, var(--brand-azure) 0%, var(--brand-mint) 54%, var(--brand-coral) 100%);
+  --brand-gradient-soft: linear-gradient(135deg, color-mix(in srgb, var(--brand-azure) 14%, transparent) 0%, color-mix(in srgb, var(--brand-mint) 12%, transparent) 54%, color-mix(in srgb, var(--brand-coral) 14%, transparent) 100%);
   --dialog-backdrop: rgba(0, 0, 0, 0.56);
   --user-msg-bg: #303030;
   --ai-msg-bg: transparent;

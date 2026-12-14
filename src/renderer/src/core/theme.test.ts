@@ -103,18 +103,18 @@ describe('theme preference', () => {
     expect(themeSource).toContain('dataset.palette = resolvePalette(palettePreference)')
   })
 
-  it('replaces hardcoded purple fills with the accent variable', () => {
-    expect(petSource).toContain('fill="var(--accent)"')
+  it('replaces hardcoded purple fills with brand or accent variables', () => {
+    expect(petSource).toContain('var(--brand-azure)')
     expect(petSource).not.toContain('#6C5CE7')
     expect(messageAreaSource).not.toContain('#6C5CE7')
     expect(settingsSource).not.toContain('#6C5CE7')
-    expect(workspaceNavSource).toContain('fill="var(--accent)"')
+    expect(workspaceNavSource).toContain('brandMark')
     expect(workspaceNavSource).not.toContain('PET_ICON_SVG')
   })
 
-  it('derives chat shadows from the accent color', () => {
+  it('derives chat surfaces and highlights from semantic tokens', () => {
     expect(chatPanelCss).not.toContain('rgba(108, 92, 231')
-    expect(chatPanelCss).toContain('color-mix(in srgb, var(--accent) 20%, transparent)')
+    expect(chatPanelCss).toContain('var(--surface-elevated)')
     expect(chatPanelCss).toContain('color-mix(in srgb, var(--accent) 10%, transparent)')
   })
 })
