@@ -1,5 +1,6 @@
 import { useEffect, useState, type KeyboardEvent } from 'react'
 import { matchesTaskSchedule } from '../../../../shared/tasks'
+import brandMark from '../../assets/avatars/fish.png'
 import './Workspace.css'
 
 import type { WorkspacePage } from '../../core/workspace-state'
@@ -63,14 +64,7 @@ export default function WorkspaceNav({ activePage, onNavigate, status, unreadCou
 
   return <nav className="workspace-nav" aria-label="全局导航" onKeyDown={handleKeyDown}>
     <div className="workspace-brand" title={`ChouYu · ${status}`} aria-label={`ChouYu · ${status}`} role="status">
-      <svg width="34" height="34" viewBox="0 0 80 80" aria-hidden="true">
-        <circle cx="40" cy="44" r="28" fill="var(--accent)" />
-        <ellipse cx="30" cy="38" rx="4.2" ry="5.2" fill="#ffffff" stroke="var(--on-accent)" strokeWidth="0.8" strokeOpacity="0.25" />
-        <ellipse cx="50" cy="38" rx="4.2" ry="5.2" fill="#ffffff" stroke="var(--on-accent)" strokeWidth="0.8" strokeOpacity="0.25" />
-        <circle cx="30" cy="39" r="2.4" fill="#1f1f1f" />
-        <circle cx="50" cy="39" r="2.4" fill="#1f1f1f" />
-        <path d="M 32 52 Q 40 58 48 52" stroke="var(--on-accent)" fill="none" strokeWidth="2.4" strokeLinecap="round" />
-      </svg>
+      <img className="workspace-brand-mark" src={brandMark} alt="" width="34" height="34" draggable={false} aria-hidden="true" />
     </div>
     {pages.map(page => <button key={page.id} type="button" className={`workspace-nav-item${page.id === 'settings' ? ' workspace-nav-bottom' : ''}`}
       data-workspace-nav={page.id} aria-label={page.id === 'chat' && unreadCount > 0 ? `${page.label}，${unreadCount} 条未读消息` : page.label} title={page.id === 'chat' && unreadCount > 0 ? `${page.label} · ${unreadCount} 条未读消息` : page.label}
