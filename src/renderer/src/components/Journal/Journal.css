@@ -706,9 +706,10 @@
 
 .journal-overview-card {
   border: 1px solid var(--border);
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-xl);
   padding: var(--space-5) var(--space-6);
   background: var(--bg-panel);
+  box-shadow: var(--surface-elevated);
   min-width: 0;
 }
 

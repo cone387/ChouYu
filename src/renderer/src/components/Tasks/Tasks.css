@@ -1,7 +1,7 @@
 .tasks-view {
   --tasks-active: var(--accent);
-  --tasks-completed: #35bd4b;
-  --tasks-selected-bg: color-mix(in srgb, var(--tasks-active) 12%, var(--bg-primary));
+  --tasks-completed: var(--brand-mint);
+  --tasks-selected-bg: color-mix(in srgb, var(--tasks-active) 10%, var(--bg-primary));
   position: relative;
   display: flex;
   gap: 0;
