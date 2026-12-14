@@ -29,15 +29,19 @@ export function useComposerResize(textareaRef: RefObject<HTMLTextAreaElement>, v
     const measure = () => {
       if (!panel.clientHeight) return
       // Reserve the toolbar, attachments, other notices and some message history.
-      const siblings = Array.from(panel.children).filter((el) => el !== area && !el.classList.contains('message-area') && !el.classList.contains('message-stage'))
-      const occupied = siblings.reduce((sum, el) => sum + el.getBoundingClientRect().height, 0)
+      const dock = area.closest('.chat-composer-dock')
+      const siblings = Array.from(panel.children).filter((el) => el !== area && el !== dock && !el.classList.contains('message-area') && !el.classList.contains('message-stage'))
+      const dockSiblings = dock ? Array.from(dock.children).filter((el) => el !== area) : []
+      const occupied = [...siblings, ...dockSiblings].reduce((sum, el) => sum + el.getBoundingClientRect().height, 0)
       const overhead = area.getBoundingClientRect().height - textarea.getBoundingClientRect().height
       setMaximum(Math.max(MIN_HEIGHT, Math.floor(panel.clientHeight - occupied - overhead - 96)))
     }
     const observer = new ResizeObserver(measure)
     observer.observe(panel)
     observer.observe(area)
-    for (const child of panel.children) observer.observe(child)
+    const dock = area.closest('.chat-composer-dock')
+    for (const child of panel.children) if (child !== dock) observer.observe(child)
+    if (dock) for (const child of dock.children) if (child !== area) observer.observe(child)
     measure()
     return () => observer.disconnect()
   }, [textareaRef, active])

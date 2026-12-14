@@ -59,6 +59,24 @@ function formatTime(ts: number) {
   return `${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`
 }
 
+function sameLocalDay(a: number, b: number) {
+  const da = new Date(a)
+  const db = new Date(b)
+  return da.getFullYear() === db.getFullYear() && da.getMonth() === db.getMonth() && da.getDate() === db.getDate()
+}
+
+function formatDateDivider(ts: number, nowTs: number) {
+  const target = new Date(ts)
+  const today = new Date(nowTs)
+  const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()
+  const startOfTarget = new Date(target.getFullYear(), target.getMonth(), target.getDate()).getTime()
+  const dayDiff = Math.round((startOfToday - startOfTarget) / 86_400_000)
+  if (dayDiff === 0) return '今天'
+  if (dayDiff === 1) return '昨天'
+  if (target.getFullYear() === today.getFullYear()) return `${target.getMonth() + 1}月${target.getDate()}日`
+  return `${target.getFullYear()}年${target.getMonth() + 1}月${target.getDate()}日`
+}
+
 function SearchMatch({ text, query }: { text: string; query: string }) {
   const excerpt = searchExcerpt(text, query)
   return <div className="message-search-snippet"><SearchHighlight text={excerpt} query={query} /></div>
@@ -69,7 +87,7 @@ function SearchHighlight({ text, query }: { text: string; query: string }) {
   return <>{match ? <>{text.slice(0, match.start)}<mark>{text.slice(match.start, match.end)}</mark>{text.slice(match.end)}</> : text}</>
 }
 
-function CopyButton({ text }: { text: string }) {
+function CopyButton({ text, showLabel = false }: { text: string; showLabel?: boolean }) {
   const [copied, setCopied] = useState(false)
   const handleCopy = () => {
     navigator.clipboard.writeText(text)
@@ -77,7 +95,7 @@ function CopyButton({ text }: { text: string }) {
     setTimeout(() => setCopied(false), 1500)
   }
   return (
-    <button className="copy-btn" onClick={handleCopy} title="复制" aria-label={copied ? '已复制' : '复制内容'}>
+    <button className="copy-btn" onClick={handleCopy} title={copied ? '已复制' : '复制'} aria-label={copied ? '已复制' : '复制内容'}>
       <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
         {copied ? (
           <path d="m3 8 3 3 7-7" strokeLinecap="round" strokeLinejoin="round" />
@@ -85,6 +103,7 @@ function CopyButton({ text }: { text: string }) {
           <><rect x="6" y="6" width="8" height="8" rx="1"/><path d="M4 12H3.5A1.5 1.5 0 012 10.5v-7A1.5 1.5 0 013.5 2h7A1.5 1.5 0 0112 3.5V4"/></>
         )}
       </svg>
+      {showLabel && <span>{copied ? '已复制' : '复制'}</span>}
     </button>
   )
 }
@@ -282,6 +301,8 @@ export default function MessageArea({ sessionId = '', focusMessageId, onClearMes
         <div style={{ height: windowed.startOffset }} aria-hidden="true" />
       )}
       {visibleMessages.map(({ message: msg, index }) => {
+        const previousMessage = index > 0 ? messages[index - 1] : undefined
+        const showDateDivider = !searching && Boolean(msg.timestamp) && (!previousMessage?.timestamp || !sameLocalDay(previousMessage.timestamp, msg.timestamp))
         const assistantKind = canSnooze && msg.role === 'assistant' && !msg.agentNotice && !msg.toolData && !msg.pluginData
           ? normalizeAssistantMessageKind(msg.assistantKind) ?? legacyAssistantMessageKind(msg.content) : undefined
         const progressUpdate = msg.agentNotice?.kind === 'progress' ? msg.agentNotice.update ?? legacyProgressUpdate(msg.content) : undefined
@@ -292,11 +313,19 @@ export default function MessageArea({ sessionId = '', focusMessageId, onClearMes
         return (
         <div
           key={msg.id}
-          data-message-id={msg.id}
-          data-assistant-kind={assistantKind}
+          className="message-row"
           ref={(node) => {
             if (node && useWindowing) windowed.measureRow(index, node.offsetHeight)
           }}
+        >
+        {showDateDivider && (
+          <div className="message-date-divider" role="separator">
+            <span>{formatDateDivider(msg.timestamp, Date.now())}</span>
+          </div>
+        )}
+        <div
+          data-message-id={msg.id}
+          data-assistant-kind={assistantKind}
           className={`message message-${msg.role}${msg.responseStatus ? ` message-${msg.responseStatus}` : ''}`}
         >
           {msg.role === 'assistant' && (
@@ -305,7 +334,12 @@ export default function MessageArea({ sessionId = '', focusMessageId, onClearMes
             </div>
           )}
           <div className="message-body">
-            {msg.role === 'assistant' && <span className="message-sender">{character?.name || '联系人'}</span>}
+            {msg.role === 'assistant' && (
+              <div className="message-header">
+                <span className="message-sender">{character?.name || '联系人'}</span>
+                <span className="message-time">{formatTime(msg.timestamp)}</span>
+              </div>
+            )}
             {searching && !focusMessageId && (msg.role !== 'user' || msg.toolData) && <SearchMatch text={searchableMessageText(msg)} query={normalizedQuery} />}
             <TrackedReminderActions message={msg} items={reminderItems} error={reminderError} active={active} onUpdated={updateReminder}>
             <div className={`message-bubble${msg.agentNotice?.kind === 'question' ? ' agent-confirmation-card' : ''}`}>
@@ -391,11 +425,11 @@ export default function MessageArea({ sessionId = '', focusMessageId, onClearMes
             </TrackedReminderActions>
               {!msg.reminderIds?.length && sessionId && assistantKind && ['rest', 'task', 'snooze', 'task-backlog'].includes(assistantKind) && <ReminderActions sessionId={sessionId} message={msg} pending={snoozes} canPostpone={assistantKind !== 'task-backlog'} />}
             <div className={`message-meta${persistentActions ? ' is-persistent' : ''}`}>
-              <span className="message-time">{formatTime(msg.timestamp)}</span>
+              {msg.role !== 'assistant' && <span className="message-time">{formatTime(msg.timestamp)}</span>}
               {msg.responseStatus === 'stopped' && <span className="message-state">已停止</span>}
               <span className="message-meta-actions">
                 {msg.role === 'assistant' && msg.content && !msg.toolData && (
-                  <CopyButton text={msg.content} />
+                  <CopyButton text={msg.content} showLabel />
                 )}
                 {msg.role === 'user' && !isStreaming && !msg.agentNotice && !msg.toolData && !msg.pluginData && onEditMessage && msg.id !== editingId && (
                   <button
@@ -463,6 +497,7 @@ export default function MessageArea({ sessionId = '', focusMessageId, onClearMes
               </details>
             )}
           </div>
+        </div>
         </div>
         )
       })}

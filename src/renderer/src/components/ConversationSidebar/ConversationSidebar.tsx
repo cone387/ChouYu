@@ -157,9 +157,9 @@ export default function ConversationSidebar({
   return (
     <aside className="conversation-sidebar" aria-label="对话历史" style={{ width, minWidth: width }}>
       <div className="conversation-sidebar-header chat-panel-drag-handle" {...dragHandleProps}>
-        <div>
+        <div className="conversation-sidebar-title">
           <h2>对话</h2>
-          <span>{sessions.length} 个会话</span>
+          <span className="conversation-sidebar-count" aria-label={`${sessions.length} 个会话`}>{sessions.length}</span>
         </div>
         <div className="conversation-sidebar-header-actions">
           <button

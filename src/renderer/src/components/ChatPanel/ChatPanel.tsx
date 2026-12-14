@@ -1,4 +1,4 @@
-import type { ComponentProps, Dispatch, SetStateAction } from 'react'
+import { useEffect, useRef, type ComponentProps, type Dispatch, type SetStateAction } from 'react'
 import type { AgentFocusRequest } from '../../../../shared/agents'
 import type { ToolApprovalRequest } from '../../../../shared/tools'
 import type { MemoryConflictAction, MemoryRecord } from '../../../../shared/memory'
@@ -70,7 +70,25 @@ export type ChatPanelModel = Pick<Session,
 /** Retained chat surface. Workspace owns navigation and the single session lifetime. */
 export default function ChatPanel({ model }: { model: ChatPanelModel }) {
   const { activeCharacter, showOnboarding, customCharacterActive, openContactsDetail, config, openAISettings, workspaceError, retryWorkspace, workspaceLoaded, messageFocus, activeSessionId, setMessageFocus, setAgentFocus, visible, isChat, toolApprovalRequest, confirmClear, showMessageSearch, messageSearchQuery, setShowMessageSearch, requestComposerFocus, messages, isStreaming, retryAssistantMessage, handleEditMessage, continueAssistantMessage, submitMemoryFeedback, correctMemory, activeCharacterId, replyViewportRef, activeAssistantUnread, markVisibleMessagesRead, setConfirmClear, clearCurrentSession, memoryCandidates, memoryCandidateBusy, resolveMemoryCandidate, memoryCandidateError, memoryWriteNotice, agentFocus, setAgentDiscussion, agentDiscussion, handleSend, handleStopGeneration, composerFocusRequest, handleModelChange, onScreenshot, onScrollScreenshot, plugins, pluginCommands, activePluginForInput, setActivePluginForInput, pendingAttachment, onPendingAttachmentConsumed, inputHistory } = model
-  return (<div className="chat-panel-main">
+  const panelMainRef = useRef<HTMLDivElement>(null)
+  const composerDockRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const panel = panelMainRef.current
+    const dock = composerDockRef.current
+    if (!panel || !dock) return
+    const syncHeight = () => {
+      const next = Math.ceil(dock.getBoundingClientRect().height)
+      if (next > 0) panel.style.setProperty('--chat-composer-height', `${next}px`)
+    }
+    syncHeight()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(syncHeight)
+    observer.observe(dock)
+    return () => observer.disconnect()
+  }, [workspaceLoaded, activeCharacterId, confirmClear, Boolean(memoryCandidates[0]), Boolean(memoryCandidateError), Boolean(memoryWriteNotice)])
+
+  return (<div className="chat-panel-main" ref={panelMainRef}>
             {/* 引导卡 overflow:hidden 且可被 flex 压缩，信息条占位会把它挤出可用高度裁掉按钮，故首次运行引导期间不渲染。 */}
             {activeCharacter && !(showOnboarding && !customCharacterActive) && (
               <div className="character-context-bar" role="status">
@@ -111,6 +129,7 @@ export default function ChatPanel({ model }: { model: ChatPanelModel }) {
                 onRead={activeAssistantUnread ? markVisibleMessagesRead : undefined}
               />
             )}
+            <div className="chat-composer-dock" ref={composerDockRef}>
             {confirmClear && (
               <div className="clear-session-confirm" role="alertdialog" aria-labelledby="clear-session-title">
                 <div>
@@ -169,5 +188,6 @@ export default function ChatPanel({ model }: { model: ChatPanelModel }) {
               onInitialAttachmentConsumed={onPendingAttachmentConsumed}
               history={inputHistory}
             />
+            </div>
           </div>)
 }

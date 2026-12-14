@@ -32,7 +32,7 @@ describe('chat layout guardrails', () => {
 
   it('keeps short session workspaces compact and anchors the composer', () => {
     expect(stylesheet).toMatch(/\.chat-panel-workspace\s*\{[\s\S]*height:\s*auto/)
-    expect(stylesheet).toMatch(/\.chat-panel-main > \.input-area\s*\{\s*margin-top:\s*auto/)
+    expect(stylesheet).toMatch(/\.chat-panel-main > \.input-area,\s*\.chat-composer-dock > \.input-area\s*\{\s*margin-top:\s*auto/)
     expect(stylesheet).toMatch(/\.panel-resize-edge\s*\{[\s\S]*cursor:\s*ns-resize/)
     expect(panelResizeSource).toContain('getDefaultPanelHeight(window.innerHeight)')
     expect(panelSource).toContain('height: geometry.height')
@@ -82,7 +82,7 @@ describe('chat layout guardrails', () => {
   })
 
   it('places session actions beside the preview without covering the time', () => {
-    expect(sidebarStylesheet).toMatch(/\.conversation-item-menu\s*\{[\s\S]*right:\s*12px[\s\S]*top:\s*34px/)
+    expect(sidebarStylesheet).toMatch(/\.conversation-item-menu\s*\{[\s\S]*right:\s*10px[\s\S]*top:\s*28px/)
     expect(sidebarStylesheet).toMatch(/\.conversation-menu-trigger\s*\{[\s\S]*width:\s*28px[\s\S]*height:\s*28px/)
     expect(sidebarSource).toContain('aria-haspopup="menu"')
     expect(sidebarSource).toContain('role="menuitem"')
