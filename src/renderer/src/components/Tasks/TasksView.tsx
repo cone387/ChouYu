@@ -814,7 +814,7 @@ export default function TasksView({ active, focusTaskId, searchRequest, conversi
       </div>
 
       {query && <div className="tasks-search-context">搜索结果：{query}<button type="button" aria-label="清除任务搜索条件" onClick={() => setQuery('')}>清除</button></div>}
-      {listIsEmpty && !isBoardMode && !draft && hasLoaded && <div className="tasks-empty">
+      {listIsEmpty && !listGrouped && !isBoardMode && !draft && hasLoaded && <div className="tasks-empty">
         <span className="tasks-empty-icon"><TaskIcon name={selection === 'unplanned' ? 'unplanned' : 'task'} /></span>
         {filterCount > 0
           ? <><h2>当前条件下没有匹配的任务</h2><p>{query.trim() ? '可以调整筛选条件或搜索关键词。' : '可以在工具栏中调整筛选条件。'}</p><div className="tasks-empty-actions"><button type="button" className="tasks-empty-action" disabled={viewFilterSaving} onClick={clearCurrentFilters}>清除筛选</button>{query.trim() && <button type="button" className="tasks-empty-action" onClick={() => setQuery('')}>清空搜索</button>}</div></>
@@ -917,7 +917,7 @@ export default function TasksView({ active, focusTaskId, searchRequest, conversi
             onReopen={reopen}
             onCreate={(patch, groupId) => { setError(''); setDraft({ ...createDraft(patch), displayGroupId: boardGroupMode === 'custom' ? groupId : '' }) }}
             onEditField={editField} onMove={persistTaskMove} />
-        : (!listIsEmpty || (listGrouped && boardGroupMode === 'custom' && customGroups.length > 0 && draft !== null)) && <TaskList model={{ renderOverdueCount, listGrouped, listColumns, listTasks, selection, columnOrderScope, columnIds, layoutOrder, boardGroupMode, groupFieldId, collapsedGroups, setCollapsedGroups, focusTaskId, taskRefs, actionPending, complete, reopen, remove, hiddenFields, projects, displayFields, editField, openProject, setSourcePreview, canMoveToColumn, canReorderListTask, moveListTask, taskGroupKey, renameDisplayGroup, renderDisplayGroupActions, onEdit: task => setDraft(draftFromTask(task)) }} />}
+        : (!listIsEmpty || listGrouped) && <TaskList model={{ renderOverdueCount, listGrouped, listColumns, listTasks, selection, columnOrderScope, columnIds, layoutOrder, boardGroupMode, groupFieldId, collapsedGroups, setCollapsedGroups, focusTaskId, taskRefs, actionPending, complete, reopen, remove, hiddenFields, projects, displayFields, editField, openProject, setSourcePreview, canMoveToColumn, canReorderListTask, moveListTask, taskGroupKey, renameDisplayGroup, renderDisplayGroupActions, onEdit: task => setDraft(draftFromTask(task)) }} />}
       {effectiveStatus !== 'open' && doneTasks.length < matchedDone && <button className="tasks-load-more" type="button" disabled={loading} onClick={() => setDoneLimit(limit => limit + 50)}>加载更多（已加载 {doneTasks.length} / {matchedDone}）</button>}
     </section>
     {notice && <p role="status" className="tasks-toast">{notice}<button type="button" aria-label="关闭提示" onClick={() => setNotice('')}>×</button></p>}

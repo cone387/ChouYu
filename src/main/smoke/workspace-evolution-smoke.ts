@@ -31,7 +31,7 @@ export async function runWorkspaceEvolutionSmoke(window: BrowserWindow): Promise
       window.__evolutionComposer = input;
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(input, '工作区保留草稿');
       input.dispatchEvent(new Event('input', { bubbles: true }));
-      const card = [...document.querySelectorAll('.conversation-item-main[aria-selected=false]')].find(button => button.title === ${JSON.stringify(alternate.title)});
+      const card = [...document.querySelectorAll('.conversation-item-main[aria-selected=false]')].find(button => button.querySelector('.conversation-item-character')?.textContent === ${JSON.stringify(alternate.title)} || button.title === ${JSON.stringify(alternate.title)});
       if (!card) throw new Error('Missing alternate conversation');
       card.click();
     })()`)

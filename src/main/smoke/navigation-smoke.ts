@@ -121,7 +121,7 @@ export async function runNavigationSmoke(window: BrowserWindow): Promise<void> {
     await click('[data-workspace-nav=journal]')
     await waitForRenderer(window, "!!document.querySelector('.journal-day-summary')")
     await run("window.__navigationOverview = document.querySelector('.journal-day-panel')")
-    await click('.journal-view-nav button:nth-child(10)')
+    await run("[...document.querySelectorAll('.journal-view-nav button')].find(button => button.textContent === '语义查找').click()")
     await waitForRenderer(window, "!!document.querySelector('.journal-semantic textarea')")
     await run(`(() => {
       const input = document.querySelector('.journal-semantic textarea');
@@ -130,12 +130,12 @@ export async function runNavigationSmoke(window: BrowserWindow): Promise<void> {
       window.__navigationSearch = input;
     })()`)
     for (let index = 1; index <= 11; index++) {
-      await click('.journal-view-nav button:nth-child(' + index + ')')
+      await click('.journal-view-nav button:nth-of-type(' + index + ')')
       await settle()
     }
     await click('[data-workspace-nav=contacts]')
     await click('[data-workspace-nav=journal]')
-    await click('.journal-view-nav button:nth-child(10)')
+    await run("[...document.querySelectorAll('.journal-view-nav button')].find(button => button.textContent === '语义查找').click()")
     await waitForRenderer(window, "document.querySelector('.journal-semantic textarea') === window.__navigationSearch && window.__navigationSearch.value === 'Navigation draft'")
     await click('.journal-view-nav button:first-child')
     await waitForRenderer(window, "document.querySelector('.journal-day-panel') === window.__navigationOverview && !!document.querySelector('.journal-day-summary')")

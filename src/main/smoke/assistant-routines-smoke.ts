@@ -76,7 +76,7 @@ export async function runAssistantRoutinesSmoke(window: BrowserWindow) {
     // message list the script verifies after exit — is never written to again.
     chatSession = (await run("window.electronAPI.db.createSession('Routine smoke chat', 'chouyu')")).activeSession.id
     window.webContents.send('sessions:changed')
-    await waitForRenderer(window, "document.querySelector('.conversation-item-main[aria-selected=true]')?.getAttribute('title') === 'Routine smoke chat'")
+    await waitForRenderer(window, "document.querySelector('.conversation-item-main[aria-selected=true] .conversation-item-character')?.textContent === 'Routine smoke chat'")
     await run("document.querySelector('[data-contact-work-tab=work]').click()")
     await waitForRenderer(window, "document.querySelectorAll('.contact-work-sheet [data-assistant-task]').length === 4", 20000)
     if (await run("Boolean(document.querySelector('.contact-work-sheet .assistant-routines'))")) throw new Error('Separate assistant task UI is still present')

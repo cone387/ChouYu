@@ -97,7 +97,7 @@ export async function runTaskAssistantSmoke(window: BrowserWindow): Promise<void
     window.webContents.send('open-chat-panel')
     await run("document.querySelector('[data-workspace-nav=chat]')?.click()")
     await waitForRenderer(window, "document.querySelector('.chat-panel[data-ready=true]') && document.querySelector('.input-textarea')")
-    await waitForRenderer(window, "document.querySelector('.conversation-item-main[aria-selected=true]')?.getAttribute('title')==='AI任务助手验收'")
+    await waitForRenderer(window, "document.querySelector('.conversation-item-main[aria-selected=true] .conversation-item-character')?.textContent==='AI任务助手验收'")
     target = (await run(`window.electronAPI.tasks.create(${JSON.stringify({ title: '助手验收同名', dueAt, remindAt: dueAt - 3600000, recurrence: 'daily' })})`)).id
     other = (await run("window.electronAPI.tasks.create({title:'助手验收同名'})")).id
 
@@ -159,7 +159,7 @@ export async function runTaskAssistantSmoke(window: BrowserWindow): Promise<void
     await new Promise(resolve => setTimeout(resolve, 33_000))
     if (await run("!document.querySelector('[aria-label=\"停止生成\"]')") || (await get(target)).dueAt !== dueAt) throw new Error('Unseen approval expired, resumed or executed without consent')
     window.webContents.send('open-chat-panel')
-    await waitForRenderer(window, "document.querySelector('.tool-approval-dialog[open]') && document.querySelector('.tool-approval-help').textContent.includes('一直等待')")
+    await waitForRenderer(window, "document.querySelector('.tool-approval-dialog[open]') && document.querySelector('.tool-approval-help')?.textContent.includes('允许后继续执行')")
     await run("window.__approvalIgnored=null;window.__stopApprovalState=window.electronAPI.onMouseEventsState(v=>window.__approvalIgnored=v);window.electronAPI.setIgnoreMouseEvents(false);window.electronAPI.setIgnoreMouseEvents(true)")
     await waitForRenderer(window, 'window.__approvalIgnored===true')
     const approvalPoint = await run("(()=>{const r=document.querySelector('.tool-approval-actions .primary').getBoundingClientRect();return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}})()")

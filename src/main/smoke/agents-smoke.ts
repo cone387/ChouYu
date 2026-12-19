@@ -189,7 +189,7 @@ export async function runAgentsSmoke(window: BrowserWindow) {
     await run("window.electronAPI.db.setState('workspace-active-page', 'chat')")
     window.webContents.send('open-chat-panel')
     await waitForRenderer(window, "Boolean(document.querySelector('.chat-panel[data-ready=true]'))")
-    await waitForRenderer(window, "document.querySelector('.conversation-item-main[aria-selected=true]')?.getAttribute('title') === '联系人 Agent 验收'")
+    await waitForRenderer(window, "document.querySelector('.conversation-item-main[aria-selected=true] .conversation-item-character')?.textContent === '联系人 Agent 验收'")
     console.log('CHOUYU_SMOKE_AGENTS_STAGE opened-panel')
     await run("document.querySelector('[aria-label=\"窗口模式\"]')?.click()")
     await waitForRenderer(window, "Boolean(document.querySelector('[data-workspace-mode-option=\"workspace\"]'))")

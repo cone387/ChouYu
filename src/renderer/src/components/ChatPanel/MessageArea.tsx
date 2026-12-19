@@ -267,6 +267,7 @@ export default function MessageArea({ sessionId = '', focusMessageId, onClearMes
     const area = scrollRef.current
     if (!area || !area.clientHeight) return
     didInitialUnreadScrollRef.current = true
+    if (isAwayFromBottom) return
     const rendered = findAnchorNode(area, firstUnreadId)
     if (rendered) {
       const areaRect = area.getBoundingClientRect()
@@ -274,7 +275,7 @@ export default function MessageArea({ sessionId = '', focusMessageId, onClearMes
       if (rect.top >= areaRect.top && rect.bottom <= areaRect.bottom) return
     }
     scrollToMessage(firstUnreadId)
-  }, [active, searching, focusMessageId, firstUnreadId, firstUnreadIndex, scrollToMessage])
+  }, [active, searching, focusMessageId, firstUnreadId, firstUnreadIndex, isAwayFromBottom, scrollToMessage])
 
   useReminderRead(scrollRef, unreadIds, active && !searching && !previewImage, onRead)
   useLayoutEffect(() => {

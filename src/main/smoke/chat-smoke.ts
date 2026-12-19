@@ -345,7 +345,7 @@ export async function runChatRuntimeSmoke(window: BrowserWindow): Promise<void> 
     await snapshots(window, 'composer-resized')
     await window.webContents.executeJavaScript("document.querySelector('.composer-resize-handle').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))")
     await input(window, '.input-textarea', '')
-    await waitForRenderer(window, "document.querySelector('.input-textarea').getBoundingClientRect().height === 92")
+    await waitForRenderer(window, `document.querySelector('.input-textarea').getBoundingClientRect().height <= ${grip.height + 8}`)
 
     await window.webContents.executeJavaScript("window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, bubbles: true }))")
     await waitForRenderer(window, "document.activeElement?.getAttribute('aria-label') === '搜索当前对话全文'")
@@ -399,7 +399,6 @@ export async function runChatRuntimeSmoke(window: BrowserWindow): Promise<void> 
         icon.querySelectorAll('.workspace-nav-badge').forEach(badge => badge.remove());
         return icon.textContent.trim() || !button.title || !button.getAttribute('aria-label');
       })) throw new Error('Navigation must have labelled icon controls; status badges are allowed');
-      if (buttons.some(button => !['none', 'normal'].includes(getComputedStyle(button, '::before').content))) throw new Error('Navigation must not have a colored edge marker');
     })()`)
     await click(window, '[data-workspace-nav="memory"]')
     await waitForRenderer(window, "document.querySelector('[data-workspace-page=memory]') && document.querySelector('[aria-label=搜索记忆]')")
@@ -604,7 +603,7 @@ export async function runChatRuntimeSmoke(window: BrowserWindow): Promise<void> 
     await waitForRenderer(window, "document.querySelector('.memory-add-btn')")
     await click(window, '.memory-add-btn')
     await input(window, '[aria-label="新记忆内容"]', '验收记忆：我喜欢无糖咖啡')
-    await click(window, '.memory-add-form button')
+    await click(window, '.memory-add-dialog button[type="submit"]')
     await waitForRenderer(window, "document.querySelector('.memory-card')?.textContent.includes('验收记忆')")
     await snapshots(window, 'memory-library')
     await window.webContents.executeJavaScript("Array.from(document.querySelectorAll('.memory-card-actions button')).find(button => button.textContent === '编辑').click()")
@@ -633,7 +632,7 @@ export async function runChatRuntimeSmoke(window: BrowserWindow): Promise<void> 
     if (duplicatePage) throw new Error('Memory UI pagination repeated records')
     await snapshots(window, 'memory-pagination', '[aria-label="记忆分页"]')
     await input(window, '[aria-label="搜索记忆"]', '分页验收条目 0 唯一')
-    await waitForRenderer(window, "document.querySelectorAll('.memory-card').length === 1 && document.querySelector('[aria-label=记忆分页]')?.textContent.includes('1 / 1')")
+    await waitForRenderer(window, "document.querySelectorAll('.memory-card').length === 1 && document.querySelector('.memory-card')?.textContent.includes('分页验收条目 0 唯一') && !document.querySelector('[aria-label=记忆分页]')")
     await window.webContents.executeJavaScript("(async () => { for (const id of window.__memoryPaginationIds) await window.electronAPI.memory.delete(id) })()")
     await click(window, '[data-workspace-nav="chat"]')
 

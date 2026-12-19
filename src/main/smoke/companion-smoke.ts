@@ -41,7 +41,7 @@ export async function runCompanionSmoke(window: BrowserWindow) {
     await waitForRenderer(window, "Boolean(document.querySelector('[data-character-bar=chouyu]'))")
     await waitForRenderer(window, "Boolean(document.querySelector('.conversation-item-main[title=\"主动工作检查验收\"]'))")
     await run(`document.querySelector('.conversation-item-main[title="主动工作检查验收"]').click()`)
-    await waitForRenderer(window, "document.querySelector('.conversation-item-main[aria-selected=true]')?.getAttribute('title') === '主动工作检查验收'")
+    await waitForRenderer(window, "document.querySelector('.conversation-item-main[aria-selected=true] .conversation-item-character')?.textContent === '主动工作检查验收'")
     const before = getActiveSession().id
     saveConfig({ proactiveGreeting: true, proactiveReturn: true })
     await run("window.electronAPI.proactiveAppend('早上好',undefined,'greeting','companion-smoke-day')")

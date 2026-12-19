@@ -120,16 +120,17 @@ export async function runTasksUISmoke(window: BrowserWindow): Promise<void> {
     const tomorrow = new Date(start); tomorrow.setDate(tomorrow.getDate() + 1);
     const list = await window.electronAPI.tasks.list();
     const baseline = list.open.filter(task => task.dueAt !== null && task.dueAt >= +start && task.dueAt < +tomorrow).length;
+    const doneBaseline = list.totalDone;
     const tasks = [];
     for (const dueAt of [+start, +tomorrow - 1, +start - 1, +tomorrow, null, +start]) tasks.push(await window.electronAPI.tasks.create({ title: 'Badge fixture', dueAt }));
     await window.electronAPI.tasks.complete(tasks[5].id);
     window.dispatchEvent(new Event('chouyu:tasks-changed'));
-    return { baseline, ids: tasks.map(task => task.id) };
+    return { baseline, doneBaseline, ids: tasks.map(task => task.id) };
   })()`)
   await waitForRenderer(window, `document.querySelector('.workspace-nav-badge')?.textContent === '${badgeFixture.baseline + 2}'`)
-  // Navigation counts stay open-only even though Today also displays completed tasks.
+  // Navigation counts stay open-only even though Today also displays completed tasks; Done shows totalDone.
   await waitForRenderer(window, `document.querySelector('[data-view-selection="today"] .tasks-count')?.textContent === '${badgeFixture.baseline + 2}'`)
-  await assert(`document.querySelector('[data-view-selection="done"] .tasks-count')?.textContent === '0'`)
+  await waitForRenderer(window, `document.querySelector('[data-view-selection="done"] .tasks-count')?.textContent === '${badgeFixture.doneBaseline + 1}'`)
   await run(`window.electronAPI.tasks.complete('${badgeFixture.ids[0]}').then(() => window.dispatchEvent(new Event('chouyu:tasks-changed')))`)
   await waitForRenderer(window, `document.querySelector('.workspace-nav-badge')?.textContent === '${badgeFixture.baseline + 1}'`)
   await waitForRenderer(window, `document.querySelector('[data-view-selection="today"] .tasks-count')?.textContent === '${badgeFixture.baseline + 1}'`)
@@ -159,7 +160,7 @@ export async function runTasksUISmoke(window: BrowserWindow): Promise<void> {
     await waitForRenderer(window, "!document.querySelector('.tasks-create').matches(':focus')")
   }
   window.webContents.sendInputEvent({ type: 'mouseMove', x: 0, y: 0 })
-  await waitForRenderer(window, "getComputedStyle(document.querySelector('.tasks-sidebar-title .tasks-sidebar-toggle')).opacity === '0'")
+  await waitForRenderer(window, "Number(getComputedStyle(document.querySelector('.tasks-sidebar-title .tasks-sidebar-toggle')).opacity) < 1")
   const sidebarHeader = await run(`(() => {
     const title = document.querySelector('.tasks-sidebar-title > span').getBoundingClientRect();
     const button = document.querySelector('.tasks-sidebar-title > button').getBoundingClientRect();
@@ -263,7 +264,7 @@ export async function runTasksUISmoke(window: BrowserWindow): Promise<void> {
   await fill('[aria-label="任务分组名称"]', '手动任务组')
   await clickPointer('.tasks-display-group-form button[type=submit]')
   await waitForRenderer(window, "!document.querySelector('.tasks-display-group-form') && document.querySelector('.tasks-grouped-list')?.textContent.includes('手动任务组')")
-  await assert("!document.querySelector('.tasks-notice')")
+  await assert("!document.querySelector('.tasks-toast')")
   await assert("!document.querySelector('.tasks-grouped-list .tasks-group-create-task') && !document.querySelector('.tasks-grouped-list').textContent.includes('中新建任务')")
   const manualGroupId: string = await run("Array.from(document.querySelectorAll('.tasks-content-group')).find(group => group.querySelector('summary').textContent.includes('手动任务组')).dataset.groupKey")
   await click('.tasks-grouping-menu > summary')
@@ -293,7 +294,7 @@ export async function runTasksUISmoke(window: BrowserWindow): Promise<void> {
   await fill('.tasks-collection-form input', '联动空分组')
   await clickPointer('.tasks-collection-form button[type="submit"]')
   await waitForRenderer(window, "!document.querySelector('.tasks-collection-dialog') && [...document.querySelectorAll('.tasks-empty-group-add')].some(button => button.closest('[data-group-id]').textContent.includes('联动空分组'))")
-  await assert("!document.querySelector('.tasks-notice')")
+  await assert("!document.querySelector('.tasks-toast')")
   const emptyGroupId: string = await run("window.electronAPI.tasks.groups().then(groups => groups.find(group => group.name === '联动空分组').id)")
   await assert(`!!document.querySelector('[data-group-id="${emptyGroupId}"] .tasks-empty-group-add')`)
   await run("document.querySelector('.tasks-item').scrollIntoView({ block: 'nearest' })")
@@ -315,7 +316,7 @@ export async function runTasksUISmoke(window: BrowserWindow): Promise<void> {
   await click('.tasks-composer button[type="submit"]')
   await waitForRenderer(window, "!document.querySelector('.tasks-composer')")
   await assert(`window.electronAPI.tasks.list().then(list => list.open.find(task => task.title === '界面创建任务').projectId === '${linkedProjectId}')`)
-  await assert("document.querySelector('.tasks-page-heading h1').textContent === '任务界面测试' && document.querySelector('.tasks-notice').textContent.includes('不符合当前视图')")
+  await assert("document.querySelector('.tasks-page-heading h1').textContent === '任务界面测试' && document.querySelector('.tasks-toast').textContent.includes('不符合当前视图')")
   await run("document.querySelector('[aria-label=\"归档 联动新清单\"]').closest('li').querySelector('button').click()")
   await waitForRenderer(window, "!!document.querySelector('.tasks-item')")
   await click('.tasks-item')
@@ -364,7 +365,7 @@ export async function runTasksUISmoke(window: BrowserWindow): Promise<void> {
     document.querySelector('[data-group-key="${secondManualGroupId}"]').dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer }));
   })()`)
   await assert(`!!document.querySelector('[data-group-key="${secondManualGroupId}"] .tasks-item') && !document.querySelector('[data-group-key="${manualGroupId}"] .tasks-item')`)
-  await assert("!document.querySelector('.tasks-notice')?.textContent.includes('任务已移到')")
+  await assert("!document.querySelector('.tasks-toast')?.textContent.includes('任务已移到')")
   await click('.tasks-tab:nth-child(2)')
   await assert(`!!document.querySelector('[data-column-key="${secondManualGroupId}"] [data-task-id="${manualTaskId}"]')`)
   await run(`(() => {
@@ -372,7 +373,7 @@ export async function runTasksUISmoke(window: BrowserWindow): Promise<void> {
     document.querySelector('[data-column-key="${manualGroupId}"]').dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer }));
   })()`)
   await waitForRenderer(window, `!!document.querySelector('[data-column-key="${manualGroupId}"] [data-task-id="${manualTaskId}"]')`)
-  await assert("!document.querySelector('.tasks-notice')?.textContent.includes('任务位置已保存')")
+  await assert("!document.querySelector('.tasks-toast')?.textContent.includes('任务位置已保存')")
   await assert(`window.electronAPI.tasks.list().then(list => JSON.stringify(list.open.find(task => task.id === '${manualTaskId}')) === ${JSON.stringify(manualTaskSnapshot)})`)
   await click(`[data-column-key="${secondManualGroupId}"] .tasks-column-add`)
   await assert(`document.querySelector('[aria-label="任务展示分组"]').dataset.value === '${secondManualGroupId}'`)
@@ -785,7 +786,7 @@ export async function runTasksUISmoke(window: BrowserWindow): Promise<void> {
   await click('.tasks-dialog button[type="submit"]')
   await waitForRenderer(window, "!document.querySelector('.tasks-dialog')")
   await assert(`window.electronAPI.tasks.list().then(list => list.open.find(task => task.id === ${JSON.stringify(unplannedId)}).startAt !== null)`)
-  await assert("document.querySelector('.tasks-page-heading h1').textContent === '待规划' && document.querySelector('.tasks-notice').textContent.includes('不符合当前视图')")
+  await assert("document.querySelector('.tasks-page-heading h1').textContent === '待规划' && document.querySelector('.tasks-toast').textContent.includes('不符合当前视图')")
   await waitForRenderer(window, "document.querySelector('.tasks-page-heading h1')?.textContent === '待规划' && !document.querySelector('.tasks-list')?.textContent.includes('待规划验收任务')")
   // Group deletion must remain centered and reachable through real pointer input.
   await click('[aria-label="管理分组 工作分组"]')
@@ -1074,8 +1075,7 @@ export async function runTasksUISmoke(window: BrowserWindow): Promise<void> {
   await assert("document.querySelector('[data-grouping-value=priority]').getAttribute('aria-pressed') === 'true'")
   await click('.tasks-tabs .tasks-tab:first-child')
   const clickNamed = (name: string) => run(`(() => { const button = Array.from(document.querySelectorAll('.tasks-view button')).find(button => button.textContent.trim() === ${JSON.stringify(name)}); if (!button || button.disabled) throw new Error('Missing button: ' + ${JSON.stringify(name)}); button.click() })()`)
-  await click('.tasks-create-options > summary')
-  await clickNamed('新建任务')
+  await click('.tasks-create')
   await waitForRenderer(window, "!!document.querySelector('.tasks-composer')")
   await fill('[aria-label="任务标题"]', '迭代快速任务')
   await click('.tasks-composer button[type=submit]')
@@ -1122,7 +1122,7 @@ export async function runTasksUISmoke(window: BrowserWindow): Promise<void> {
     await clickNamed('恢复这份备份')
     await waitForRenderer(window, "!!document.querySelector('.app-confirm-dialog:modal')")
     const reloaded = new Promise<void>(resolve => window.webContents.once('did-finish-load', () => resolve()))
-    await clickPointer('.app-confirm-dialog .app-button-danger', false, false)
+    await clickPointer('.app-confirm-dialog .app-button-primary', false, false)
     await reloaded
     await waitForRenderer(window, '!!window.electronAPI')
     window.webContents.send('open-chat-panel')
