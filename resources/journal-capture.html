@@ -9,7 +9,10 @@ window.captureJournalFrame = async () => {
   try {
     stream = await navigator.mediaDevices.getDisplayMedia({ audio: false, video: { frameRate: 1 } })
     video.srcObject = stream
-    const frame = new Promise(resolve => video.requestVideoFrameCallback(resolve))
+    const frame = new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('等待窗口画面帧超时。')), 6000)
+      video.requestVideoFrameCallback(() => { clearTimeout(timer); resolve() })
+    })
     await video.play()
     await frame
     if (video.videoWidth < 32 || video.videoHeight < 32) throw new Error('窗口画面过小，已跳过。')
