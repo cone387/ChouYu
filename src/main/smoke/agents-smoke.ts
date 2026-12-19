@@ -804,6 +804,8 @@ export async function runAgentsSmoke(window: BrowserWindow) {
     await waitForRenderer(window, `Boolean(document.querySelector('[data-contact-work-tools="${other.id}"]'))`)
     if (await run("Boolean(document.querySelector('.contact-work-sheet'))")) throw new Error('Toolbar kept the previous contact panel mounted')
     if (await run("Boolean(document.querySelector('.agent-composer-reference'))")) throw new Error('Work reference leaked into another contact')
+    await run("document.querySelector('.contact-work-more-btn').click()")
+    await waitForRenderer(window, "Boolean(document.querySelector('[data-contact-work-tab=\"memory\"]'))")
     await run("document.querySelector('[data-contact-work-tab=\"memory\"]').click()")
     await waitForRenderer(window, "document.querySelector('.contact-work-sheet')?.textContent.includes('BOB_PRIVATE_SMOKE')")
     if ((await run("document.querySelector('.contact-work-sheet').textContent")).includes('需求存在的证据')) throw new Error('Toolbar kept previous contact memories')
