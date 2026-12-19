@@ -502,7 +502,14 @@ export default function ContactsView({ active, config, focusCharacterId, onFocus
         <button type="button" className="contacts-card" data-contacts-item={DEFAULT_CHARACTER_ID}
           onClick={() => onOpenChat(DEFAULT_CHARACTER_ID)}>
           <span className="contacts-card-head">
-            <span className="contacts-card-avatar" aria-hidden="true"><CharacterAvatar character={assistant || { id: DEFAULT_CHARACTER_ID, name: 'ChouYu', avatar: '' }} /></span>
+            <span className="contacts-card-avatar">
+              <span aria-hidden="true"><CharacterAvatar character={assistant || { id: DEFAULT_CHARACTER_ID, name: 'ChouYu', avatar: '' }} /></span>
+              {(assistant?.pendingReminderCount ?? 0) > 0 && (
+                <span className="contacts-card-pending-badge" aria-label={`${assistant!.pendingReminderCount} 条待处理提醒`} title={`${assistant!.pendingReminderCount} 条待处理提醒`}>
+                  {assistant!.pendingReminderCount! > 99 ? '99+' : assistant!.pendingReminderCount}
+                </span>
+              )}
+            </span>
             <span className="contacts-card-title">
               <span className="contacts-card-name">{assistant?.name || 'ChouYu'}<em className="contacts-builtin">专属助手</em></span>
               <span className="contacts-card-subtitle">陪伴、提醒与每日总结</span>
@@ -520,7 +527,14 @@ export default function ContactsView({ active, config, focusCharacterId, onFocus
           <button type="button" data-contacts-item={character.id}
             className="contacts-card" onClick={() => onOpenChat(character.id)}>
             <span className="contacts-card-head">
-              <span className="contacts-card-avatar" aria-hidden="true"><CharacterAvatar character={character} /></span>
+              <span className="contacts-card-avatar">
+                <span aria-hidden="true"><CharacterAvatar character={character} /></span>
+                {(character.pendingReminderCount ?? 0) > 0 && (
+                  <span className="contacts-card-pending-badge" aria-label={`${character.pendingReminderCount} 条待处理提醒`} title={`${character.pendingReminderCount} 条待处理提醒`}>
+                    {character.pendingReminderCount! > 99 ? '99+' : character.pendingReminderCount}
+                  </span>
+                )}
+              </span>
               <span className="contacts-card-title">
                 <span className="contacts-card-name">{character.name}{character.builtIn && <em className="contacts-builtin">内置</em>}</span>
                 <span className="contacts-card-subtitle">{model}</span>

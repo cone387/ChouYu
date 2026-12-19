@@ -123,6 +123,34 @@
   color: var(--text-primary);
 }
 
+.notification-card-followup-quote {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 0;
+  padding: var(--space-1) 0 var(--space-1) var(--space-4-5);
+  border-inline-start: 2px solid var(--border);
+  color: var(--text-secondary);
+}
+
+.notification-card-followup-time {
+  font-size: var(--font-xs);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.notification-card-followup-excerpt {
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: pre-line;
+  font-size: var(--font-sm);
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
 .message:has(.notification-card) {
   width: min(640px, 85%);
 }
@@ -261,6 +289,22 @@
 
 .notification-card-popup .reminder-interval-editor {
   padding: var(--space-2) 0 var(--space-4-5);
+}
+
+.notification-card-popup .reminder-repeat-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  font-size: var(--font-sm);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.notification-card-popup .reminder-repeat-toggle input[type='checkbox'] {
+  flex: none;
+  margin: 0;
+  accent-color: var(--accent);
 }
 
 .notification-card-popup .reminder-interval-editor input {

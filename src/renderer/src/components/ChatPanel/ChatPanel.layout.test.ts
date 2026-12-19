@@ -218,7 +218,8 @@ describe('assistant contact wiring', () => {
     expect(panelSource).toContain('void focusAssistant().catch')
     expect(panelSource).toContain('createStoredSession(DEFAULT_CHARACTER_ID, current)')
     expect(panelSource).toContain('onSessionsChanged')
-    expect(panelSource).toContain('db.markSessionRead(activeSessionId, messages[messages.length - 1]?.id)')
+    expect(panelSource).toContain('const targetId = messageId ?? messages[messages.length - 1]?.id')
+    expect(panelSource).toContain('db.markSessionRead(activeSessionId, targetId)')
     expect(workspaceHookSource).toContain('mergeForeignMessages')
   })
 

@@ -25,11 +25,37 @@ export interface ReminderItem {
   reason?: string
   error?: string
   postponed?: boolean
+  repeatEnabled?: boolean
 }
 export interface ReminderView extends ReminderItem { read: boolean }
-export type ReminderAction = 'read' | 'acknowledge' | 'complete' | 'postpone' | 'interval' | 'resume'
+export type ReminderAction =
+  | 'read'
+  | 'acknowledge'
+  | 'complete'
+  | 'postpone'
+  | 'interval'
+  | 'resume'
+  | 'disable-repeat'
+  | 'enable-repeat'
+  | 'disable-series-repeat'
+  | 'enable-series-repeat'
 export interface ReminderSourceState { status: ReminderStatus; reason?: string; label?: string; location?: { sessionId: string; messageId: string } }
 export const REMINDER_STATE_PREFIX = 'reminder-item:'
+export const REMINDER_PREF_PREFIX = 'reminder-pref:'
+
+/** Stable key identifying a repeatable reminder series (null for unique one-off items). */
+export function reminderSeriesKey(item: Pick<ReminderItem, 'owner' | 'source' | 'acknowledgement' | 'label'>): string | null {
+  const label = item.label.trim()
+  if (!label) return null
+  if (item.source.kind === 'todo') return `${item.owner}:todo:${item.acknowledgement}:${label}`
+  if (item.source.kind === 'message') return `${item.owner}:message:${item.source.routineId ?? ''}:${item.acknowledgement}:${label}`
+  return null
+}
+
+/** Grouping key for folding repeated reminders into an expandable ×N card. */
+export function reminderRepeatGroupKey(item: Pick<ReminderItem, 'id' | 'owner' | 'source' | 'acknowledgement' | 'label'>): string {
+  return reminderSeriesKey(item) ?? `${item.source.kind}:${item.id}`
+}
 export function validateReminderMinutes(value: unknown): number {
   if (!Number.isSafeInteger(value) || Number(value) < 1 || Number(value) > 1440) throw new Error('提醒间隔应为 1～1440 分钟的整数。')
   return Number(value)

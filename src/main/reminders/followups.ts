@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto'
-import { validateReminderMinutes, type ReminderAction, type ReminderItem, type ReminderSourceState, type ReminderView } from '../../shared/reminder-followups'
+import { reminderSeriesKey, validateReminderMinutes, type ReminderAction, type ReminderItem, type ReminderSourceState, type ReminderView } from '../../shared/reminder-followups'
 
 export interface FollowupPorts {
   items(): ReminderItem[]
   save(items: ReminderItem[]): void
+  setSeriesRepeat?(seriesKey: string, enabled: boolean): void
   source(item: ReminderItem): Promise<ReminderSourceState>
   sourceVersion?(item: ReminderItem): number
   complete(item: ReminderItem): Promise<void>
@@ -54,7 +55,7 @@ export class FollowupService {
   }
   async act(id: string, revision: number, action: ReminderAction, minutes?: number): Promise<ReminderView> {
     if (this.stopped) throw new Error('提醒服务正在关闭。')
-    if (!['read', 'acknowledge', 'complete', 'postpone', 'interval', 'resume'].includes(action)) throw new Error('提醒操作无效。')
+    if (!['read', 'acknowledge', 'complete', 'postpone', 'interval', 'resume', 'disable-repeat', 'enable-repeat', 'disable-series-repeat', 'enable-series-repeat'].includes(action)) throw new Error('提醒操作无效。')
     let item = this.current(id)
     if (!item || item.revision !== revision) throw new Error('提醒状态已变化，请刷新后重试。')
     if (this.actions.has(id)) throw new Error('这条提醒正在处理，请稍候。')
@@ -77,8 +78,29 @@ export class FollowupService {
         if (resolved.status === 'pending') throw new Error('尚未确认任务已完成，请核对原任务。')
         item = this.save(item, { status: resolved.status, reason: resolved.reason, processedAt: this.now(), error: undefined })
       } else if (action === 'postpone') item = this.save(item, { nextAt: this.now() + minutes! * 60000, postponed: true, error: undefined })
-      else if (action === 'interval') item = this.save(item, { intervalMinutes: minutes!, nextAt: this.now() + minutes! * 60000, postponed: false, error: undefined })
-      else item = this.save(item, { nextAt: this.now() + item.intervalMinutes * 60000, postponed: false, error: undefined })
+      else if (action === 'interval') item = this.save(item, { intervalMinutes: minutes!, repeatEnabled: true, nextAt: this.now() + minutes! * 60000, postponed: false, error: undefined })
+      else if (action === 'disable-repeat' || action === 'disable-series-repeat') {
+        item = this.save(item, { repeatEnabled: false, postponed: false, error: undefined })
+        if (action === 'disable-series-repeat') {
+          const seriesKey = reminderSeriesKey(item)
+          if (seriesKey) {
+            this.ports.setSeriesRepeat?.(seriesKey, false)
+            const siblings = this.ports.items().filter(other => other.id !== item!.id && other.status === 'pending' && other.repeatEnabled !== false && reminderSeriesKey(other) === seriesKey)
+            if (siblings.length) this.ports.save(siblings.map(other => ({ ...other, repeatEnabled: false, postponed: false, error: undefined, revision: other.revision + 1 })))
+          }
+        }
+      } else if (action === 'enable-repeat' || action === 'enable-series-repeat') {
+        const nextAt = this.now() + item.intervalMinutes * 60000
+        item = this.save(item, { repeatEnabled: true, nextAt, postponed: false, error: undefined })
+        if (action === 'enable-series-repeat') {
+          const seriesKey = reminderSeriesKey(item)
+          if (seriesKey) {
+            this.ports.setSeriesRepeat?.(seriesKey, true)
+            const siblings = this.ports.items().filter(other => other.id !== item!.id && other.status === 'pending' && other.repeatEnabled === false && reminderSeriesKey(other) === seriesKey)
+            if (siblings.length) this.ports.save(siblings.map(other => ({ ...other, repeatEnabled: true, nextAt: this.now() + other.intervalMinutes * 60000, postponed: false, error: undefined, revision: other.revision + 1 })))
+          }
+        }
+      } else item = this.save(item, { nextAt: this.now() + item.intervalMinutes * 60000, postponed: false, error: undefined })
       if (item.status === 'processed') this.ports.markRead(item)
       this.changed()
       return { ...item, read: this.ports.isRead(item) }
@@ -93,7 +115,7 @@ export class FollowupService {
       const versions = new Map<string, number>()
       for (const entry of this.ports.items()) {
         if (this.stopped) return
-        if (entry.status !== 'pending' || this.actions.has(entry.id)) continue
+        if (entry.status !== 'pending' || (entry.repeatEnabled === false && !entry.postponed) || this.actions.has(entry.id)) continue
         const version = this.ports.sourceVersion?.(entry) ?? 0
         const item = await this.reconcile(entry)
         if (!item || item.status !== 'pending' || item.error || item.nextAt > this.now()) continue

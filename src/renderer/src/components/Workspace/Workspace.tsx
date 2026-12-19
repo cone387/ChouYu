@@ -126,6 +126,7 @@ export default function Workspace({ visible, position, onPositionChange, petStat
     replyViewportRef,
     sessions,
     activeSessionId,
+    activeLastReadAt,
     characters,
     activeCharacterId,
     workspaceLoaded,
@@ -426,9 +427,11 @@ export default function Workspace({ visible, position, onPositionChange, petStat
   const activeAssistantUnread = sessions.find((session) => session.id === activeSessionId)?.unreadCount ?? 0
   useEffect(() => { setAgentFocus(null) }, [activeSessionId, isChat])
   useEffect(() => { setAgentDiscussion(previous => previous?.sessionId === activeSessionId ? previous : null) }, [activeSessionId])
-  const markVisibleMessagesRead = useCallback(() => {
+  const markVisibleMessagesRead = useCallback((messageId?: string) => {
     if (!visible || !isChat || !workspaceLoaded || !activeAssistantUnread) return
-    void window.electronAPI.db.markSessionRead(activeSessionId, messages[messages.length - 1]?.id)
+    const targetId = messageId ?? messages[messages.length - 1]?.id
+    if (!targetId) return
+    void window.electronAPI.db.markSessionRead(activeSessionId, targetId)
       .then(workspace => applyWorkspace(workspace, true, true)).catch(() => {})
   }, [visible, isChat, workspaceLoaded, activeAssistantUnread, activeSessionId, applyWorkspace, messages])
 
@@ -528,7 +531,7 @@ export default function Workspace({ visible, position, onPositionChange, petStat
           <ChatPanel model={{
             activeCharacter, showOnboarding, customCharacterActive, openContactsDetail, config,
             openAISettings, workspaceError, retryWorkspace, workspaceLoaded, messageFocus,
-            activeSessionId, setMessageFocus, setAgentFocus, visible, isChat,
+            activeSessionId, activeLastReadAt, setMessageFocus, setAgentFocus, visible, isChat,
             toolApprovalRequest, confirmClear, showMessageSearch, messageSearchQuery, setShowMessageSearch,
             requestComposerFocus, messages, isStreaming, retryAssistantMessage, handleEditMessage,
             continueAssistantMessage, submitMemoryFeedback, correctMemory, activeCharacterId, replyViewportRef,

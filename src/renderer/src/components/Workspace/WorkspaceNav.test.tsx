@@ -19,3 +19,10 @@ it('caps the badge but retains the accessible full count, and hides it after rea
   expect(render(123)).toContain('123 条未读消息')
   expect(render(0)).not.toContain('workspace-nav-badge')
 })
+
+it('switches only the active navigation icon to the filled variant', () => {
+  const html = renderToStaticMarkup(<WorkspaceNav activePage="journal" onNavigate={() => {}} status="就绪" />)
+  expect(html).toMatch(/data-workspace-nav="journal"[^>]*aria-current="page"[^>]*><svg[^>]*data-icon-state="filled"/)
+  expect(html.match(/data-icon-state="filled"/g)?.length).toBe(1)
+  expect(html.match(/data-icon-state="outline"/g)?.length).toBe(6)
+})

@@ -112,3 +112,41 @@ it('rechecks source changes made through the original task interface during grou
   await service.tick()
   expect([...f.deliveries.values()].flat()).not.toContain('a')
 })
+
+it('supports disabling and re-enabling periodic repeat per item and per series without faking processed status', async () => {
+  const f = fixture()
+  const seriesPrefs = new Map<string, boolean>()
+  const service = new FollowupService({
+    ...f.deps,
+    setSeriesRepeat: (key, enabled) => seriesPrefs.set(key, enabled)
+  })
+  f.add('a', { kind: 'todo', ref: { taskId: 't1', reminderAt: 1000 } })
+  f.add('b', { kind: 'todo', ref: { taskId: 't2', reminderAt: 2000 } })
+  // Give both items the exact same label so they share a series.
+  f.saved.get('a')!.label = '早间规划：确定今天最重要的事'
+  f.saved.get('b')!.label = '早间规划：确定今天最重要的事'
+
+  // Disable repeat on item 'a' only: 'a' stays pending, skips tick, while 'b' still fires.
+  const disabled = await service.act('a', 1, 'disable-repeat')
+  expect(disabled.status).toBe('pending')
+  expect(disabled.repeatEnabled).toBe(false)
+  f.time(1_801_000)
+  await service.tick()
+  expect([...f.deliveries.values()].flat()).toEqual(['b'])
+
+  // Explicit one-shot postpone still fires once even when repeatEnabled is false, then stops repeating.
+  await service.act('a', disabled.revision, 'postpone', 10)
+  f.time(2_402_000)
+  await service.tick()
+  expect([...f.deliveries.values()].flat()).toEqual(['b', 'a'])
+  expect(f.saved.get('a')!.postponed).toBe(false)
+  f.time(5_000_000)
+  await service.tick()
+  expect([...f.deliveries.values()].flat().filter(id => id === 'a')).toHaveLength(1)
+
+  // Disabling series repeat turns off all pending siblings and records series preference.
+  const bCurrent = f.saved.get('b')!
+  await service.act('b', bCurrent.revision, 'disable-series-repeat')
+  expect(f.saved.get('b')!.repeatEnabled).toBe(false)
+  expect([...seriesPrefs.values()]).toEqual([false])
+})

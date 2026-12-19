@@ -12,6 +12,8 @@ import MemoryCandidateCard from '../Memory/MemoryCandidateCard'
 import MessageArea from './MessageArea'
 import InputArea from './InputArea'
 import ContactWorkToolbar from './ContactWorkToolbar'
+import PendingRemindersButton from './PendingRemindersButton'
+import { useSessionReminders } from './useSessionReminders'
 import type { useSessionWorkspace } from './useSessionWorkspace'
 
 type Session = ReturnType<typeof useSessionWorkspace>
@@ -19,7 +21,7 @@ type Setter<T> = Dispatch<SetStateAction<T>>
 type Focus = AgentFocusRequest & { sessionId: string }
 type Discussion = AgentDiscussion & { sessionId: string }
 export type ChatPanelModel = Pick<Session,
-  'workspaceError' | 'retryWorkspace' | 'workspaceLoaded' | 'activeSessionId' | 'messages' | 'isStreaming' |
+  'workspaceError' | 'retryWorkspace' | 'workspaceLoaded' | 'activeSessionId' | 'activeLastReadAt' | 'messages' | 'isStreaming' |
   'retryAssistantMessage' | 'continueAssistantMessage' | 'activeCharacterId' | 'replyViewportRef' |
   'clearCurrentSession' | 'handleStopGeneration'> & {
   activeCharacter: Session['characters'][number] | null
@@ -45,7 +47,7 @@ export type ChatPanelModel = Pick<Session,
   submitMemoryFeedback: NonNullable<ComponentProps<typeof MessageArea>['onMemoryFeedback']>
   correctMemory(id: string): void
   activeAssistantUnread: number
-  markVisibleMessagesRead(): void
+  markVisibleMessagesRead(messageId?: string): void
   memoryCandidates: MemoryRecord[]
   memoryCandidateBusy: boolean
   resolveMemoryCandidate(action: MemoryConflictAction | 'approve'): Promise<void>
@@ -69,9 +71,16 @@ export type ChatPanelModel = Pick<Session,
 
 /** Retained chat surface. Workspace owns navigation and the single session lifetime. */
 export default function ChatPanel({ model }: { model: ChatPanelModel }) {
-  const { activeCharacter, showOnboarding, customCharacterActive, openContactsDetail, config, openAISettings, workspaceError, retryWorkspace, workspaceLoaded, messageFocus, activeSessionId, setMessageFocus, setAgentFocus, visible, isChat, toolApprovalRequest, confirmClear, showMessageSearch, messageSearchQuery, setShowMessageSearch, requestComposerFocus, messages, isStreaming, retryAssistantMessage, handleEditMessage, continueAssistantMessage, submitMemoryFeedback, correctMemory, activeCharacterId, replyViewportRef, activeAssistantUnread, markVisibleMessagesRead, setConfirmClear, clearCurrentSession, memoryCandidates, memoryCandidateBusy, resolveMemoryCandidate, memoryCandidateError, memoryWriteNotice, agentFocus, setAgentDiscussion, agentDiscussion, handleSend, handleStopGeneration, composerFocusRequest, handleModelChange, onScreenshot, onScrollScreenshot, plugins, pluginCommands, activePluginForInput, setActivePluginForInput, pendingAttachment, onPendingAttachmentConsumed, inputHistory } = model
+  const { activeCharacter, showOnboarding, customCharacterActive, openContactsDetail, config, openAISettings, workspaceError, retryWorkspace, workspaceLoaded, messageFocus, activeSessionId, activeLastReadAt, setMessageFocus, setAgentFocus, visible, isChat, toolApprovalRequest, confirmClear, showMessageSearch, messageSearchQuery, setShowMessageSearch, requestComposerFocus, messages, isStreaming, retryAssistantMessage, handleEditMessage, continueAssistantMessage, submitMemoryFeedback, correctMemory, activeCharacterId, replyViewportRef, activeAssistantUnread, markVisibleMessagesRead, setConfirmClear, clearCurrentSession, memoryCandidates, memoryCandidateBusy, resolveMemoryCandidate, memoryCandidateError, memoryWriteNotice, agentFocus, setAgentDiscussion, agentDiscussion, handleSend, handleStopGeneration, composerFocusRequest, handleModelChange, onScreenshot, onScrollScreenshot, plugins, pluginCommands, activePluginForInput, setActivePluginForInput, pendingAttachment, onPendingAttachmentConsumed, inputHistory } = model
   const panelMainRef = useRef<HTMLDivElement>(null)
   const composerDockRef = useRef<HTMLDivElement>(null)
+  const chatSurfaceActive = visible && isChat && !toolApprovalRequest && !confirmClear
+  const hasTrackedReminders = messages.some(message => message.reminderIds?.length)
+  const { reminderItems, reminderError, updateReminder, refreshReminders } = useSessionReminders(
+    activeSessionId,
+    workspaceLoaded && chatSurfaceActive,
+    hasTrackedReminders
+  )
 
   useEffect(() => {
     const panel = panelMainRef.current
@@ -100,6 +109,17 @@ export default function ChatPanel({ model }: { model: ChatPanelModel }) {
                     {activeCharacter.builtIn && <em className="character-context-badge">内置</em>}
                     {activeCharacter.category && <span className="character-context-category">{INDUSTRY_LABELS[activeCharacter.category] ?? activeCharacter.category}</span>}
                   </button>
+                  {workspaceLoaded && (
+                    <PendingRemindersButton
+                      sessionId={activeSessionId}
+                      items={reminderItems}
+                      messages={messages}
+                      error={reminderError}
+                      active={chatSurfaceActive}
+                      onUpdated={updateReminder}
+                      onRetry={refreshReminders}
+                    />
+                  )}
                 </div>
               </div>
             )}
@@ -110,7 +130,7 @@ export default function ChatPanel({ model }: { model: ChatPanelModel }) {
                 focusMessageId={messageFocus?.sessionId === activeSessionId ? messageFocus.messageId : undefined}
                 onClearMessageFocus={() => setMessageFocus(null)}
                 onAgentNotice={(ref, tab) => setAgentFocus({ ...ref, tab, nonce: Date.now(), sessionId: activeSessionId })}
-                active={visible && isChat && !toolApprovalRequest && !confirmClear}
+                active={chatSurfaceActive}
                 hideEmptyState={showOnboarding && !customCharacterActive}
                 character={activeCharacter}
                 key={activeSessionId}
@@ -118,6 +138,7 @@ export default function ChatPanel({ model }: { model: ChatPanelModel }) {
                 initialSearch={messageSearchQuery}
                 onCloseSearch={() => { setShowMessageSearch(false); requestComposerFocus() }}
                 messages={messages}
+                lastReadAt={activeLastReadAt}
                 isStreaming={isStreaming}
                 onRetry={retryAssistantMessage}
                 onEditMessage={handleEditMessage}
@@ -129,6 +150,10 @@ export default function ChatPanel({ model }: { model: ChatPanelModel }) {
                 sessionId={activeSessionId}
                 replyViewportRef={replyViewportRef}
                 onRead={activeAssistantUnread ? markVisibleMessagesRead : undefined}
+                reminderItems={reminderItems}
+                reminderError={reminderError}
+                onReminderUpdated={updateReminder}
+                onRetryReminders={refreshReminders}
               />
             )}
             <div className="chat-composer-dock" ref={composerDockRef}>

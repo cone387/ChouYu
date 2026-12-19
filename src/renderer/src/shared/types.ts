@@ -268,6 +268,7 @@ export interface ChatSessionSummary {
   updatedAt: number
   lastMessageAt?: number
   unreadCount?: number
+  pendingReminderCount?: number
 }
 
 export interface SessionWorkspace {

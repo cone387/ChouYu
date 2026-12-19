@@ -2139,6 +2139,11 @@
 .pending-reminder-repeat-count:hover { background: color-mix(in srgb, var(--warning) 22%, var(--bg-panel)); border-color: var(--warning); }
 .pending-reminder-repeat-count:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .pending-reminder-group-details { display: flex; flex-direction: column; gap: var(--space-2); padding-left: var(--space-4); border-left: 2px solid color-mix(in srgb, var(--warning) 35%, var(--divider)); }
+.pending-reminder-group-toolbar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--bg-secondary); font-size: var(--font-xs); color: var(--text-secondary); }
+.pending-reminder-group-handle-all { min-height: 26px; padding: var(--space-1) var(--space-4); border: 0; border-radius: var(--radius-md); background: var(--accent); color: var(--on-accent); font-size: var(--font-xs); font-weight: 500; cursor: pointer; transition: background-color 140ms ease; }
+.pending-reminder-group-handle-all:hover:not(:disabled) { background: var(--accent-hover); }
+.pending-reminder-group-handle-all:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pending-reminder-group-handle-all:disabled { opacity: 0.6; cursor: wait; }
 .pending-reminder-occurrence { display: flex; flex-direction: column; gap: var(--space-1); }
 .pending-reminder-occurrence-time { font-size: var(--font-xs); color: var(--text-muted); font-variant-numeric: tabular-nums; }
 

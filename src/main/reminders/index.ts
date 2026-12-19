@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import { getSession, getSessions, getState, setState, getReminderItems, saveReminderItems, markReminderRead, appendReminderFollowup, getReminderLocations, hasPersistedReminderReceipt } from '../database'
+import { reminderSeriesPrefStateKey } from './enrollment'
 import { deliverMessage } from '../messaging'
 import { notifyReminderChanges } from '../reminder-events'
 import { resolveTaskReminder } from '../tasks'
@@ -13,7 +14,9 @@ import { getRegisteredTool, registerTool } from '../tools/registry'
 let timer: ReturnType<typeof setInterval> | undefined
 let followups: FollowupService | undefined
 export function initializeReminders(): void {
-  followups = new FollowupService({ items: getReminderItems, save: saveReminderItems, source: reminderSourceState, complete: completeReminderTask,
+  followups = new FollowupService({ items: getReminderItems, save: saveReminderItems,
+    setSeriesRepeat: (seriesKey, enabled) => setState(reminderSeriesPrefStateKey(seriesKey), JSON.stringify({ repeatEnabled: enabled })),
+    source: reminderSourceState, complete: completeReminderTask,
     markRead: markReminderRead,
     isRead: item => getReminderLocations(item).some(location => location.read), sourceVersion: reminderSourceVersion,
     deliver: appendReminderFollowup, delivered: hasPersistedReminderReceipt, changed: notifyReminderChanges })

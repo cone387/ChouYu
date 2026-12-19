@@ -238,7 +238,11 @@ export default function ConversationSidebar({
                 >
                   <span className="conversation-item-avatar">
                     <CharacterAvatar character={character} />
-                    {session.unreadCount ? <span className="conversation-item-unread" aria-label={`${session.unreadCount} 条未读`}>{session.unreadCount > 99 ? '99+' : session.unreadCount}</span> : null}
+                    {session.unreadCount
+                      ? <span className="conversation-item-unread" aria-label={`${session.unreadCount} 条未读`} title={`${session.unreadCount} 条未读消息`}>{session.unreadCount > 99 ? '99+' : session.unreadCount}</span>
+                      : session.pendingReminderCount
+                        ? <span className="conversation-item-pending" aria-label={`${session.pendingReminderCount} 条待处理提醒`} title={`${session.pendingReminderCount} 条待处理提醒`}>{session.pendingReminderCount > 99 ? '99+' : session.pendingReminderCount}</span>
+                        : null}
                   </span>
                   <span className="conversation-item-body">
                     <span className="conversation-item-title-row">

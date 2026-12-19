@@ -75,6 +75,7 @@ export interface CharacterStats extends Character {
   profileRevision?: string
   sessionCount: number
   lastActiveAt: number
+  pendingReminderCount?: number
 }
 
 export interface CharacterDraft {

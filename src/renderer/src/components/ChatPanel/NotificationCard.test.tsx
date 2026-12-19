@@ -32,17 +32,17 @@ it('shows content, per-message reading and only primary actions until more is op
   expect(document.body.textContent).toContain('标记已读')
   await click('提醒设置')
   expect(document.body.textContent).toContain('每 30 分钟提醒')
-  expect(document.querySelector('input')?.value).toBe('30')
+  expect(document.querySelector<HTMLInputElement>('input[type="number"]')?.value).toBe('30')
 })
 it('keeps settings and input on failure and closes them only after a saved action', async () => {
   const save = vi.fn().mockRejectedValueOnce(new Error('保存失败')).mockResolvedValue({ ...item, intervalMinutes: 60, revision: 2 })
   Object.assign(window, { electronAPI: { reminders: { act: save } } })
   await render(<FollowupActions item={item} onUpdated={updated} />)
   await click('更多通知操作'); await click('提醒设置')
-  const input = document.querySelector('input')!
+  const input = document.querySelector<HTMLInputElement>('input[type="number"]')!
   await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, '60'); input.dispatchEvent(new Event('input', { bubbles: true })) })
   await click('保存')
-  expect(document.querySelector('input')?.value).toBe('60')
+  expect(document.querySelector<HTMLInputElement>('input[type="number"]')?.value).toBe('60')
   expect(document.querySelector('[role="dialog"]')?.textContent).toContain('保存失败')
   expect(updated).not.toHaveBeenCalled()
   await click('保存')
@@ -72,7 +72,7 @@ it('preserves original content but replaces a followup generic bubble with its s
   await render(<TrackedReminderActions message={{ ...message, reminderFollowup: false, reminderReadIds: ['a'] }} items={[{ ...item, status: 'processed' }]} onUpdated={updated}><p>第一段正文</p><p>最后一段正文</p></TrackedReminderActions>)
   expect(document.querySelector('.notification-card')?.textContent).toContain('最后一段正文')
   expect(document.body.textContent).toContain('已读')
-  expect(document.body.textContent).toContain('已处理')
+  expect(document.body.textContent).toContain('已阅')
   expect(document.body.textContent).not.toContain('稍后提醒')
 })
 it('requires real task action, keeps errors visible, and removes popups when hidden', async () => {

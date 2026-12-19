@@ -373,3 +373,19 @@
   line-height: 18px;
   text-align: center;
 }
+
+.conversation-item-pending {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--warning);
+  color: #fff;
+  font-size: var(--font-xs);
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+}

@@ -22,6 +22,15 @@ export function useChatScroll(
   const [isAwayFromBottom, setIsAwayFromBottom] = useState(false)
   const previousMessages = useRef(messages)
 
+  const detachFollowing = useCallback(() => {
+    following.current = false
+    const element = container.current
+    if (element && element.clientHeight) {
+      previousTop.current = element.scrollTop
+      setIsAwayFromBottom(isFarFromBottom(element.scrollTop, element.scrollHeight, element.clientHeight))
+    }
+  }, [container])
+
   const scrollToLatest = useCallback(() => {
     const element = container.current
     if (!element || !element.clientHeight) return
@@ -120,5 +129,5 @@ export function useChatScroll(
     }
   }, [active, container, content, searching, sessionKey, scrollToLatest, messages.length > 0])
 
-  return { hasNewContent, isAwayFromBottom, scrollToLatest }
+  return { hasNewContent, isAwayFromBottom, scrollToLatest, detachFollowing }
 }

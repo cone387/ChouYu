@@ -1,7 +1,23 @@
 import { createHash } from 'node:crypto'
 import type { Message } from '../../shared/conversations'
-import { REMINDER_STATE_PREFIX, parseReminderItem, type ReminderItem, type ReminderSource } from '../../shared/reminder-followups'
+import { REMINDER_PREF_PREFIX, REMINDER_STATE_PREFIX, parseReminderItem, reminderSeriesKey, type ReminderItem, type ReminderSource } from '../../shared/reminder-followups'
 import type { TaskReminderRef } from '../../shared/reminders'
+
+export function reminderSeriesPrefStateKey(seriesKey: string): string {
+  return REMINDER_PREF_PREFIX + createHash('sha256').update(seriesKey).digest('hex').slice(0, 32)
+}
+
+function readSeriesRepeatPreference(read: (key: string) => string | null, seriesKey: string | null): boolean | undefined {
+  if (!seriesKey) return undefined
+  const raw = read(reminderSeriesPrefStateKey(seriesKey))
+  if (!raw) return undefined
+  try {
+    const parsed = JSON.parse(raw) as { repeatEnabled?: unknown }
+    return typeof parsed.repeatEnabled === 'boolean' ? parsed.repeatEnabled : undefined
+  } catch {
+    return undefined
+  }
+}
 
 /** First delivery and enrollment share the application's existing commit boundary. */
 export function enrollReminders(message: Message, sessionId: string, owner: string, read: (key: string) => string | null,
@@ -25,11 +41,15 @@ export function enrollReminders(message: Message, sessionId: string, owner: stri
     const now = Date.now()
     const locations = [...(previous?.locations ?? (previous ? [{ sessionId: previous.sessionId, messageId: previous.messageId }] : [])), { sessionId, messageId: message.id }]
       .filter((location, index, all) => all.findIndex(other => other.sessionId === location.sessionId && other.messageId === location.messageId) === index)
+    const acknowledgement = s.kind === 'todo' ? 'task' : s.kind === 'interaction' || s.kind === 'contact-task' && s.actionable ? 'action' : message.assistantKind === 'rest' ? 'done' : 'received'
+    const seriesRepeat = readSeriesRepeatPreference(read, reminderSeriesKey({ owner, source: s, acknowledgement, label: entry.label }))
+    const repeatEnabled = previous?.status === 'pending' ? previous.repeatEnabled : (seriesRepeat ?? previous?.repeatEnabled)
     const item: ReminderItem = previous?.status === 'pending' ? { ...previous, sessionId, messageId: message.id, locations, source: s, label: entry.label, revision: previous.revision + 1 }
       : { id, owner, sessionId, messageId: message.id, source: s, label: entry.label,
         locations: [{ sessionId, messageId: message.id }],
-        acknowledgement: s.kind === 'todo' ? 'task' : s.kind === 'interaction' || s.kind === 'contact-task' && s.actionable ? 'action' : message.assistantKind === 'rest' ? 'done' : 'received',
+        acknowledgement,
         status: 'pending', intervalMinutes: previous?.intervalMinutes ?? 30, nextAt: now + (previous?.intervalMinutes ?? 30) * 60_000,
+        ...(repeatEnabled === false ? { repeatEnabled: false } : {}),
         createdAt: now, revision: (previous?.revision ?? 0) + 1 }
     ids.push(id); values[REMINDER_STATE_PREFIX + id] = JSON.stringify(item)
   }

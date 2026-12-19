@@ -11,7 +11,10 @@ import type { AssistantSnooze } from '../../../../shared/reminders'
 import type { AgentMessageRef } from '../../../../shared/agents'
 import { legacyAssistantMessageKind, normalizeAssistantMessageKind } from '../../../../shared/assistant-message'
 import AssistantMessageLabel from './AssistantMessageLabel'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
+import { isUnreadMessage } from '../../../../shared/conversation-projection'
+import type { ChatSession } from '../../../../shared/conversations'
+import { useSessionReminders } from './useSessionReminders'
 import ReactMarkdown from 'react-markdown'
 import ContactCitation from '../Contacts/ContactCitation'
 import ContactContextReferences from '../Contacts/ContactContextReferences'
@@ -35,7 +38,7 @@ interface MessageAreaProps {
   sessionId?: string
   focusMessageId?: string
   onClearMessageFocus?: () => void
-  onRead?: () => void
+  onRead?: (messageId?: string) => void
   onAgentNotice?: (ref: AgentMessageRef, tab: 'work' | 'history') => void
   active?: boolean
   hideEmptyState?: boolean
@@ -44,6 +47,7 @@ interface MessageAreaProps {
   initialSearch?: string
   onCloseSearch?: () => void
   messages: Message[]
+  lastReadAt?: number
   isStreaming: boolean
   onRetry?: (messageId: string) => void
   onEditMessage?: (messageId: string, newContent: string) => void
@@ -52,6 +56,10 @@ interface MessageAreaProps {
   onMemoryFeedback?: (messageId: string, memoryId: string, sourceIds: string[] | undefined, value: MemoryFeedbackValue) => Promise<void>
   onCorrectMemory?: (memoryId: string) => void
   canSnooze?: boolean
+  reminderItems?: ReminderView[]
+  reminderError?: string
+  onReminderUpdated?: (item: ReminderView) => void
+  onRetryReminders?: () => void
 }
 
 function formatTime(ts: number) {
@@ -163,7 +171,7 @@ function ImagePreview({ src, onClose }: { src: string; onClose: () => void }) {
   )
 }
 
-export default function MessageArea({ sessionId = '', focusMessageId, onClearMessageFocus, replyViewportRef, onRead, onAgentNotice, active = true, hideEmptyState = false, character, searchOpen = false, initialSearch = '', onCloseSearch, messages, isStreaming, onRetry, onEditMessage, onContinueMessage, contextLimit, onMemoryFeedback, onCorrectMemory, canSnooze }: MessageAreaProps) {
+export default function MessageArea({ sessionId = '', focusMessageId, onClearMessageFocus, replyViewportRef, onRead, onAgentNotice, active = true, hideEmptyState = false, character, searchOpen = false, initialSearch = '', onCloseSearch, messages, lastReadAt = 0, isStreaming, onRetry, onEditMessage, onContinueMessage, contextLimit, onMemoryFeedback, onCorrectMemory, canSnooze, reminderItems: externalReminderItems, reminderError: externalReminderError, onReminderUpdated, onRetryReminders }: MessageAreaProps) {
   const bottomRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState(initialSearch)
@@ -191,9 +199,84 @@ export default function MessageArea({ sessionId = '', focusMessageId, onClearMes
   // Identify the session by its earliest message id: switching sessions resets
   // the window, while streaming (appending) must not.
   const sessionKey = messages.length > 0 ? messages[0].id : ''
-  const { hasNewContent, isAwayFromBottom, scrollToLatest } = useChatScroll(scrollRef, listRef, sessionKey, messages, searching, active)
+  const { hasNewContent, isAwayFromBottom, scrollToLatest, detachFollowing } = useChatScroll(scrollRef, listRef, sessionKey, messages, searching, active)
   const windowed = useMessageWindow(scrollRef, messages.length, [sessionKey, searching], active)
-  useReminderRead(scrollRef, bottomRef, active && !searching && !previewImage, onRead)
+  const unreadMessages = useMemo(
+    () => messages.filter(message => isUnreadMessage({ lastReadAt } as ChatSession, message)),
+    [messages, lastReadAt]
+  )
+  const unreadIds = useMemo(() => new Set(unreadMessages.map(message => message.id)), [unreadMessages])
+  const firstUnreadId = unreadMessages[0]?.id ?? ''
+  const firstUnreadIndex = useMemo(
+    () => firstUnreadId ? messages.findIndex(message => message.id === firstUnreadId) : -1,
+    [messages, firstUnreadId]
+  )
+  const [unreadDivider, setUnreadDivider] = useState<{ messageId: string; count: number } | null>(null)
+  const [unreadAboveViewport, setUnreadAboveViewport] = useState(false)
+  const didInitialUnreadScrollRef = useRef(false)
+  const pendingScrollTargetRef = useRef('')
+
+  useEffect(() => {
+    setUnreadDivider(null)
+    setUnreadAboveViewport(false)
+    didInitialUnreadScrollRef.current = false
+    pendingScrollTargetRef.current = ''
+  }, [sessionId, sessionKey])
+
+  useEffect(() => {
+    if (!active && unreadMessages.length === 0) {
+      setUnreadDivider(null)
+      setUnreadAboveViewport(false)
+      didInitialUnreadScrollRef.current = false
+    }
+  }, [active, unreadMessages.length])
+
+  useEffect(() => {
+    if (!active || searching || unreadMessages.length === 0) return
+    setUnreadDivider(previous => previous ?? { messageId: unreadMessages[0].id, count: unreadMessages.length })
+  }, [active, searching, unreadMessages])
+
+  const findAnchorNode = (area: HTMLElement, messageId: string): HTMLElement | null => {
+    const dividers = area.querySelectorAll<HTMLElement>('[data-unread-divider]')
+    for (const node of dividers) if (node.dataset.unreadDivider === messageId) return node
+    const nodes = area.querySelectorAll<HTMLElement>('[data-message-id]')
+    for (const node of nodes) if (node.dataset.messageId === messageId) return node
+    return null
+  }
+
+  const scrollToMessage = useCallback((messageId: string) => {
+    const area = scrollRef.current
+    if (!area) return
+    const targetIndex = messages.findIndex(message => message.id === messageId)
+    if (targetIndex < 0) return
+    detachFollowing()
+    const rendered = findAnchorNode(area, messageId)
+    if (rendered) {
+      const areaRect = area.getBoundingClientRect()
+      const targetRect = rendered.getBoundingClientRect()
+      area.scrollTop = Math.max(0, area.scrollTop + (targetRect.top - areaRect.top) - 12)
+      return
+    }
+    area.scrollTop = Math.max(0, windowed.offsetForIndex(targetIndex) - 12)
+    pendingScrollTargetRef.current = messageId
+  }, [messages, detachFollowing, windowed])
+
+  useLayoutEffect(() => {
+    if (!active || searching || focusMessageId || didInitialUnreadScrollRef.current) return
+    if (firstUnreadIndex < 0 || !firstUnreadId) return
+    const area = scrollRef.current
+    if (!area || !area.clientHeight) return
+    didInitialUnreadScrollRef.current = true
+    const rendered = findAnchorNode(area, firstUnreadId)
+    if (rendered) {
+      const areaRect = area.getBoundingClientRect()
+      const rect = rendered.getBoundingClientRect()
+      if (rect.top >= areaRect.top && rect.bottom <= areaRect.bottom) return
+    }
+    scrollToMessage(firstUnreadId)
+  }, [active, searching, focusMessageId, firstUnreadId, firstUnreadIndex, scrollToMessage])
+
+  useReminderRead(scrollRef, unreadIds, active && !searching && !previewImage, onRead)
   useLayoutEffect(() => {
     if (!replyViewportRef) return
     const viewport = { sessionId, isVisible: () => isLatestMessageVisible(scrollRef.current, bottomRef.current, active && !searching && !previewImage) }
@@ -201,31 +284,16 @@ export default function MessageArea({ sessionId = '', focusMessageId, onClearMes
     return () => { if (replyViewportRef.current === viewport) replyViewportRef.current = null }
   }, [replyViewportRef, sessionId, active, searching, previewImage])
   const [snoozes, setSnoozes] = useState<AssistantSnooze[]>([])
-  const [reminderItems, setReminderItems] = useState<ReminderView[]>([])
-  const [reminderError, setReminderError] = useState('')
-  const refreshRemindersRef = useRef<() => void>(() => {})
   const hasTrackedReminders = messages.some(message => message.reminderIds?.length)
-  const updateReminder = (item: ReminderView) => setReminderItems(previous => previous.map(old => old.id === item.id && old.revision <= item.revision ? item : old))
-  useEffect(() => {
-    setReminderItems([]); setReminderError('')
-    if (!active || !sessionId || !hasTrackedReminders) return
-    let disposed = false, revision = 0, timeout: ReturnType<typeof setTimeout> | undefined
-    const refresh = () => {
-      const request = ++revision
-      void window.electronAPI.reminders.items(sessionId).then(items => {
-        if (!disposed && request === revision) { setReminderItems(previous => items.map(item => {
-          const newer = previous.find(old => old.id === item.id && old.revision > item.revision)
-          return newer ?? item
-        })); setReminderError('') }
-      }).catch(error => { if (!disposed && request === revision) setReminderError(error instanceof Error ? error.message : '提醒状态读取失败，请重试。') })
-    }
-    refreshRemindersRef.current = refresh
-    const schedule = () => { if (timeout) clearTimeout(timeout); timeout = setTimeout(refresh, 100) }
-    refresh()
-    const off = window.electronAPI.onSessionsChanged(schedule), offRead = window.electronAPI.onAssistantUnread(schedule)
-    const poll = setInterval(schedule, 15000)
-    return () => { disposed = true; off(); offRead(); clearInterval(poll); if (timeout) clearTimeout(timeout) }
-  }, [active, sessionId, hasTrackedReminders])
+  const localReminders = useSessionReminders(
+    sessionId,
+    active && externalReminderItems === undefined,
+    hasTrackedReminders
+  )
+  const reminderItems = externalReminderItems ?? localReminders.reminderItems
+  const reminderError = externalReminderError ?? localReminders.reminderError
+  const updateReminder = onReminderUpdated ?? localReminders.updateReminder
+  const retryReminders = onRetryReminders ?? localReminders.refreshReminders
   useEffect(() => {
     if (!active || !canSnooze) return
     let disposed = false, revision = 0
@@ -257,6 +325,38 @@ export default function MessageArea({ sessionId = '', focusMessageId, onClearMes
   const useWindowing = messages.length > 40 && !searching
   const start = useWindowing ? windowed.start : 0
   const end = useWindowing ? windowed.end : messages.length
+
+  useLayoutEffect(() => {
+    const targetId = pendingScrollTargetRef.current
+    const area = scrollRef.current
+    if (!targetId || !area || !active) return
+    const rendered = findAnchorNode(area, targetId)
+    if (!rendered) return
+    pendingScrollTargetRef.current = ''
+    const areaRect = area.getBoundingClientRect()
+    const targetRect = rendered.getBoundingClientRect()
+    area.scrollTop = Math.max(0, area.scrollTop + (targetRect.top - areaRect.top) - 12)
+  }, [active, start, end])
+
+  useEffect(() => {
+    const area = scrollRef.current
+    if (!active || searching || !area || firstUnreadIndex < 0 || !firstUnreadId) {
+      setUnreadAboveViewport(false)
+      return
+    }
+    const update = () => {
+      if (!area.clientHeight) { setUnreadAboveViewport(false); return }
+      if (useWindowing && firstUnreadIndex < start) { setUnreadAboveViewport(true); return }
+      const rendered = findAnchorNode(area, firstUnreadId)
+      if (!rendered) { setUnreadAboveViewport(false); return }
+      const areaRect = area.getBoundingClientRect()
+      const rect = rendered.getBoundingClientRect()
+      setUnreadAboveViewport(rect.bottom < areaRect.top + 8)
+    }
+    update()
+    area.addEventListener('scroll', update, { passive: true })
+    return () => area.removeEventListener('scroll', update)
+  }, [active, searching, firstUnreadId, firstUnreadIndex, useWindowing, start])
   const page = Math.min(searchPage, Math.max(0, Math.ceil(matches.length / 25) - 1))
   const visibleMessages = searching ? matches.slice(page * 25, (page + 1) * 25) : messages.slice(start, end).map((message, offset) => ({ message, index: start + offset }))
 
@@ -326,6 +426,11 @@ export default function MessageArea({ sessionId = '', focusMessageId, onClearMes
             <span>{formatDateDivider(msg.timestamp, Date.now())}</span>
           </div>
         )}
+        {!searching && unreadDivider?.messageId === msg.id && (
+          <div className="message-unread-divider" role="separator" data-unread-divider={msg.id}>
+            <span>以下为新消息（{unreadDivider.count} 条未读）</span>
+          </div>
+        )}
         <div
           data-message-id={msg.id}
           data-assistant-kind={assistantKind}
@@ -344,7 +449,7 @@ export default function MessageArea({ sessionId = '', focusMessageId, onClearMes
               </div>
             )}
             {searching && !focusMessageId && (msg.role !== 'user' || msg.toolData) && <SearchMatch text={searchableMessageText(msg)} query={normalizedQuery} />}
-            <TrackedReminderActions message={msg} items={reminderItems} error={reminderError} active={active} onUpdated={updateReminder} onRetry={() => refreshRemindersRef.current()}>
+            <TrackedReminderActions message={msg} allMessages={messages} items={reminderItems} error={reminderError} active={active} onUpdated={updateReminder} onRetry={retryReminders}>
             <div className={`message-bubble${msg.agentNotice?.kind === 'question' ? ' agent-confirmation-card' : ''}`}>
               {msg.agentNotice?.kind === 'question' && !msg.agentNotice.interactionId && <><strong className="agent-confirmation-heading">任务确认</strong>{character?.id && <AgentQuestionState characterId={character.id} runId={msg.agentNotice.runId} content={msg.content} />}</>}
               {assistantKind && !msg.reminderIds?.length && <AssistantMessageLabel kind={assistantKind} />}
@@ -523,9 +628,14 @@ export default function MessageArea({ sessionId = '', focusMessageId, onClearMes
       <div ref={bottomRef} style={{ height: 1 }} />
       </div>
     </div>
+      {!searching && unreadAboveViewport && firstUnreadId && (
+        <button type="button" className="message-jump-unread" onClick={() => scrollToMessage(firstUnreadId)}>
+          ↑ 跳到第一条未读（{unreadMessages.length} 条未读）
+        </button>
+      )}
       {!searching && (hasNewContent || isAwayFromBottom) && (
-        <button type="button" className={`message-jump-latest${hasNewContent ? ' has-new' : ''}`} onClick={scrollToLatest}>
-          {hasNewContent ? '有新内容 · 回到最新消息 ↓' : '回到底部 ↓'}
+        <button type="button" className={`message-jump-latest${hasNewContent || unreadMessages.length > 0 ? ' has-new' : ''}`} onClick={scrollToLatest}>
+          {unreadMessages.length > 0 ? `还有 ${unreadMessages.length} 条未读 · 回到最新 ↓` : hasNewContent ? '有新内容 · 回到最新消息 ↓' : '回到底部 ↓'}
         </button>
       )}
     </div>

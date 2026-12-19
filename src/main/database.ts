@@ -175,7 +175,30 @@ function cloneSession(session: ChatSession): ChatSession {
   }) }
 }
 
-function toSummary(session: ChatSession): ChatSessionSummary { return { ...projection(session).summary } }
+function pendingReminderCountsBySession(): Map<string, number> {
+  const counts = new Map<string, number>()
+  for (const item of getReminderItems()) {
+    if (item.status !== 'pending') continue
+    const sessionIds = new Set<string>([item.sessionId, ...(item.locations?.map(location => location.sessionId) ?? [])])
+    for (const sid of sessionIds) counts.set(sid, (counts.get(sid) ?? 0) + 1)
+  }
+  return counts
+}
+
+function pendingReminderCountsByOwner(): Map<string, number> {
+  const counts = new Map<string, number>()
+  for (const item of getReminderItems()) {
+    if (item.status !== 'pending') continue
+    counts.set(item.owner, (counts.get(item.owner) ?? 0) + 1)
+  }
+  return counts
+}
+
+function toSummary(session: ChatSession, pendingCounts?: Map<string, number>): ChatSessionSummary {
+  const summary = { ...projection(session).summary }
+  if (pendingCounts) summary.pendingReminderCount = pendingCounts.get(session.id) ?? 0
+  return summary
+}
 
 function getActiveSessionInternal(): ChatSession {
   let session = store.sessions.find((candidate) => candidate.id === store.activeSessionId)
@@ -441,8 +464,9 @@ export function saveConfig(patch: Partial<AppConfig>): void {
 }
 
 export function getSessions(): ChatSessionSummary[] {
+  const pendingCounts = pendingReminderCountsBySession()
   return store.sessions
-    .map(toSummary)
+    .map(session => toSummary(session, pendingCounts))
     .sort((a, b) => b.updatedAt - a.updatedAt)
 }
 
@@ -452,12 +476,13 @@ export function getActiveSession(): ChatSession {
 
 export function searchSessions(query: string): ChatSessionSummary[] {
   if (!query.trim()) return getSessions()
-  const saved = new Map((application?.conversations.search(query) ?? []).map(summary => [summary.id, summary]))
+  const pendingCounts = pendingReminderCountsBySession()
+  const saved = new Map((application?.conversations.search(query) ?? []).map(summary => [summary.id, { ...summary, pendingReminderCount: pendingCounts.get(summary.id) ?? 0 }]))
   return store.sessions.flatMap((session) => {
     if (!sessionChanged(session)) return saved.has(session.id) ? [saved.get(session.id)!] : []
     const message = session.messages.find((item) => findTextMatch(searchableMessageText(item), query))
     if (!message && !findTextMatch(session.title, query)) return []
-    return [{ ...toSummary(session), preview: message ? searchExcerpt(searchableMessageText(message), query) : buildSessionPreview(session.messages) }]
+    return [{ ...toSummary(session, pendingCounts), preview: message ? searchExcerpt(searchableMessageText(message), query) : buildSessionPreview(session.messages) }]
   }).sort((a, b) => b.updatedAt - a.updatedAt)
 }
 
@@ -699,13 +724,15 @@ export function deleteChatSession(id: string): SessionWorkspace {
 }
 
 export function listCharacters(): CharacterStats[] {
+  const pendingCounts = pendingReminderCountsByOwner()
   return store.characters.map((character) => {
     const sessions = store.sessions.filter((session) => session.characterId === character.id)
     return {
       ...character,
       profileRevision: contactProfileSnapshot(character, store.config).revision,
       sessionCount: sessions.length,
-      lastActiveAt: sessions.reduce((latest, session) => Math.max(latest, session.updatedAt), character.createdAt)
+      lastActiveAt: sessions.reduce((latest, session) => Math.max(latest, session.updatedAt), character.createdAt),
+      pendingReminderCount: pendingCounts.get(character.id) ?? 0
     }
   })
 }

@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import type { ReminderAction, ReminderView } from '../../../../shared/reminder-followups'
+import { reminderSeriesKey, type ReminderAction, type ReminderView } from '../../../../shared/reminder-followups'
+import type { Message } from '../../shared/types'
 import { navigateContact } from '../Contacts/contactNavigation'
 import { openTaskWorkspace } from '../Tasks/taskNavigation'
 import './NotificationCard.css'
@@ -24,16 +25,41 @@ function formatPostponedTime(ts: number) {
     : target.toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
-export default function FollowupActions({ item, children, kind, label = '通知提醒', active = true, onUpdated }: {
-  item: ReminderView; children?: ReactNode; kind?: NotificationCardKind; label?: string; active?: boolean; showSource?: boolean; onUpdated?: (item: ReminderView) => void
+function formatSourceTime(ts: number) {
+  const target = new Date(ts), now = new Date()
+  const sameDay = target.getFullYear() === now.getFullYear() && target.getMonth() === now.getMonth() && target.getDate() === now.getDate()
+  const hm = target.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+  return sameDay ? `今天 ${hm}` : `${target.getMonth() + 1}月${target.getDate()}日 ${hm}`
+}
+
+function extractSourceExcerpt(sourceMessage: Message | undefined, label: string): string {
+  if (!sourceMessage?.content) return ''
+  const lines = sourceMessage.content.split('\n').map(line => line.trim()).filter(Boolean)
+  const rest = lines.length > 1 && lines[0].slice(0, 120) === label.trim() ? lines.slice(1) : lines.length > 1 ? lines.slice(1) : []
+  if (!rest.length) return ''
+  return rest.join('\n').replace(/^[#>*`\s]+/gm, '').trim().slice(0, 320)
+}
+
+export default function FollowupActions({ item, children, kind, label = '通知提醒', followup = false, sourceMessage, active = true, headerBadge, onUpdated }: {
+  item: ReminderView; children?: ReactNode; kind?: NotificationCardKind; label?: string; followup?: boolean; sourceMessage?: Message; active?: boolean; showSource?: boolean; headerBadge?: ReactNode; onUpdated?: (item: ReminderView) => void
 }) {
   const [busy, setBusy] = useState(false), [error, setError] = useState('')
   const [interval, setInterval] = useState(String(item.intervalMinutes))
+  const [repeatEnabled, setRepeatEnabled] = useState(item.repeatEnabled !== false)
+  const [applyToSeries, setApplyToSeries] = useState(false)
   const [panel, setPanel] = useState<Panel | null>(null)
   const popup = useRef<HTMLDivElement>(null), trigger = useRef<HTMLButtonElement | null>(null)
   const pendingAction = useRef(false), popupId = useId()
   const pending = item.status === 'pending'
-  useEffect(() => { if (panel !== 'settings') setInterval(String(item.intervalMinutes)) }, [item.intervalMinutes, panel])
+  const isRepeatEnabled = item.repeatEnabled !== false
+  const canApplyToSeries = reminderSeriesKey(item) !== null
+  useEffect(() => {
+    if (panel !== 'settings') {
+      setInterval(String(item.intervalMinutes))
+      setRepeatEnabled(item.repeatEnabled !== false)
+      setApplyToSeries(false)
+    }
+  }, [item.intervalMinutes, item.repeatEnabled, panel])
   const close = (focus = true) => { popup.current?.hidePopover?.(); setPanel(null); if (focus) trigger.current?.focus({ preventScroll: true }) }
   const open = (next: Panel, button: HTMLButtonElement) => { trigger.current = button; setPanel(panel === next ? null : next) }
   useEffect(() => { if (!active) close(false) }, [active])
@@ -91,19 +117,64 @@ export default function FollowupActions({ item, children, kind, label = '通知�
       close(false)
     } catch (error) { setError(error instanceof Error ? error.message : '无法打开来源。') }
   }
-  const state = pending ? '待处理' : item.status === 'processed' ? '已处理' : '已失效'
+  const saveSettings = async () => {
+    if (pendingAction.current) return
+    pendingAction.current = true; setBusy(true); setError('')
+    try {
+      let latest = item
+      if (!repeatEnabled) {
+        latest = await window.electronAPI.reminders.act(latest.id, latest.revision, applyToSeries && canApplyToSeries ? 'disable-series-repeat' : 'disable-repeat')
+      } else {
+        const parsedMinutes = Number(interval)
+        if (applyToSeries && canApplyToSeries) {
+          latest = await window.electronAPI.reminders.act(latest.id, latest.revision, 'enable-series-repeat')
+          if (parsedMinutes !== latest.intervalMinutes) {
+            latest = await window.electronAPI.reminders.act(latest.id, latest.revision, 'interval', parsedMinutes)
+          }
+        } else if (!isRepeatEnabled && parsedMinutes === latest.intervalMinutes) {
+          latest = await window.electronAPI.reminders.act(latest.id, latest.revision, 'enable-repeat')
+        } else {
+          latest = await window.electronAPI.reminders.act(latest.id, latest.revision, 'interval', parsedMinutes)
+        }
+      }
+      onUpdated?.(latest)
+      close()
+    } catch (error) {
+      setError(error instanceof Error ? error.message : '提醒设置未保存，请重试。')
+    } finally {
+      pendingAction.current = false; setBusy(false)
+    }
+  }
+  const isAcknowledgedReceipt = !pending && item.status === 'processed' && item.acknowledgement === 'received'
+  const state = pending ? '待处理' : isAcknowledgedReceipt ? '已阅' : item.status === 'processed' ? '已处理' : '已失效'
+  const reasonSuffix = !pending && !isAcknowledgedReceipt && item.reason && item.reason !== '用户确认已处理' ? ` · ${item.reason}` : ''
   const resolvedKind: NotificationCardKind = item.source.kind === 'todo' ? 'todo' : (kind ?? 'notification')
+  const baseLabel = item.source.kind === 'todo' ? '任务提醒' : label
+  const headerLabel = followup ? `${baseLabel} · 再次提醒` : baseLabel
+  const sourceExcerpt = followup && !children ? extractSourceExcerpt(sourceMessage, item.label) : ''
+  const sourceTimestamp = sourceMessage?.timestamp ?? item.createdAt
   const time = new Date(item.nextAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
   const postponedHint = pending && item.postponed && Number.isFinite(item.nextAt) ? ` · 已稍后提醒（${formatPostponedTime(item.nextAt)}）` : ''
+  const repeatOffHint = pending && !isRepeatEnabled && !item.postponed ? ' · 不重复提醒' : ''
   return <section className="reminder-actions reminder-followup notification-card" aria-label={`提醒：${item.label}`} data-reminder-id={item.id} data-reminder-revision={item.revision} data-reminder-status={item.status} data-reminder-kind={resolvedKind}>
     <header className="notification-card-header">
-      <span className="notification-card-kind"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={KIND_ICON_PATHS[resolvedKind]} /></svg>{item.source.kind === 'todo' ? '任务提醒' : label}</span>
+      <span className="notification-card-kind"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={KIND_ICON_PATHS[resolvedKind]} /></svg>{headerLabel}{headerBadge}</span>
       <span className={`notification-card-read${item.read ? '' : ' is-unread'}`}>{item.read ? '已读' : '未读'}</span>
       <button type="button" className="notification-card-more" aria-label="更多通知操作" aria-haspopup="dialog" aria-expanded={panel === 'more' || panel === 'settings'} aria-controls={panel ? popupId : undefined} onClick={event => open('more', event.currentTarget)}>⋯</button>
     </header>
-    <div className="notification-card-content">{children ?? <h3 className="reminder-followup-title">{item.label}</h3>}</div>
+    <div className="notification-card-content">
+      {children ?? <>
+        <h3 className="reminder-followup-title">{item.label}</h3>
+        {followup && (
+          <blockquote className="notification-card-followup-quote">
+            <span className="notification-card-followup-time">{formatSourceTime(sourceTimestamp)}</span>
+            {sourceExcerpt && <p className="notification-card-followup-excerpt">{sourceExcerpt}</p>}
+          </blockquote>
+        )}
+      </>}
+    </div>
     <span className={`reminder-followup-state is-${item.status}`} role="status" aria-label={`${item.read ? '已读' : '未读'} · ${state}`}>
-      {state}{!pending && item.reason ? ` · ${item.reason}` : ''}{postponedHint}
+      {state}{reasonSuffix}{postponedHint}{repeatOffHint}
     </span>
     {pending && <footer className="notification-card-actions">
       {item.acknowledgement === 'received' || item.acknowledgement === 'done'
@@ -126,17 +197,30 @@ export default function FollowupActions({ item, children, kind, label = '通知�
         {item.source.kind !== 'message' && <button type="button" onClick={() => void navigate()}>{item.source.kind === 'interaction' ? '查看事项' : '查看任务'}</button>}
         <button type="button" onClick={() => void navigate(true)}>查看原消息</button>
         {pending && <button type="button" onClick={() => setPanel('settings')}>提醒设置</button>}
+        {pending && <button type="button" disabled={busy} onClick={() => void act(isRepeatEnabled ? 'disable-repeat' : 'enable-repeat')}>{isRepeatEnabled ? '不再重复提醒' : '开启持续提醒'}</button>}
         <button type="button" disabled={busy || item.read} onClick={() => void act('read')}>标记已读</button>
       </>}
       {panel === 'delay' && <>{[10, 30, 60].map(minutes => <button type="button" key={minutes} disabled={busy} onClick={() => void act('postpone', minutes)}>{minutes === 60 ? '1 小时后' : `${minutes} 分钟后`}</button>)}</>}
       {panel === 'settings' && <>
         <strong>提醒设置</strong>
-        <p>每 {item.intervalMinutes} 分钟提醒<br />{item.postponed ? '已安排' : '下次'} {time}</p>
-        <form onSubmit={event => { event.preventDefault(); void act('interval', Number(interval)) }}>
-          <label className="reminder-interval-editor">每 <input aria-label="持续提醒间隔（分钟）" type="number" min={1} max={1440} step={1} required value={interval} disabled={busy} onChange={event => setInterval(event.target.value)} /> 分钟</label>
+        <p>{isRepeatEnabled ? <>每 {item.intervalMinutes} 分钟提醒<br />{item.postponed ? '已安排' : '下次'} {time}</> : '已关闭定时持续提醒，仅保留本条'}</p>
+        <form onSubmit={event => { event.preventDefault(); void saveSettings() }}>
+          <label className="reminder-repeat-toggle">
+            <input type="checkbox" checked={repeatEnabled} disabled={busy} onChange={event => setRepeatEnabled(event.target.checked)} />
+            <span>未处理时定时持续提醒</span>
+          </label>
+          {repeatEnabled && (
+            <label className="reminder-interval-editor">每 <input aria-label="持续提醒间隔（分钟）" type="number" min={1} max={1440} step={1} required value={interval} disabled={busy} onChange={event => setInterval(event.target.value)} /> 分钟</label>
+          )}
+          {canApplyToSeries && (
+            <label className="reminder-repeat-toggle">
+              <input type="checkbox" checked={applyToSeries} disabled={busy} onChange={event => setApplyToSeries(event.target.checked)} />
+              <span>同步应用到同类提醒</span>
+            </label>
+          )}
           <div className="notification-settings-actions"><button type="button" onClick={() => close()}>取消</button><button type="submit" className="notification-card-primary" disabled={busy}>保存</button></div>
         </form>
-        {item.postponed && <button type="button" disabled={busy} onClick={() => void act('resume')}>恢复周期</button>}
+        {item.postponed && isRepeatEnabled && <button type="button" disabled={busy} onClick={() => void act('resume')}>恢复周期</button>}
       </>}
       {error && <span role="alert">{error}</span>}
     </div>}

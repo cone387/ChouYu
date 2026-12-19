@@ -53,6 +53,8 @@ export interface MessageWindow {
   dragContentHeight: number | null
   /** Registers a rendered row's measured height. */
   measureRow: (index: number, height: number) => void
+  /** Estimated or measured top offset for a message index. */
+  offsetForIndex: (index: number) => number
 }
 
 export function messageOffsets(count: number, heights: ReadonlyMap<number, number>, gap: number): number[] {
@@ -176,5 +178,6 @@ export function useMessageWindow(
   const end = Math.min(range.end, count)
   const startOffset = start ? Math.max(0, offsets[start] - gap) : 0
   const endOffset = end < count ? Math.max(0, offsets[count] - offsets[end] - gap) : 0
-  return { start, end, startOffset, endOffset, averageRowHeight: count ? offsets[count] / count - gap : INITIAL_ESTIMATED_ROW_HEIGHT, dragContentHeight, measureRow }
+  const offsetForIndex = (index: number) => offsets[Math.max(0, Math.min(index, offsets.length - 1))] ?? 0
+  return { start, end, startOffset, endOffset, averageRowHeight: count ? offsets[count] / count - gap : INITIAL_ESTIMATED_ROW_HEIGHT, dragContentHeight, measureRow, offsetForIndex }
 }

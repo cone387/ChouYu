@@ -74,6 +74,7 @@ export function useSessionWorkspace({
   const [messages, setMessages] = useState<Message[]>([])
   const [sessions, setSessions] = useState<ChatSessionSummary[]>([])
   const [activeSessionId, setActiveSessionId] = useState('')
+  const [activeLastReadAt, setActiveLastReadAt] = useState(0)
   const [characters, setCharacters] = useState<CharacterStats[]>([])
   const [activeCharacterId, setActiveCharacterId] = useState(DEFAULT_CHARACTER_ID)
   const charactersRef = useRef<CharacterStats[]>([])
@@ -146,6 +147,7 @@ export function useSessionWorkspace({
     latestMessagesRef.current = activeMessages
     sessionMessagesRef.current.set(sessionId, activeMessages)
     setActiveSessionId(sessionId)
+    setActiveLastReadAt(workspace.activeSession.lastReadAt ?? 0)
     const characterId = workspace.activeSession.characterId || DEFAULT_CHARACTER_ID
     activeCharacterIdRef.current = characterId
     setActiveCharacterId(characterId)
@@ -521,6 +523,7 @@ export function useSessionWorkspace({
     messages,
     sessions,
     activeSessionId,
+    activeLastReadAt,
     characters,
     activeCharacterId,
     workspaceLoaded,
