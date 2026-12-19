@@ -348,7 +348,7 @@ export async function runAgentsSmoke(window: BrowserWindow) {
     }
     await run("document.querySelector('[data-topic-id][aria-current=true]').click()")
     await waitForRenderer(window, "Boolean(document.querySelector('[data-agent-work-log] li[data-kind=waiting]'))")
-    if (!await run("Array.from(document.querySelectorAll('.contacts-detail .topic-list, .contacts-detail .topic-content-scroll, .contacts-detail .topic-stage-nav')).every(el => getComputedStyle(el).overflowY === 'visible')")) throw new Error('Contact tasks still trap scrolling in independent panes')
+    if (!await run("Array.from(document.querySelectorAll('.contacts-task-focused .topic-list, .contacts-task-focused .topic-content-scroll, .contacts-task-focused .topic-stage-nav')).every(el => getComputedStyle(el).overflowY === 'auto')")) throw new Error('Contact task panes did not enable bounded scrolling')
     await run("document.querySelector('[data-agent-work-log]')?.closest('details')?.setAttribute('open', '')")
     await run("Array.from(document.querySelectorAll('[data-agent-work-log] button')).find(b => b.textContent === '去回复').click()")
     if (!await run("document.activeElement === document.querySelector('.agent-question textarea')")) throw new Error('Work log reply did not focus the answer')

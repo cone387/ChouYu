@@ -176,8 +176,6 @@
 .contacts-menu-popover button:hover, .contacts-menu-popover button:focus-visible { background: var(--bg-secondary); outline: none; }
 .contacts-menu-popover button.danger { color: var(--error); }
 .contacts-profile-details { margin-top: var(--space-2); }
-.contacts-detail .topic-workspace { height: auto; overflow: visible; }
-.contacts-detail :is(.topic-list, .topic-detail-pane, .topic-stage-nav, .topic-content-scroll) { overflow: visible; overscroll-behavior: auto; scrollbar-gutter: auto; }
 .contacts-task-focused .contacts-detail-avatar, .contacts-task-focused .contacts-detail-subtitle { display: none; }
 .contacts-task-focused .contacts-detail-actions > button:not([data-contacts-close]) { display: none; }
 .contacts-task-focused .contacts-detail-head { flex-basis: auto; }
