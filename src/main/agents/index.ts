@@ -130,7 +130,7 @@ function workerRpc<M extends WorkerCommandName>(method: M, id = '', args: Worker
   if (!child) return Promise.reject(new Error('Agent 执行进程不可用，请稍后重试。'))
   return requests.request(child, method, id, args)
 }
-const contactSpace = new AgentSpace({ harness: chatHarness, readIdentity: id => identities(id)[0], work: {
+const contactSpace = new AgentSpace({ harness: () => chatHarness, readIdentity: id => identities(id)[0], work: {
   request: workerRpc,
   detach: async id => { await starting; if (child) await workerRpc('detachModule', id, ['workloop']) },
   remove: async id => { await workerRpc('remove', id) }
@@ -161,7 +161,7 @@ function identities(onlyId?: string): ContactIdentity[] {
   return rosterIds().filter(id => !onlyId || id === onlyId).map(id => identitySync.read(id))
 }
 async function syncContact(id: string): Promise<void> {
-  if (!getCharacter(id)) throw new Error('???????')
+  if (!getCharacter(id)) throw new Error('联系人不存在。')
   const pending = identityRequests.get(id)
   if (pending) { await pending; return syncContact(id) }
   const capture = identitySync.capture([id], false)

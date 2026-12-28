@@ -9,7 +9,7 @@ import type { ChatSession, Message } from '../../shared/conversations'
 import { normalizeTaskReminderRef } from '../../shared/reminders'
 import { deriveSessionTitle, normalizeSessionTitle } from '../../shared/sessions'
 import type { ToolActivityData } from '../../shared/tools'
-import { isAttachmentReference } from '../attachment-store'
+import { isAttachmentReference } from './attachment-store'
 
 export function sanitizeToolData(value: unknown): ToolActivityData | undefined {
   if (!value || typeof value !== 'object') return undefined

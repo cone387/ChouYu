@@ -19,6 +19,7 @@ jobs:
       - run: npx install-electron --no
       - run: npm audit --audit-level=high
       - run: npm audit --prefix runtime/dsh --omit=dev --audit-level=high
+      - run: npm run check:boundaries
       - run: npm run typecheck
       - run: npm test
       - run: npm run test:runtime-packaging

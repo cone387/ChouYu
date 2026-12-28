@@ -26,7 +26,7 @@ import { ChapterContinuationError, chapterContinuationPrompt, chapterInstruction
 import { evaluationInstruction } from '../../shared/agent-evaluation'
 import { type DeliveryUpdate, type AgentDelivery } from '../../shared/agent-delivery'
 import { contactOutputInstruction } from '../../shared/contact-output'
-import { ContactStorageBarrier, type StorageLease } from '../agent-space/storage-barrier'
+import { ContactStorageBarrier, type StorageLease } from '../storage/storage-barrier'
 import { invokeDurableGraph } from './durable-graph'
 
 const baseDeliveryInstruction = fileDeliveryInstruction + taskCompletionInstruction + taskInputInstruction + `\n同时输出 delivery（仅修改排版或需求且已有正文时省略 section，保留阶段进度）：{"completionCriteria":"整个任务的具体完成条件，不扩大用户目标","stages":[{"id":"稳定英文ID","title":"阶段名称","status":"pending|active|done"}],"summary":"累积摘要：固定设定、关键结论、已完成内容及采用的反馈，最多1000字","section":{"id":"稳定英文ID","title":"分节标题","body":"本轮实际交付正文"}}。第一轮按目标拆分阶段，后续保留稳定ID。阶段优先表示卷或里程碑，不必每个正文分节都新增阶段；长期任务最多300个阶段，不能为压缩输出删除旧阶段。有正文更新时每轮只新增或替换一个分节；修改已有内容必须复用原分节ID，完整输出该分节，其他分节由系统保留。body 字段用于本轮变化说明，实际正文放 delivery.section.body，不重复长正文。阶段全部 done 且满足完成条件才能把事项设为 completed。研究正文引用本轮资料编号；无新增资料不编造。旧正文若不在上下文中不要凭空重写；下一步明确需要处理的分节。`

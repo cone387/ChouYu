@@ -18,6 +18,8 @@ import TaskDisplayGroupDialog from './TaskDisplayGroupDialog'
 import TaskTrashDialog from './TaskTrashDialog'
 import TaskBackupDialog from './TaskBackupDialog'
 import TaskViewManageDialog from './TaskViewManageDialog'
+import TaskViewEditorDialog, { EMPTY_TASK_VIEW_DRAFT, type TaskViewDraft as ViewDraft } from './TaskViewEditorDialog'
+import TasksEmptyState from './TasksEmptyState'
 import type { TaskConversionDraft } from './taskNavigation'
 import type { TaskSource } from '../../../../shared/tasks'
 import TaskSourceDialog from './TaskSourceDialog'
@@ -56,21 +58,10 @@ const SMART_DESCRIPTIONS: Record<SmartView, string> = {
   done: '已完成任务保留原有清单与时间安排，可以随时恢复。'
 }
 
-interface ViewDraft {
-  sortMode?: TaskSortMode
-  statusFilter?: 'open' | 'done' | 'all'
-  groupId: string | null
-  id: string
-  name: string
-  projectIds: string[]
-  priorities: TaskPriority[]
-  dueRange: TaskDueRange
-}
-
 interface NavEntry { key: Selection; label: string; icon: IconName; custom?: TaskView }
 
 const SIDEBAR_COLLAPSED_GROUPS_KEY = 'chouyu:task-sidebar-collapsed-groups:v1'
-const emptyViewDraft: ViewDraft = { groupId: null, id: '', name: '', projectIds: [], priorities: [], dueRange: 'any' }
+const emptyViewDraft: ViewDraft = EMPTY_TASK_VIEW_DRAFT
 
 export default function TasksView({ active, focusTaskId, searchRequest, conversionRequest, taskOpenRequest, onRequestConsumed, onOpenChat }: { active: boolean; focusTaskId?: string; searchRequest?: { id: string; done: boolean; query: string; projectId?: string; nonce: number }; conversionRequest?: { id: number; draft: TaskConversionDraft }; taskOpenRequest?: { id: number; taskId: string }; onRequestConsumed?: () => void; onOpenChat?: (id: string) => Promise<void> }) {
   const consumedTaskOpen = useRef<number>()
@@ -814,14 +805,20 @@ export default function TasksView({ active, focusTaskId, searchRequest, conversi
       </div>
 
       {query && <div className="tasks-search-context">搜索结果：{query}<button type="button" aria-label="清除任务搜索条件" onClick={() => setQuery('')}>清除</button></div>}
-      {listIsEmpty && !listGrouped && !isBoardMode && !draft && hasLoaded && <div className="tasks-empty">
-        <span className="tasks-empty-icon"><TaskIcon name={selection === 'unplanned' ? 'unplanned' : 'task'} /></span>
-        {filterCount > 0
-          ? <><h2>当前条件下没有匹配的任务</h2><p>{query.trim() ? '可以调整筛选条件或搜索关键词。' : '可以在工具栏中调整筛选条件。'}</p><div className="tasks-empty-actions"><button type="button" className="tasks-empty-action" disabled={viewFilterSaving} onClick={clearCurrentFilters}>清除筛选</button>{query.trim() && <button type="button" className="tasks-empty-action" onClick={() => setQuery('')}>清空搜索</button>}</div></>
-          : effectiveStatus === 'done'
-          ? <><h2>{query.trim() ? '没有匹配的已完成任务' : '还没有已完成的任务'}</h2><p>{query.trim() ? '试试其他关键词，或清空搜索。' : '完成的任务会保留在这里，可随时恢复。'}</p>{query.trim() && <div className="tasks-empty-actions"><button type="button" className="tasks-empty-action" onClick={() => setQuery('')}>清空搜索</button></div>}</>
-          : <><h2>{query.trim() ? '没有匹配的任务' : periodOptions ? `${selectionTitle}没有匹配的任务` : selection === 'unplanned' ? '没有待规划的任务' : selection.startsWith('project:') ? '这个清单还没有任务' : selection.startsWith('view:') ? '这个视图还没有匹配的任务' : '这里没有待办任务'}</h2><p>{query.trim() ? '试试其他关键词，或清空搜索。' : selection === 'unplanned' ? '未设置开始时间和截止时间的任务会显示在这里。' : '点击「新建任务」，记录下一件要做的事。'}</p><div className="tasks-empty-actions">{query.trim() ? <button type="button" className="tasks-empty-action" onClick={() => setQuery('')}>清空搜索</button> : <button type="button" className="tasks-empty-action tasks-empty-action-primary" onClick={startCreate}><TaskIcon name="plus" />新建任务</button>}</div></>}
-      </div>}
+      {listIsEmpty && !listGrouped && !isBoardMode && !draft && hasLoaded && (
+        <TasksEmptyState
+          selection={selection}
+          selectionTitle={selectionTitle}
+          hasPeriodOptions={Boolean(periodOptions)}
+          filterCount={filterCount}
+          viewFilterSaving={viewFilterSaving}
+          effectiveStatus={effectiveStatus}
+          query={query}
+          onClearFilters={clearCurrentFilters}
+          onClearQuery={() => setQuery('')}
+          onCreate={startCreate}
+        />
+      )}
 
       {collectionDialogOpen && <TaskCollectionDialog
         title={groupRenaming ? '重命名分组' : newProject !== null ? '新建清单' : '新建清单分组'}
@@ -839,52 +836,18 @@ export default function TasksView({ active, focusTaskId, searchRequest, conversi
       }} />}
       {draft && <TaskEditorDialog active={active} draft={draft} projects={projects} groups={groups} displayGroups={customGroups} fields={fields} busy={busy || projectBusy} error={error} dialogRef={taskDialogRef} onChange={setDraft} onCreateProject={createDraftProject} onClose={() => { if (!busy && !projectBusy) setDraft(null) }} onSubmit={submitDraft} />}
 
-      {viewDraft && <div className="tasks-dialog-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setViewDraft(null) }}>
-        <div className="tasks-dialog tasks-view-dialog" role="dialog" aria-modal="true" aria-labelledby="tasks-view-dialog-title" onMouseDown={event => event.stopPropagation()}>
-          <header className="tasks-dialog-header">
-            <h2 id="tasks-view-dialog-title">{viewDraft.id ? '编辑视图' : '新建视图'}</h2>
-            <button type="button" aria-label="关闭视图弹窗" onClick={() => setViewDraft(null)}>×</button>
-          </header>
-          <form className="tasks-form" onSubmit={submitViewDraft} aria-label={viewDraft.id ? '编辑视图' : '新建视图'}>
-            {error && <p role="alert" className="tasks-error">{error}</p>}
-            <label className="tasks-view-property">
-              <span className="tasks-view-property-name">名称：</span>
-              <input value={viewDraft.name} onChange={e => setViewDraft({ ...viewDraft, name: e.target.value })}
-                autoFocus aria-label="视图名称" placeholder="例如：高优跟进" />
-            </label>
-            <fieldset className="tasks-view-filters">
-              <legend>视图范围</legend>
-              <label className="tasks-view-property">
-                <span className="tasks-view-property-name">分组：</span>
-                <select aria-label="视图分组" value={viewDraft.groupId ?? ''} onChange={e => {
-                  const groupId = e.target.value || null
-                  setViewDraft({ ...viewDraft, groupId, projectIds: viewDraft.projectIds.filter(id => projects.some(project => project.id === id && !project.archivedAt && (!groupId || project.groupId === groupId))) })
-                }}>
-                  <option value="">不限</option>
-                  {groups.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}
-                  {viewDraft.groupId && !groups.some(group => group.id === viewDraft.groupId) && <option value={viewDraft.groupId}>已删除分组</option>}
-                </select>
-              </label>
-              <label className="tasks-view-property">
-                <span className="tasks-view-property-name">清单：</span>
-                <select aria-label="视图清单" value={viewDraft.projectIds.length > 1 ? '__existing_multiple__' : viewDraft.projectIds[0] ?? ''} onChange={e => {
-                  if (e.target.value !== '__existing_multiple__') setViewDraft({ ...viewDraft, projectIds: e.target.value ? [e.target.value] : [] })
-                }}>
-                  <option value="">不限</option>
-                  {viewDraft.projectIds.length > 1 && <option value="__existing_multiple__">已选 {viewDraft.projectIds.length} 个清单（保留原筛选）</option>}
-                  {projects.filter(project => !project.archivedAt && (!viewDraft.groupId || project.groupId === viewDraft.groupId)).map(project => <option key={project.id} value={project.id}>{project.name}</option>)}
-                  {viewDraft.projectIds.length === 1 && !projects.some(project => project.id === viewDraft.projectIds[0] && !project.archivedAt && (!viewDraft.groupId || project.groupId === viewDraft.groupId)) && <option value={viewDraft.projectIds[0]}>原清单（当前不可用）</option>}
-                </select>
-              </label>
-            </fieldset>
-            <p className="tasks-tool-title">筛选和排序在视图工具栏中调整，会自动保存到当前视图。</p>
-            <div className="tasks-form-actions">
-              <button type="button" onClick={() => setViewDraft(null)}>取消</button>
-              <button type="submit" disabled={busy}>{viewDraft.id ? '保存' : '创建'}</button>
-            </div>
-          </form>
-        </div>
-      </div>}
+      {viewDraft && (
+        <TaskViewEditorDialog
+          draft={viewDraft}
+          groups={groups}
+          projects={projects}
+          busy={busy}
+          error={error}
+          onChange={setViewDraft}
+          onSubmit={submitViewDraft}
+          onClose={() => setViewDraft(null)}
+        />
+      )}
 
       {fieldsOpen && <TaskFieldsDialog fields={fields} busy={busy} error={error} onSave={saveField} onDelete={removeField} onClose={() => setFieldsOpen(false)} />}
       {trashOpen && <TaskTrashDialog onClose={() => setTrashOpen(false)} onChanged={() => reloadRef.current()} />}

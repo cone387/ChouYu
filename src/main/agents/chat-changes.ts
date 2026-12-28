@@ -48,14 +48,25 @@ interface Deps {
   execute(call: AIToolCall): Promise<string>
 }
 
+function parseJsonRecord(raw: string): Record<string, unknown> | null {
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, unknown> : null
+  } catch {
+    return null
+  }
+}
+
 function parseDecision(raw: string, requestAnchor?: string, cards: ContactInteraction[] = []): Record<string, any> {
   const value = JSON.parse(raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, ''))
   if (!value || typeof value !== 'object' || !['none', 'question', 'action', 'settings', 'profile', 'skill', 'interaction', 'credential', 'output', 'configuration'].includes(value.kind)) throw new Error('kind 无效')
   if (value.kind === 'question' && (requestAnchor === undefined || value.requestText !== requestAnchor)) throw new Error('追问没有对应本次 latest 原话；请重新判断本次请求，不要回答 conversation 中的旧问题。')
   if (value.kind === 'interaction' && cards.some(card => card.id === value.interactionId && card.kind === 'action') && value.reject !== true && value.acknowledge !== true && (typeof value.actionId !== 'string' || !value.actionId.trim())) throw new Error('处理action卡片必须提供actionId，取自该卡片request.actions中用户明确选择的实际id；不能仅返回interactionId和evidence，也不能自行默认选择。缺少必要选择时返回question。')
   if (value.kind === 'configuration') {
-    if (!Array.isArray(value.changes) || value.changes.length < 2 || value.changes.length > 5 || value.changes.some((step: any) => !step || !['profile', 'settings', 'skill', 'credential', 'output'].includes(step.kind) || step.kind === 'output' && step.scope !== 'contact') || new Set(value.changes.map((step: any) => step.kind)).size !== value.changes.length) throw new Error('组合设置必须是同一联系人不同配置领域，不含批量任务或嵌套操作')
-    value.changes = value.changes.map((step: any) => parseDecision(JSON.stringify(step)))
+    const changes: unknown[] = Array.isArray(value.changes) ? value.changes : []
+    const isStep = (step: unknown): step is Record<string, unknown> => Boolean(step) && typeof step === 'object' && !Array.isArray(step)
+    if (changes.length < 2 || changes.length > 5 || changes.some(step => !isStep(step) || typeof step.kind !== 'string' || !['profile', 'settings', 'skill', 'credential', 'output'].includes(step.kind) || step.kind === 'output' && step.scope !== 'contact') || new Set(changes.map(step => (step as Record<string, unknown>).kind)).size !== changes.length) throw new Error('组合设置必须是同一联系人不同配置领域，不含批量任务或嵌套操作')
+    value.changes = changes.map(step => parseDecision(JSON.stringify(step)))
   }
   if (value.kind === 'output') {
     value.patch = validateOutputPreference(value.patch)
@@ -137,8 +148,8 @@ export async function routeContactChange(messages: AIChatMessage[], deps: Deps):
           if (offered) throw new Error('一个设置步骤只能生成一张卡片。')
           offered = true
           const raw = await deps.executeConfigurationStep!(call, { index: index + 1, total: plan.changes.length })
-          let receipt: any
-          try { receipt = JSON.parse(raw) } catch { throw new Error(raw) }
+          const receipt = parseJsonRecord(raw)
+          if (!receipt) throw new Error(raw)
           if (receipt.pendingInteraction !== true || typeof receipt.interactionId !== 'string') throw new Error('未取得此步骤的持久卡片回执。')
           return raw
         } })
@@ -165,8 +176,8 @@ export async function routeContactChange(messages: AIChatMessage[], deps: Deps):
         args.deliveryVersion = delivery.version
         if (plan.patch.instruction !== undefined) {
           const raw = await deps.execute({ id: `contact-change-${crypto.randomUUID()}`, name: 'submit_contact_delivery_feedback', arguments: JSON.stringify({ topicId: topic.id, revision: topic.revision, deliveryVersion: delivery.version, action: 'revise', reason: latest.content.trim() }) })
-          let receipt: any
-          try { receipt = JSON.parse(raw) } catch { return `这次正文修订没有提交。${raw}` }
+          const receipt = parseJsonRecord(raw)
+          if (!receipt) return `这次正文修订没有提交。${raw}`
           if (receipt.pendingInteraction === true && typeof receipt.message === 'string') return receipt.message
           if (receipt.saved !== true || receipt.topicId !== topic.id || receipt.version !== delivery.version || receipt.action !== 'revise' || receipt.workCompleted !== false || typeof receipt.message !== 'string') throw new Error('未取得有效的正文修订回执。')
           return receipt.message
@@ -179,8 +190,8 @@ export async function routeContactChange(messages: AIChatMessage[], deps: Deps):
     const interpreted = outputPreferences.find(record => JSON.stringify(record.scope) === JSON.stringify(before.scope))
     if (plan.patch.instruction !== undefined && (interpreted?.revision ?? 0) !== before.revision) throw new Error('表达要求在解析期间发生变化，请重新说明，本次未修改。')
     const rawReceipt = await deps.execute({ id: `contact-change-${crypto.randomUUID()}`, name: 'set_contact_output_preference', arguments: JSON.stringify({ ...args, revision: before.revision }) })
-    let receipt: any
-    try { receipt = JSON.parse(rawReceipt) } catch { return `这次阅读偏好没有修改。${rawReceipt}` }
+    const receipt = parseJsonRecord(rawReceipt)
+    if (!receipt) return `这次阅读偏好没有修改。${rawReceipt}`
     if (receipt.pendingInteraction === true && typeof receipt.message === 'string') return receipt.message
     if (receipt.saved !== true || receipt.revision !== before.revision + 1 || JSON.stringify(receipt.scope) !== JSON.stringify(before.scope) || typeof receipt.message !== 'string') throw new Error('未取得有效的阅读偏好保存回执。')
     return receipt.message
@@ -188,8 +199,8 @@ export async function routeContactChange(messages: AIChatMessage[], deps: Deps):
   if (plan.kind === 'credential') {
     if (!configuration?.searchCredential) throw new Error('尚未读取搜索凭据配置，本次未修改。')
     const raw = await deps.execute({ id: `contact-change-${crypto.randomUUID()}`, name: 'set_contact_search_credential', arguments: JSON.stringify({ revision: configuration.searchCredential.revision, reason: latest.content.trim() }) })
-    let receipt: any
-    try { receipt = JSON.parse(raw) } catch { return `搜索密钥尚未修改。${raw}` }
+    const receipt = parseJsonRecord(raw)
+    if (!receipt) return `搜索密钥尚未修改。${raw}`
     if (receipt.pendingInteraction === true && typeof receipt.message === 'string') return receipt.message
     throw new Error('尚未收到安全输入处理回执，搜索密钥没有确认修改。')
   }
@@ -204,19 +215,19 @@ export async function routeContactChange(messages: AIChatMessage[], deps: Deps):
     if (!profile && !configuration.skills.skills.some(s => s.id === plan.skillId)) throw new Error('技能尚未安装，请先从真实目录选择。')
     const args = { ...(profile ? plan.patch : { skillId: plan.skillId, action: plan.action }), revision: base, reason: latest.content.trim() }
     const rawReceipt = await deps.execute({ id: `contact-change-${crypto.randomUUID()}`, name: profile ? 'edit_contact_profile' : 'configure_contact_skill', arguments: JSON.stringify(args) })
-    let receipt: any
-    try { receipt = JSON.parse(rawReceipt) } catch { return `这次调整没有完成。${rawReceipt}` }
+    const receipt = parseJsonRecord(rawReceipt)
+    if (!receipt) return `这次调整没有完成。${rawReceipt}`
     if (receipt.pendingInteraction === true && typeof receipt.message === 'string') return receipt.message
-    const changed = profile ? typeof receipt.revision === 'string' && /^[a-f0-9]{64}$/.test(receipt.revision) && receipt.revision !== base : Number.isSafeInteger(receipt.revision) && receipt.revision > Number(base)
+    const changed = profile ? typeof receipt.revision === 'string' && /^[a-f0-9]{64}$/.test(receipt.revision) && receipt.revision !== base : typeof receipt.revision === 'number' && Number.isSafeInteger(receipt.revision) && receipt.revision > Number(base)
     if (receipt.saved !== true || !changed || typeof receipt.message !== 'string') throw new Error('未取得有效的配置保存回执，不能确认修改成功。')
     return receipt.message
   }
   if (plan?.kind === 'settings') {
     const result = await deps.execute({ id: `contact-change-${crypto.randomUUID()}`, name: 'edit_contact_work_settings', arguments: JSON.stringify({ ...plan.patch, revision: data.revision, reason: latest.content.trim() }) })
-    let receipt: any
-    try { receipt = JSON.parse(result) } catch { return `这次调整没有完成。${result}` }
+    const receipt = parseJsonRecord(result)
+    if (!receipt) return `这次调整没有完成。${result}`
     if (receipt.pendingInteraction === true && typeof receipt.message === 'string') return receipt.message
-    if (receipt.saved === true && Number.isSafeInteger(receipt.revision) && receipt.revision > data.revision && typeof receipt.message === 'string') return receipt.message
+    if (receipt.saved === true && typeof receipt.revision === 'number' && Number.isSafeInteger(receipt.revision) && receipt.revision > data.revision && typeof receipt.message === 'string') return receipt.message
     throw new Error('未取得有效的工作设置保存回执，不能确认修改成功。')
   }
   if (plan?.kind === 'question' && typeof plan.message === 'string' && plan.message.trim() && plan.message.length <= 1000) return plan.message
@@ -274,11 +285,11 @@ export async function routeContactChange(messages: AIChatMessage[], deps: Deps):
     default: throw new Error('当前不支持这种任务操作，本次未修改。')
   }
   const result = await deps.execute({ id: `contact-change-${crypto.randomUUID()}`, name, arguments: JSON.stringify(args) })
-  let receipt: any
-  try { receipt = JSON.parse(result) } catch { return `这次调整没有完成。${result}` }
+  const receipt = parseJsonRecord(result)
+  if (!receipt) return `这次调整没有完成。${result}`
   if (receipt.pendingInteraction === true && typeof receipt.message === 'string') return receipt.message
   if (plan.action === 'continue' && receipt.pending === true && receipt.workCompleted === false && typeof receipt.message === 'string') return receipt.message
-  if (['edit_contact_task', 'set_contact_schedule'].includes(name) && receipt.saved === true) return receipt.message
+  if (['edit_contact_task', 'set_contact_schedule'].includes(name) && receipt.saved === true && typeof receipt.message === 'string') return receipt.message
   if (['end', 'abandon', 'delete'].includes(plan.action)) {
     const valid = plan.action === 'delete' ? receipt.deleted === true : receipt.status === (plan.action === 'end' ? 'completed' : 'abandoned')
     if (receipt.saved === true && valid && typeof receipt.message === 'string') return receipt.message

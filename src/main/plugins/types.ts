@@ -65,7 +65,9 @@ export interface PluginDefinition {
   isAuthenticated?(): boolean
 
   // 可选：生命周期
-  init?(): Promise<void>
+  attachContext?(context: PluginContext): void
+  init?(context?: PluginContext): Promise<void>
+  dispose?(): Promise<void> | void
 
   // 可选：UI 增强
   icon?: string

@@ -1,4 +1,4 @@
-import type { AgentSpace } from '../agent-space/service'
+import type { ContactSpacePort } from '../contact-agent/contracts'
 import type { TaskDomain } from './contracts'
 import type { ContactCommandMap } from '../../shared/contact-commands'
 
@@ -12,7 +12,7 @@ const operations = [
 export type ContactTaskMethod = typeof operations[number]
 export type ContactCommands = { [M in ContactTaskMethod]: (...args: ContactCommandMap[M]['args']) => Promise<ContactCommandMap[M]['result']> }
 export const isContactTaskMethod = (method: string): method is ContactTaskMethod => (operations as readonly string[]).includes(method)
-export function createContactDomain(space: AgentSpace): TaskDomain<'contact'> {
+export function createContactDomain(space: ContactSpacePort): TaskDomain<'contact'> {
   return { id: 'contact', operations,
     // AgentSpace resolves the authoritative identity before every operation.
     assertOwner: owner => { if (!owner.trim()) throw new Error('联系人任务归属无效。') },

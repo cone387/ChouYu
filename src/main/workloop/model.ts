@@ -14,14 +14,14 @@ import { type AgentModel } from './workflow'
 import type { AIResponseMetadata } from '../../shared/ai-usage'
 import { AGENT_OUTPUT_TOKENS, AgentOutputTruncatedError } from '../agents/model-output'
 
-import type { ContactIdentity } from '../contact-agent/contracts'
+import type { ContactIdentity, RecoveryBudgetPort } from '../contact-agent/contracts'
 type Run = NonNullable<ReturnType<ContactTaskStore['getRun']>>
 export function createWorkModel(context: {
   store: ContactTaskStore; identity: ContactIdentity; run: Run; input: any; skillRunner: SkillRunner; harnesses: HarnessRegistry
   modelFactory?: (identity: ContactIdentity) => AgentModel
   changed(id: string): void
   request: import('../../shared/contact-commands').ContactRequest
-  recoveryBudget?: import('../agent-space/recovery-port').RecoveryBudgetPort
+  recoveryBudget?: RecoveryBudgetPort
 }): AgentModel {
   const { store, identity, run, input, skillRunner, modelFactory, changed, request } = context
     const skills = input.skills as SkillSnapshot

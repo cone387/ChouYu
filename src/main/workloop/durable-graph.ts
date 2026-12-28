@@ -1,5 +1,5 @@
 import { GraphDrained, RunControl } from '@langchain/langgraph'
-import type { StorageLease } from '../agent-space/storage-barrier'
+import type { StorageLease } from '../contact-agent/contracts'
 
 /** invoke() settles only after LangGraph has drained its checkpointer promises. */
 export async function invokeDurableGraph(lease: StorageLease, invoke: (control: RunControl, resume: boolean) => Promise<unknown>) {

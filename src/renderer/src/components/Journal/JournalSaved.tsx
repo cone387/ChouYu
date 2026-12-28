@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { JournalSavedItem, JournalSavedUsage } from '../../../../shared/journal'
 import { journalRange } from './JournalEvidence'
-import { openTaskWorkspace } from '../Tasks/taskNavigation'
+import { openTaskWorkspace } from '../../core/task-navigation'
 
 const yesterday = () => {
   const value = new Date(); value.setDate(value.getDate() - 1)

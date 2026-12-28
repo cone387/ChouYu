@@ -4,7 +4,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import type { ChatSession } from '../../shared/conversations'
 import type { ApplicationDatabase } from './application-database'
-import { writeStoreFile } from '../store-file'
+import { writeStoreFile } from './store-file'
 
 export interface ApplicationSnapshot { sessions: ChatSession[]; config: unknown; characters: unknown; activeSessionId: string; state: Record<string, string> }
 interface Migration { id: string; sourceDigest: string | null }

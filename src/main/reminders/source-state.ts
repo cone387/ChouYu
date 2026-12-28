@@ -1,8 +1,13 @@
 import type { ReminderSource, ReminderSourceState } from '../../shared/reminder-followups'
 import type { TaskReminderRef } from '../../shared/reminders'
-import type { TodoCommands } from '../task-center/todo-domain'
+import type { TaskProject, TaskRecord } from '../../shared/tasks'
 
-type TodoSource = Pick<TodoCommands, 'getTask' | 'listProjects' | 'completeTask' | 'setChecklistItemDone'>
+export interface TodoSource {
+  getTask(id: string): TaskRecord | null
+  listProjects(): TaskProject[]
+  completeTask(id: string): TaskRecord
+  setChecklistItemDone(id: string, itemId: string, done: boolean): TaskRecord
+}
 export function resolveTodoReminder(store: TodoSource, ref: TaskReminderRef): ReminderSourceState {
   const task = store.getTask(ref.taskId)
   if (!task) return { status: 'obsolete', reason: '任务已删除' }

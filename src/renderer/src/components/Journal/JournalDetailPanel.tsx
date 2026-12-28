@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { JournalCapture, JournalDetail } from '../../../../shared/journal'
 import { CaptureImage, journalRange } from './JournalEvidence'
 import { journalDuration, journalTime, kindLabel } from './JournalTasks'
-import { openTaskWorkspace } from '../Tasks/taskNavigation'
+import { openTaskWorkspace } from '../../core/task-navigation'
 
 export function JournalDetailPanel({ id, date, onClose, onChanged, active = true }: { id: string; date: string; active?: boolean; onClose(): void; onChanged(deleted: boolean): void }) {
   const dialog = useRef<HTMLDialogElement>(null)

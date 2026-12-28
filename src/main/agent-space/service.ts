@@ -9,7 +9,7 @@ import type { HarnessEngine } from '../../shared/harness'
 import { validateContactCommand, type ContactCommandName, type ContactArgs, type ContactResult, type EmptyContactCommand } from '../../shared/contact-commands'
 
 export interface AgentSpaceOptions {
-  harness: HarnessCoordinator
+  harness: HarnessCoordinator | (() => HarnessCoordinator)
   work: WorkLoopTransport
   readIdentity(id: string): ContactIdentity | undefined
   modules?: readonly string[]
@@ -24,7 +24,8 @@ export class AgentSpace {
   private closed = false
   private closing?: Promise<void>
   constructor(private options: AgentSpaceOptions) {
-    this.registry.register('chat', owner => new ContactChat(owner, options.harness))
+    const resolveHarness = () => (typeof options.harness === 'function' ? options.harness() : options.harness)
+    this.registry.register('chat', owner => new ContactChat(owner, resolveHarness()))
     this.registry.register('workloop', owner => new ContactWorkLoop(owner, options.work))
     this.registry.resolve(options.modules ?? ['chat', 'workloop'])
   }

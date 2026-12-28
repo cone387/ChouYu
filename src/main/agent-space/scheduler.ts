@@ -1,8 +1,8 @@
-export interface RunKey { id: string; characterId: string; topicId: string | null }
-export interface ActiveRun extends RunKey { controller: AbortController; promise: Promise<void> }
+import type { ActiveRun, RunKey, RunSchedulerPort } from '../contact-agent/contracts'
+export type { ActiveRun, RunKey, RunSchedulerPort }
 
 /** Only executing requests occupy slots. Cancellation does not release a live request. */
-export class RunScheduler {
+export class RunScheduler implements RunSchedulerPort {
   private readonly active = new Map<string, ActiveRun>()
   constructor(readonly capacity = 8, private failed: (error: unknown, run: RunKey) => void = () => {}) {
     if (!Number.isSafeInteger(capacity) || capacity < 1) throw new Error('执行并发上限必须是正整数。')

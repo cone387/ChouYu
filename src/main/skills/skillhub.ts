@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 import { skillReference, type SkillHubStatus, type SkillSearchResult } from '../../shared/skills'
+import { extractTarGzAllowlist } from './archive'
 import { SkillLibrary } from './library'
 
 const VERSION = '2026.8.5'
@@ -141,7 +142,7 @@ export class SkillHub {
     try { return await this.setupPending } finally { this.setupPending = undefined }
   }
   private async setupOnce(signal?: AbortSignal) {
-    const python = await this.detectPython()
+    await this.detectPython()
     if ((await this.status()).ready) return { ready: true, version: VERSION }
     mkdirSync(this.root, { recursive: true })
     const staging = join(this.root, `setup-${randomUUID()}`)
@@ -153,11 +154,9 @@ export class SkillHub {
       for await (const chunk of response.body) { size += chunk.length; if (size > 5 * 1024 * 1024) { await response.body.cancel().catch(() => {}); throw new Error('SkillHub 安装包过大。') }; chunks.push(chunk) }
       const archive = Buffer.concat(chunks)
       if (digest(archive) !== KIT_SHA256) throw new Error('SkillHub 安装包校验失败，未安装。')
-      const filename = join(staging, 'kit.tar.gz'); writeFileSync(filename, archive)
-      await runProcess(python.file, [...python.args, '-I', '-c', 'import tarfile,pathlib,sys\np=pathlib.Path(sys.argv[2])\nwith tarfile.open(sys.argv[1]) as t:\n for name in sys.argv[3:]:\n  m=t.getmember("cli/"+name)\n  assert m.isfile() and m.size<2000000\n  (p/name).write_bytes(t.extractfile(m).read())', filename, staging, ...Object.keys(FILES)], { signal })
+      extractTarGzAllowlist(archive, 'cli/', Object.keys(FILES), staging)
       for (const [name, hash] of Object.entries(FILES)) if (digest(readFileSync(join(staging, name))) !== hash) throw new Error('SkillHub 文件校验失败。')
       signal?.throwIfAborted()
-      rmSync(filename)
       if (existsSync(this.cli)) renameSync(this.cli, `${this.cli}-invalid-${randomUUID()}`)
       renameSync(staging, this.cli)
       await this.invoke(['--version'], signal)

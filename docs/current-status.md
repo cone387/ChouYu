@@ -2,9 +2,16 @@
 
 联系人任务的现行产品与 UI 规范统一见 [联系人任务 spec](contact-task-spec.md)，其中第 10 节列出已实现能力与尚存缺口；历史验收不能替代这些缺口的验证。
 
-更新日期：2026-12-12。
+更新日期：2026-12-28。
 
-已公开最新版本为 `v1.4.10`（2026-11-24，详见 [v1.4.10 说明](releases/v1.4.10.md) 与 [发布验证](release-checklist-v1.4.10.md)）。当前工作区版本已准备 `1.4.11`（尚未打标签或公开发布，详见 [v1.4.11 说明](releases/v1.4.11.md) 与 [预发布检查](release-checklist-v1.4.11.md)），相对 `v1.4.10` 新增与修复：
+已公开最新版本为 `v1.4.10`（2026-11-24，详见 [v1.4.10 说明](releases/v1.4.10.md) 与 [发布验证](release-checklist-v1.4.10.md)）。当前工作区代码版本为 `1.4.12`（以 `package.json` 为准，本地源码状态不代表已发布安装包），相对 `v1.4.10` 新增与修复：
+
+- **工程架构与模块质量加固（2026-12-28）**：
+  - 将 `src/main/index.ts` 中静态导入的 30+ 冒烟模块收敛为按需懒加载入口 `src/main/smoke/runner.ts`，主进程入口产物 `out/main/index.js` 从 `2,570 KB` 降至 `1,798 KB` 且不再包含冒烟测试代码；修复 `src/main/agents/index.ts` 联系人不存在提示的编码乱码。
+  - 新增纯 Node.js 安全归档校验与解压模块 `src/main/skills/archive.ts`，`SkillHub` 安装包解压与归档安全测试不再强依赖宿主机 Python（有可用 Python 3.10+ 时仍运行 `SKILLHUB_RUNNER` 集成校验）；清零 `src/main/skills/catalog.ts` 的 `any` 并收紧 `chat-changes.ts` 回执类型校验。
+  - 重构 `src/main/plugins`：移除 domain 内直接 `ipcMain.handle` 注册并迁入 `src/main/ipc/plugins.ts`（支持统一释放），接通 `PluginContext` 命名空间状态隔离与退出定时器清理（`disposePlugins`），并将 `plugins`/`tools`/`capabilities`/`usage` 纳入 `scripts/check-module-boundaries.cjs` 与 `.github/workflows/ci.yml` 门禁。
+  - 解耦 10 对跨模块双向循环依赖（总计由 21 对降至 11 对），拆分 `src/main/tasks/store.ts`（`schema.ts` + `collections.ts` + `store.ts`）与 `TasksView.tsx` 弹窗/空状态子组件，整理 `result-designer/workflow.ts` 与 `module.ts` 可读性；补齐 `plugins`、`tools`、`Settings`、`Journal`、`Tasks` 交互单测。
+- **持续提醒与视口标读（2026-12-14）**：新增未读分割线、视口内自动标读、待处理提醒集中弹窗、重复提醒 `×N` 折叠展开以及单条/同类持续提醒开关（详见 `docs/contact-task-spec.md` 第 7 节）。
 
 - **工作日志精确上下文来源（2026-12-12）**：新增低噪声浏览器脱敏 URL（去除凭据/查询参数/哈希）与本地 Git 仓库名/分支名采集（零子进程读 `.git/HEAD` 并支持 worktree），`journal.db` 升级至 v13；按上下文合并活动间隔、支持搜索与证据引用，时间线展示来源信息。按用户 2026-12-12 约定，不做日志产物向待办或联系人任务的一键流转。
 - **ChouYu 聊天快捷栏实时任务状态（2026-12-12）**：聊天快捷栏（`ContactCurrentTask`）接入 `useAssistantTasks` 实时快照，展示运行中内置职责与定时安排的真实阶段标签，并支持已配置定时安排按版本暂停/恢复；未运行职责与未配置模板保持隐藏，不伪造运行状态。
@@ -34,7 +41,7 @@
 
 联系人 Agent 最新迭代增加阶段计划、累积成果与版本、单成果 Markdown 导出，以及用户答复和修改意见后的实际修订。源码与验收边界见 [持续交付计划](agent-delivery-plan.md)；仍需应用运行，不代表已发布安装包或全天验收完成。
 
-代码版本为 `1.4.11`（以 `package.json` 为准，尚未打标签发布；上一正式版见 [v1.4.10 发布验证](release-checklist-v1.4.10.md)）。后台自动检测与下载更新、顶部及关于页提示和保存完成后重启安装自 `v1.4.6` 起已上线，源码验证结果不能替代安装包验收。
+代码版本为 `1.4.12`（以 `package.json` 为准；上一正式发布验证见 [v1.4.10 发布验证](release-checklist-v1.4.10.md)）。后台自动检测与下载更新、顶部及关于页提示和保存完成后重启安装自 `v1.4.6` 起已上线，源码验证结果不能替代安装包验收。
 
 ## 已有能力
 

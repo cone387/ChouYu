@@ -1,7 +1,7 @@
 import { skillReference, type SkillCatalogItem, type SkillCatalogPage, type SkillCatalogQuery, type SkillCategory } from '../../shared/skills'
 
 const ORIGIN = 'https://api.skillhub.cn'
-const record = (value: unknown): Record<string, any> => value && typeof value === 'object' && !Array.isArray(value) ? value : {}
+const record = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
 const string = (value: unknown, limit: number) => typeof value === 'string' ? value.slice(0, limit) : ''
 const count = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined
 function iconUrl(value: unknown): string | undefined {
@@ -27,13 +27,13 @@ export function catalogUrl(input: SkillCatalogQuery): string {
 
 export function parseCatalog(value: unknown): SkillCatalogPage {
   const data = record(value), body = record(data.data)
-  if (data.code !== 0 || !Array.isArray(body.skills) || !Number.isSafeInteger(body.total) || body.total < 0) throw new Error('SkillHub 技能目录返回异常，请重试。')
+  if (data.code !== 0 || !Array.isArray(body.skills) || typeof body.total !== 'number' || !Number.isSafeInteger(body.total) || body.total < 0) throw new Error('SkillHub 技能目录返回异常，请重试。')
   const skills: SkillCatalogItem[] = body.skills.slice(0, 24).map((value: unknown) => {
     const item = record(value), namespace = record(item.namespace), labels = record(item.labels)
     // Never discard a namespace and install an ambiguous same-name skill.
     const id = skillReference(namespace.canonicalName)
     return { id, name: string(item.name, 120) || id, description: string(item.description_zh || item.description, 2000), version: string(item.version, 80) || undefined,
-      iconUrl: iconUrl(item.iconUrl), category: string(item.category, 80) || undefined, source: ['community', 'clawhub'].includes(item.source) ? item.source : undefined,
+      iconUrl: iconUrl(item.iconUrl), category: string(item.category, 80) || undefined, source: item.source === 'community' || item.source === 'clawhub' ? item.source : undefined,
       downloads: count(item.downloads), stars: count(item.stars), requiresApiKey: labels.requires_api_key === 'true' ? true : labels.requires_api_key === 'false' ? false : undefined,
       paid: labels.pricing_type === 'paid' ? true : undefined }
   })
@@ -68,8 +68,13 @@ export class SkillCatalog {
     if (this.categoryCache && this.categoryCache.expires > Date.now()) return this.categoryCache.items
     const data = record(await this.json(`${ORIGIN}/api/v1/categories`))
     if (!Array.isArray(data.items)) throw new Error('SkillHub 分类返回异常，请重试。')
-    const items = data.items.filter((item: any) => item?.active === true && /^[a-z0-9_-]{1,80}$/.test(item.key) && typeof item.name === 'string')
-      .sort((a: any, b: any) => (a.sortOrder || 0) - (b.sortOrder || 0)).slice(0, 100).map((item: any) => ({ key: item.key, name: item.name.slice(0, 80) }))
+    const items = data.items
+      .map(entry => record(entry))
+      .filter((item): item is Record<string, unknown> & { key: string; name: string } =>
+        item.active === true && typeof item.key === 'string' && /^[a-z0-9_-]{1,80}$/.test(item.key) && typeof item.name === 'string')
+      .sort((a, b) => (typeof a.sortOrder === 'number' ? a.sortOrder : 0) - (typeof b.sortOrder === 'number' ? b.sortOrder : 0))
+      .slice(0, 100)
+      .map(item => ({ key: item.key, name: item.name.slice(0, 80) }))
     this.categoryCache = { items, expires: Date.now() + 10 * 60 * 1000 }
     return items
   }

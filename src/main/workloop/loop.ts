@@ -7,8 +7,7 @@ import { WorkStrategyRuntime, type AgentModel } from './workflow'
 import type { AgentSettings } from '../../shared/agents'
 import { withinWorkHours } from '../../shared/work-settings'
 
-import type { ContactModule, ContactModuleOwner, ContactIdentity } from '../contact-agent/contracts'
-import { RunScheduler } from '../agent-space/scheduler'
+import type { ContactModule, ContactModuleOwner, ContactIdentity, RecoveryBudgetPort, RunSchedulerPort } from '../contact-agent/contracts'
 import { createWorkModel } from './model'
 import type { HarnessRegistry } from '../harness/registry'
 import type { ContactRequest } from '../../shared/contact-commands'
@@ -17,10 +16,10 @@ export class WorkLoop implements ContactModule {
   private closed = false
   private closing?: Promise<void>
   constructor(private owner: ContactModuleOwner, private store: ContactTaskStore, private runtime: WorkStrategyRuntime,
-    private scheduler: RunScheduler, private skillRunner: SkillRunner, private changed: (id: string) => void,
+    private scheduler: RunSchedulerPort, private skillRunner: SkillRunner, private changed: (id: string) => void,
     private wake: () => void, private request: ContactRequest,
     private modelFactory: ((identity: ContactIdentity) => AgentModel) | undefined, private readSkills: ((id: string) => SkillSnapshot) | undefined,
-    private harnesses: HarnessRegistry, private recoveryBudget?: import('../agent-space/recovery-port').RecoveryBudgetPort) {}
+    private harnesses: HarnessRegistry, private recoveryBudget?: RecoveryBudgetPort) {}
   private identity(id: string) {
     if (id !== this.owner.id) throw new Error('工作模块不能访问其他联系人身份。')
     return this.owner.identity

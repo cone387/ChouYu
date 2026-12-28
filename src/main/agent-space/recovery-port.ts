@@ -1,8 +1,6 @@
 import type { RecoveryRequest } from '../../shared/contact-recovery'
-export interface RecoveryBudgetPort {
-  reserve(input: RecoveryRequest): Promise<void>
-  settle(restoreId: string, requestId: string, tokens?: number): Promise<void>
-}
+import type { RecoveryBudgetPort } from '../contact-agent/contracts'
+export type { RecoveryBudgetPort }
 export type RecoveryBudgetMessage = { sequence: number } & ({ operation: 'reserve'; input: RecoveryRequest } | { operation: 'settle'; restoreId: string; requestId: string; tokens?: number })
 /** Main owns the durable ledger; a lost receipt never licenses another request. */
 export class WorkerRecoveryPort implements RecoveryBudgetPort {

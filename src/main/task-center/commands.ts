@@ -14,8 +14,7 @@ import { TASK_MUTATIONS, mutateTask, type TaskMutationResult } from './task-muta
 import type { FeedbackMethod } from '../../shared/contact-commands'
 import type { TaskRequestSubmission } from '../../shared/contact-task-requests'
 
-import type { ContactIdentity } from '../contact-agent/contracts'
-import type { ActiveRun } from '../agent-space/scheduler'
+import type { ActiveRun, ContactIdentity } from '../contact-agent/contracts'
 interface CommandContext {
   store: ContactTaskStore
   identity(id: string): ContactIdentity
