@@ -226,3 +226,47 @@ export async function finishTaskReminder(ref: TaskReminderRef): Promise<void> {
   if (!store) throw new Error('任务系统尚未就绪。')
   finishTodoReminder(store, ref); broadcast('tasks:changed')
 }
+
+export interface TasksBriefingSnapshot {
+  available: boolean
+  reason?: string
+  openTotal?: number
+  todayDueCount?: number
+  overdueCount?: number
+  highlights?: Array<{ title: string; priority: string; overdue: boolean; dueAt: number | null }>
+}
+
+/** Strictly read-only user todo summary for ChouYu briefings. */
+export function readTasksBriefingSnapshot(now = Date.now()): TasksBriefingSnapshot {
+  if (!store) return { available: false, reason: '用户待办尚未就绪。' }
+  try {
+    const startOfToday = new Date(now)
+    startOfToday.setHours(0, 0, 0, 0)
+    const endOfToday = new Date(now)
+    endOfToday.setHours(23, 59, 59, 999)
+    const open = store.listTasks({ includeDone: false }).open
+    const overdue = open.filter(task => task.dueAt !== null && task.dueAt < startOfToday.getTime())
+    const dueToday = open.filter(task => task.dueAt !== null && task.dueAt >= startOfToday.getTime() && task.dueAt <= endOfToday.getTime())
+    const priorityRank = (p: string) => p === 'high' ? 3 : p === 'medium' ? 2 : 1
+    const prioritized = [...overdue, ...dueToday]
+      .sort((a, b) => Number(a.dueAt! < startOfToday.getTime()) !== Number(b.dueAt! < startOfToday.getTime())
+        ? Number(b.dueAt! < startOfToday.getTime()) - Number(a.dueAt! < startOfToday.getTime())
+        : priorityRank(b.priority) - priorityRank(a.priority) || (a.dueAt ?? 0) - (b.dueAt ?? 0))
+      .slice(0, 5)
+      .map(task => ({
+        title: task.title.slice(0, 80),
+        priority: task.priority,
+        overdue: task.dueAt !== null && task.dueAt < startOfToday.getTime(),
+        dueAt: task.dueAt
+      }))
+    return {
+      available: true,
+      openTotal: open.length,
+      todayDueCount: dueToday.length,
+      overdueCount: overdue.length,
+      highlights: prioritized
+    }
+  } catch (error) {
+    return { available: false, reason: error instanceof Error ? error.message : '用户待办暂时无法读取。' }
+  }
+}

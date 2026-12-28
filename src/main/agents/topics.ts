@@ -102,10 +102,10 @@ export class AgentTopics {
     this.record(before, after, 'status', after.reason)
     return after
   }
-  advance(characterId: string, id: string, revision: number, raw: AgentTopicProgress, runId: string) {
+  advance(characterId: string, id: string, revision: number, raw: AgentTopicProgress, runId: string, workingBrief?: import('../../shared/task-working-brief').TaskWorkingBrief) {
     const before = this.check(characterId, id, revision), progress = validateTopicProgress(raw)
     if (!canResearch(before.status)) throw new Error('此事项已暂停或结束。')
-    const after = { ...before, ...progress, revision: before.revision + 1, updatedAt: Date.now() }
+    const after = { ...before, ...progress, ...(workingBrief ? { workingBrief } : {}), revision: before.revision + 1, updatedAt: Date.now() }
     this.record(before, after, 'research', progress.reason, runId)
   }
   returnToGoal(characterId: string, id: string, revision: number, runId: string) {

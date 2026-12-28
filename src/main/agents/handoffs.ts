@@ -129,7 +129,22 @@ export class AgentHandoffs {
     const handoff = this.get(owner, id), last = this.last(id)
     let state = { code: 'removed', label: '任务已移除', description: '评审任务已移除，历史引用保留。' }
     try { state = taskState(this.store.overview(handoff.recipientId), this.store.topics.get(handoff.recipientId, handoff.topicId)) } catch { /* Honest deleted state. */ }
-    return { handoff, status: state.code, state, reviewedVersion: last ? JSON.parse(last.source).version : undefined, latestVersion: this.store.deliveries.get(handoff.source.topicId)?.version ?? 0 }
+    const reviewDeliveryVersion = this.store.deliveries.get(handoff.topicId)?.version
+    const returnedRun = this.store.db.prepare(
+      "SELECT id,status,created_at FROM runs WHERE character_id=? AND topic_id=? AND json_extract(input,'$.reviewHandoffId')=? ORDER BY created_at DESC,rowid DESC LIMIT 1"
+    ).get(handoff.source.characterId, handoff.source.topicId, handoff.id) as { id: string; status: import('../../shared/agents').AgentRunStatus; created_at: number } | undefined
+    const returnedVersion = returnedRun
+      ? (this.store.db.prepare('SELECT version FROM delivery_versions WHERE topic_id=? AND run_id=? ORDER BY version DESC LIMIT 1').get(handoff.source.topicId, returnedRun.id) as { version: number } | undefined)?.version
+      : undefined
+    return {
+      handoff,
+      status: state.code,
+      state,
+      reviewedVersion: last ? JSON.parse(last.source).version : undefined,
+      ...(reviewDeliveryVersion !== undefined ? { reviewDeliveryVersion } : {}),
+      latestVersion: this.store.deliveries.get(handoff.source.topicId)?.version ?? 0,
+      ...(returnedRun ? { returnedRevision: { runId: returnedRun.id, status: returnedRun.status, createdAt: returnedRun.created_at, ...(returnedVersion !== undefined ? { resultVersion: returnedVersion } : {}) } } : {})
+    }
   }
   returnReview(owner: string, request: Parameters<ContactHandoffAPI['returnReview']>[1], conversation: string) {
     return this.store.db.transaction(() => {

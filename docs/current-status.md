@@ -6,6 +6,13 @@
 
 已公开最新版本为 `v1.4.10`（2026-11-24，详见 [v1.4.10 说明](releases/v1.4.10.md) 与 [发布验证](release-checklist-v1.4.10.md)）。当前工作区代码版本为 `1.4.12`（以 `package.json` 为准，本地源码状态不代表已发布安装包），相对 `v1.4.10` 新增与修复：
 
+- **联系人深度迭代、MCP 接入、导航规范与可靠性加固（2026-12-28）**：
+  - 按用户 2026-12-28 约定移除左侧主导航栏彩色竖条/边框色，并固化至 `AGENTS.md`、`docs/workspace-navigation.md` 与 `Ui.regression.test.ts` 回归测试。
+  - 新增联系人「任务活页摘要」（`src/shared/task-working-brief.ts`），零模型调用自动提炼焦点、已确认结论、避开方向与待解问题并注入后续轮次规划/写作上下文与共用概览只读折叠区，配套 5 轮多场景自主运行基线测试。
+  - 完善跨联系人评审回流闭环与成果设计师分级触发：交接记录展示评审交付版本与回流修订结果，支持无选区一键交回当前评审与作者侧直达评审结论；成果设计师支持 `always` / `tiered` / `manual` 三档触发模式与 `standby` 即时 A2UI 渲染 + 一键「视觉精排」。
+  - 接入标准化 MCP 协议（`src/main/mcp/` 支持 stdio 子进程与 HTTP/SSE JSON-RPC 2.0、凭据加密脱敏、设置页弹窗管理及按联系人 `mcpServerIds` 独立授权）；联系人资料新增本地授权只读文件夹（防路径穿越/符号链接、安全文本白名单、一键撤回及聊天只读工具）；技能界面明确区分「零依赖 · 即装即用」与「含脚本 · 需 Docker 沙箱」。
+  - ChouYu 新增多联系人协同规划确认工具 `plan_contact_collaboration`（始终确认、逐项持久化回执）与联系人 + 待办 + 近 24 小时日志三源只读简报上下文（严格只读、不做日志转任务）。
+  - 为 `JournalService` 补齐有界 Worker 自动恢复（15s → 30s → 60s 退避，5 分钟最多 3 次）；清零全部 13 份 `Contacts/*.css` 的 73 处间距/圆角硬编码并移除 `DesignTokens.regression.test.ts` 中 `Contacts/*` 基线；进一步消除 `agent-space ↔ agents` 与 `result-designer ↔ task-center` 运行期循环依赖。
 - **工程架构与模块质量加固（2026-12-28）**：
   - 将 `src/main/index.ts` 中静态导入的 30+ 冒烟模块收敛为按需懒加载入口 `src/main/smoke/runner.ts`，主进程入口产物 `out/main/index.js` 从 `2,570 KB` 降至 `1,798 KB` 且不再包含冒烟测试代码；修复 `src/main/agents/index.ts` 联系人不存在提示的编码乱码。
   - 新增纯 Node.js 安全归档校验与解压模块 `src/main/skills/archive.ts`，`SkillHub` 安装包解压与归档安全测试不再强依赖宿主机 Python（有可用 Python 3.10+ 时仍运行 `SKILLHUB_RUNNER` 集成校验）；清零 `src/main/skills/catalog.ts` 的 `any` 并收紧 `chat-changes.ts` 回执类型校验。

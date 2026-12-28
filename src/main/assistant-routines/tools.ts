@@ -2,11 +2,17 @@ import { DEFAULT_CHARACTER_ID } from '../../shared/characters'
 import { endingRequestFromTool, taskEndingToolSchema } from '../tools/task-ending-source'
 import type { RegisteredTool } from '../tools/registry'
 import type { AssistantRoutineService } from './service'
+import { createCollaborationPlanTool, type CollaborationPlanDeps } from './collaboration-plan'
 
-export function createAssistantTools(service: Pick<AssistantRoutineService, 'list' | 'save' | 'remove'>, owner: (sessionId?: string) => string | undefined, readContacts: () => Promise<unknown>): RegisteredTool[] {
+export function createAssistantTools(
+  service: Pick<AssistantRoutineService, 'list' | 'save' | 'remove'>,
+  owner: (sessionId?: string) => string | undefined,
+  readContacts: () => Promise<unknown>,
+  collaborationDeps?: Omit<CollaborationPlanDeps, 'owner'>
+): RegisteredTool[] {
   const base = { source: 'builtin' as const, risk: 'read' as const, requiresConfirmation: false }
   const check = (sessionId?: string) => { if (owner(sessionId) !== DEFAULT_CHARACTER_ID) throw new Error('请在 ChouYu 的聊天中管理助手安排。') }
-  return [
+  const tools: RegisteredTool[] = [
     { ...base, name: 'inspect_contacts', displayName: '检查各联系人状态', description: 'ChouYu 读取各联系人的真实任务、执行进展和待答复问题。只读；失败不等于没有任务，不把已结束当作成果已验证。用户询问需要处理什么时，读取 pendingInteractions 并原样使用 cardLink 生成 Markdown 链接，客户端会展示同一张可操作卡片。不得自编 ID 或替用户提交。',
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },
       async execute(_args, context) { check(context.sessionId); return { content: JSON.stringify(await readContacts()), summary: '已检查联系人状态' } } },
@@ -26,4 +32,8 @@ export function createAssistantTools(service: Pick<AssistantRoutineService, 'lis
       }, required: ['title', 'instruction', 'time', 'cadence', 'kind', 'enabled'], additionalProperties: false },
       execute(args, context) { check(context.sessionId); const items = service.save({ ...args, endingRequest: endingRequestFromTool(args.ending, context), times: typeof args.time === 'string' ? args.time.split(',').map(t => t.trim()) : undefined, monthDay: args.monthDay === 'last' ? 'last' : args.monthDay === undefined ? undefined : Number(args.monthDay) }, args.id as string | undefined, args.revision as number | undefined); return { content: JSON.stringify({ saved: true, routines: items }), summary: '助手安排已保存' } } }
   ]
+  if (collaborationDeps) {
+    tools.push(createCollaborationPlanTool({ owner, ...collaborationDeps }))
+  }
+  return tools
 }

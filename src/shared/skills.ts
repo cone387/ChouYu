@@ -50,6 +50,28 @@ export interface SkillCompatibility {
   unsupportedFiles: string[]
   assets: string[]
 }
+
+export interface SkillRuntimeTierInfo {
+  tier: 'zero-dep' | 'script'
+  badge: string
+  hint: string
+}
+
+export function skillRuntimeTier(skill: Pick<InstalledSkill, 'compatibility'>): SkillRuntimeTierInfo {
+  const scriptCount = skill.compatibility?.scripts.length ?? 0
+  if (scriptCount > 0) {
+    return {
+      tier: 'script',
+      badge: '含脚本 · 需 Docker 沙箱',
+      hint: `包含 ${scriptCount} 个可执行脚本，执行脚本需在「能力与运行」中授权并准备 Docker 沙箱（纯说明部分仍可直接阅读）。`
+    }
+  }
+  return {
+    tier: 'zero-dep',
+    badge: '零依赖 · 即装即用',
+    hint: '纯说明与参考文档，不依赖 Docker 或额外运行环境，启用即可生效。'
+  }
+}
 export type SkillAction = 'enable' | 'disable' | 'remove' | 'enable_scripts' | 'disable_scripts'
 export interface SkillAPI {
   workFiles(characterId: string): Promise<{ skillId: string; name: string; bytes: number; hash: string }[]>

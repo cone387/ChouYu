@@ -17,6 +17,7 @@ import { readContactConfiguration, submitContactInteraction, pendingContactInter
 import { type ContactActionInteraction } from '../../shared/contact-actions'
 import { streamSystemModel as streamNativeChat } from '../harness/model-service'
 import { prepareRegisteredToolAsync, getRegisteredTool, getToolDefinitions } from '../tools/registry'
+import { mcpService } from '../mcp'
 import { type ToolExecutionEvent } from '../../shared/tools'
 import { getConfig, getCharacter, getSession, setState } from '../database'
 import type { ChatExecution } from './service'
@@ -99,16 +100,36 @@ export async function executeChat({ sender, request, requestKey, controller }: C
         chatState.contactContext = { characterId: owner, requestId: request.requestId, memories: selected.memories, truncated: selected.truncated, status: 'completed' }
       } catch { privateContext = '\n独立工作记录暂时无法读取，请勿声称知道未提供的工作经历。' }
     }
+    let contactMcpTools: import('../tools/registry').RegisteredTool[] = []
+    if (config.aiToolsEnabled && owner) {
+      try {
+        const overview = await contactAgentsCall(owner, 'get') as import('../../shared/agents').AgentOverview
+        const serverIds = overview?.settings?.mcpServerIds ?? []
+        if (serverIds.length) contactMcpTools = await mcpService.getToolsForServers(serverIds)
+      } catch { /* ignore unavailable MCP or uninitialized contact profile */ }
+    }
+    const contactMcpByName = new Map(contactMcpTools.map(tool => [tool.name, tool]))
     const buildChatTools = (confirmation: HarnessConfirmation, signal = controller.signal) => {
       const skillTools = buildSkillTools(signal)
       return config.aiToolsEnabled ? createChatTools({
         request, owner, signal, cancel: () => controller.abort(), state: chatState,
         confirmation,
-        definitions: getToolDefinitions().filter((tool) => isToolEnabled(tool.name)
-          && (!SKILL_TOOLS.some(skill => skill.name === tool.name) || skillTools.definitions.some(skill => skill.name === tool.name))
-          && (owner === DEFAULT_CHARACTER_ID || !['inspect_contacts', 'list_assistant_routines', 'save_assistant_routine'].includes(tool.name))),
-        getDefinition: getRegisteredTool, getConfig, isToolEnabled, assertContext,
-        prepare: async (call, args) => SKILL_TOOLS.some(tool => tool.name === call.name) ? { execute: () => skillTools.executeResult(call) } : prepareRegisteredToolAsync(call.name, args, mainWindow, request.sessionId, undefined, `chat:${request.requestId}:${call.id}`, taskSource, taskRequest),
+        definitions: [
+          ...getToolDefinitions().filter((tool) => isToolEnabled(tool.name)
+            && (!SKILL_TOOLS.some(skill => skill.name === tool.name) || skillTools.definitions.some(skill => skill.name === tool.name))
+            && (owner === DEFAULT_CHARACTER_ID || !['inspect_contacts', 'list_assistant_routines', 'save_assistant_routine', 'plan_contact_collaboration'].includes(tool.name))),
+          ...contactMcpTools
+        ],
+        getDefinition: name => contactMcpByName.get(name) ?? getRegisteredTool(name),
+        getConfig,
+        isToolEnabled: name => contactMcpByName.has(name) || isToolEnabled(name),
+        assertContext,
+        prepare: async (call, args) => {
+          if (SKILL_TOOLS.some(tool => tool.name === call.name)) return { execute: () => skillTools.executeResult(call) }
+          const mcpTool = contactMcpByName.get(call.name)
+          if (mcpTool) return { execute: () => mcpTool.execute(args, { mainWindow, sessionId: request.sessionId }) }
+          return prepareRegisteredToolAsync(call.name, args, mainWindow, request.sessionId, undefined, `chat:${request.requestId}:${call.id}`, taskSource, taskRequest)
+        },
         contactPolicy: async () => owner ? (await contactAgentsCall(owner, 'get') as import('../../shared/agents').AgentOverview).settings.toolPermissionMode : undefined,
         offerAction: (key, action) => contactAgentsCall(owner!, 'offerAction', [key, validateContactActionRequest({ ...(action as object), ...(taskRequest ? { taskRequest } : {}) })]),
         approve: (call, preview) => approvals.request(sender, request.requestId, call, signal, preview),

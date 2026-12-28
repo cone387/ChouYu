@@ -13,6 +13,7 @@ import { type DeliveryUpdate } from '../../../shared/agent-delivery';
 import type { ContactStoreOperations } from './operations';
 import { contactSnapshot } from '../../result-designer/sources'
 import { DESIGN_ENVIRONMENT_VERSION } from '../../../shared/result-design'
+import { deriveTaskWorkingBrief } from '../../../shared/task-working-brief'
 interface Ports {
   designs: import('../../result-designer/store').ResultDesignStore
   requests: Pick<import('./requests').ContactTaskRequests, 'complete'>
@@ -90,7 +91,18 @@ export class ContactCompletion {
         const before = this.ports.topics.get(run.character_id, run.topic_id)
         const previous = this.db.prepare('SELECT reports.value FROM reports JOIN runs ON runs.id=reports.run_id WHERE runs.topic_id=? AND runs.character_id=? AND runs.id<>? ORDER BY reports.rowid DESC LIMIT 1').get(run.topic_id, run.character_id, runId) as { value: string } | undefined
         {
-          this.ports.topics.advance(run.character_id, run.topic_id, run.topic_revision!, progress, runId)
+          const revisionRows = this.db.prepare("SELECT reason FROM contact_delivery_feedback WHERE character_id=? AND topic_id=? AND action='revise' ORDER BY at DESC, id DESC LIMIT 4").all(run.character_id, run.topic_id) as { reason: string }[]
+          const workingBrief = deriveTaskWorkingBrief({
+            previous: before.workingBrief,
+            topic: before,
+            progress,
+            report,
+            delivery: committed,
+            feedback: typeof deliveryInput.feedback === 'string' ? deliveryInput.feedback : undefined,
+            revisionFeedback: revisionRows.map(row => row.reason),
+            runId
+          })
+          this.ports.topics.advance(run.character_id, run.topic_id, run.topic_revision!, progress, runId, workingBrief)
           const section = committed?.runId === runId ? committed.sections.find(s => s.runId === runId) : delivery?.section
           const deliveryChanged = Boolean(section && !previousDelivery?.sections.some(old => old.title === section.title && old.body === section.body))
           if (!delivery || section) this.ports.notices.progress(before, this.ports.topics.get(run.character_id, run.topic_id), report, previous ? JSON.parse(previous.value) : undefined, this.ports.research(runId)?.plan.action === 'write', deliveryChanged, section, committed?.runId === runId ? committed.version : undefined)

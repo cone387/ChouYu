@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { ToolCatalogItem } from '../../../../shared/tools'
 import { getToolRiskLabel } from '../../../../shared/tools'
+import McpServersSection from './McpServersSection'
 import './ToolsSettingsTab.css'
 
 interface ToolsSettingsTabProps {
@@ -135,6 +136,7 @@ export default function ToolsSettingsTab({ active = true, globalEnabled, onGloba
 
       {!loading && tools.length === 0 && <div className="tool-settings-empty">当前没有可用工具。</div>}
       {error && <div className="tool-settings-error" role="alert">{error}</div>}
+      <McpServersSection active={active} />
     </div>
   )
 }

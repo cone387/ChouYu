@@ -229,3 +229,88 @@
   .tool-permission-card { align-items: stretch; flex-direction: column; }
   .tool-permission-card select { width: 100%; }
 }
+
+.mcp-settings-section {
+  margin-top: var(--space-6);
+}
+
+.mcp-section-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.mcp-section-hint {
+  margin: var(--space-2) 0 0;
+  color: var(--text-secondary);
+}
+
+.mcp-empty-card {
+  padding: var(--space-5) var(--space-6);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-card);
+  color: var(--text-secondary);
+  background: var(--bg-secondary);
+}
+
+.mcp-card-error {
+  color: var(--error);
+}
+
+.mcp-server-dialog {
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: var(--space-7);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+.mcp-server-dialog::backdrop {
+  background: var(--dialog-backdrop);
+}
+
+.mcp-dialog-form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.mcp-dialog-form h3 {
+  margin: 0;
+  font-size: var(--font-base);
+}
+
+.mcp-field {
+  display: grid;
+  gap: var(--space-2);
+  font-size: var(--font-sm);
+}
+
+.mcp-field input,
+.mcp-field select,
+.mcp-field textarea {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-md);
+  background: var(--input-bg);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.mcp-checkbox {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--font-sm);
+  color: var(--text-secondary);
+}
+
+.mcp-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}

@@ -171,6 +171,50 @@ export function toggleJournalPause(): void {
 
 export function getJournalStatus() { return service?.status() }
 
+export interface JournalBriefingSnapshot {
+  available: boolean
+  reason?: string
+  windowHours?: number
+  activityCount?: number
+  activeMinutes?: number
+  topApps?: Array<{ app: string; minutes: number }>
+  recentSummaryPoints?: string[]
+}
+
+/** Strictly read-only 24h journal overview for ChouYu briefings; never mutates or creates tasks. */
+export async function readJournalBriefingSnapshot(now = Date.now()): Promise<JournalBriefingSnapshot> {
+  if (!service) return { available: false, reason: '工作日志服务未初始化。' }
+  const currentStatus = service.status()
+  if (!currentStatus.config.enabled) return { available: false, reason: '工作日志记录未开启。' }
+  if (currentStatus.error) return { available: false, reason: '工作日志暂时不可用。' }
+  const from = now - 24 * 60 * 60 * 1000
+  try {
+    const timed = <T>(p: Promise<T>): Promise<T> => Promise.race([
+      p,
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('工作日志读取超时')), 2500))
+    ])
+    await timed(service.ready)
+    const day = await timed(service.overview({ from, to: now }))
+    const summary = await timed(service.summary({ from, to: now })).catch(() => null)
+    const topApps = (day.apps ?? [])
+      .slice(0, 3)
+      .map(item => ({ app: item.app, minutes: Math.round(item.durationMs / 60000) }))
+    const recentSummaryPoints = (summary?.items ?? [])
+      .slice(0, 3)
+      .map(item => (item.title ? `${item.title}：${item.text}` : item.text).slice(0, 120))
+    return {
+      available: true,
+      windowHours: 24,
+      activityCount: day.activityCount,
+      activeMinutes: Math.round(day.durationMs / 60000),
+      topApps,
+      recentSummaryPoints
+    }
+  } catch (error) {
+    return { available: false, reason: error instanceof Error ? error.message : '工作日志暂时无法读取。' }
+  }
+}
+
 export async function closeJournal(): Promise<void> { shuttingDown = true; await configuring; shortcut?.enable(false); await sync?.close(); await service?.close() }
 
 export function notifyJournalConfig(config: AppConfig): void {

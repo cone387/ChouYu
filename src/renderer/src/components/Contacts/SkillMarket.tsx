@@ -39,6 +39,7 @@ export default function SkillMarket({ installed, busy, refreshKey, onSelect }: {
       <div className="skill-sort" aria-label="技能排序">{sorts.map(sort => <button key={sort.value} type="button" data-skill-sort={sort.value} aria-pressed={query.sortBy === sort.value} onClick={() => filter({ sortBy: sort.value })}>{sort.label}</button>)}</div>
       <div className="skill-layout" aria-label="展示方式">{(['list', 'grid'] as const).map(value => <button type="button" key={value} data-skill-layout={value} aria-pressed={layout === value} onClick={() => setLayout(value)}>{value === 'list' ? '列表' : '卡片'}</button>)}</div>
     </div>
+    <p className="agent-caption" data-skill-tier-note>纯说明与参考类技能均为「零依赖 · 即装即用」（无需 Docker）；含可执行脚本的技能将在安装后标示「含脚本 · 需 Docker 沙箱」。</p>
     <div className="skill-catalog-filters">
       <form className="skill-catalog-search" onSubmit={event => { event.preventDefault(); filter({ keyword: draft.trim() }) }}>
         <label className="skill-visually-hidden" htmlFor={searchId}>搜索技能</label>

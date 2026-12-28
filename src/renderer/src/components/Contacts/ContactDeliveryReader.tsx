@@ -238,12 +238,17 @@ export default function ContactDeliveryReader({ characterId, topic, busy = false
     {!!artifact?.fileIds?.length && <ContactFiles active={active} owner={characterId} topicId={topic.id} fileIds={artifact.fileIds} />}
     {revisionDialog && <ContactRevisionDialog characterId={characterId} topic={topic} citation={revisionDialog.citation} scope={revisionDialog.scope} onClose={() => setRevisionDialog(null)} onSaved={() => setNotice('修改意见已保存，将沿用任务额度修订一轮。')} />}
     {artifact && handoff && <ContactHandoffDialog source={{ characterId, topicId: topic.id, version: artifact.version, ...(readingId ? { sectionId: readingId } : {}) }} title={topic.title} onClose={() => setHandoff(false)} onSaved={() => setNotice('评审任务已保存，接收者会按原权限和额度执行。')} />}
-    {artifact && <ContactHandoffs active={active} owner={characterId} topicId={topic.id} getCitation={async () => {
-      const reading = resultReadingSelection(readerRoot.current, readingId)
-      if(designVisible&&!reading){setPlain(true);throw new Error('已打开原文，请重新选择要引用的正文。')}
-      const section = artifact.sections.find(s => s.id === (reading?.sectionId ?? readingId)), ref = { characterId, topicId: topic.id, version: artifact.version }
-      return window.electronAPI.agents.validateCitation(characterId, section ? selectedCitation(ref, section, reading?.body ?? bodyRef.current?.querySelector('.contact-markdown') ?? null) : { ref })
-    }} />}
+    {artifact && <ContactHandoffs active={active} owner={characterId} topicId={topic.id}
+      getWholeCitation={async () => {
+        const ref = { characterId, topicId: topic.id, version: artifact.version, ...(readingId ? { sectionId: readingId } : {}) }
+        return window.electronAPI.agents.validateCitation(characterId, { ref })
+      }}
+      getCitation={async () => {
+        const reading = resultReadingSelection(readerRoot.current, readingId)
+        if(designVisible&&!reading){setPlain(true);throw new Error('已打开原文，请重新选择要引用的正文。')}
+        const section = artifact.sections.find(s => s.id === (reading?.sectionId ?? readingId)), ref = { characterId, topicId: topic.id, version: artifact.version }
+        return window.electronAPI.agents.validateCitation(characterId, section ? selectedCitation(ref, section, reading?.body ?? bodyRef.current?.querySelector('.contact-markdown') ?? null) : { ref })
+      }} />}
     {notice && <p role="status">{notice}</p>}
     </div>
     {view === 'stages' && notice && <p role="status">{notice}</p>}

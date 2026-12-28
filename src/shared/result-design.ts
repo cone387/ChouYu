@@ -9,7 +9,8 @@ export type ResultSourceRef = ResultTaskRef & { sourceId: string; contentHash: s
 export type ResultSection = { id: string; title: string; body: string; sources: { title: string; url: string }[] }
 export type ResultSourceSnapshot = { ref: ResultSourceRef; title: string; sections: ResultSection[]; fileIds: string[] }
 export type ResultDesignCode = { title: string; html: string; css: string; script: string; a2ui?: ResultReadingLayout }
-export type DesignState = 'queued' | 'running' | 'validating' | 'ready' | 'blocked' | 'failed' | 'superseded' | 'cancelled'
+export type DesignTriggerMode = 'always' | 'tiered' | 'manual'
+export type DesignState = 'queued' | 'running' | 'validating' | 'ready' | 'standby' | 'blocked' | 'failed' | 'superseded' | 'cancelled'
 export type DesignReceipt = { requestId: string; task: ResultTaskRef; requestRevision: number; state: DesignState }
 export type DesignObservation = { width: number; height: number; theme: 'light'|'dark'; screenshotId: string; contentComplete: boolean; interactionsPassed: boolean; errors: string[]; readingSamples?: {screenshotId:string; y:number; maxY:number}[] }
 export type DesignEvidence = {
@@ -82,3 +83,25 @@ export function validateEvidence(record: ResultDesignRecord, evidence: DesignEvi
       && o.contentComplete && o.interactionsPassed && Array.isArray(o.errors) && !o.errors.length)))) throw new Error('展示检查证据不完整或不匹配。')
 }
 export interface ResultDesignNotice { id:string; task:ResultTaskRef; source:ResultSourceRef; title:string; createdAt:number }
+
+export const TIERED_DESIGN_MIN_SECTIONS = 3
+export const TIERED_DESIGN_MIN_CHARS = 1800
+
+/** Decides whether an automatic (non-explicit) source update should invoke LLM visual design. */
+export function shouldAutoTriggerResultDesign(snapshot: Pick<ResultSourceSnapshot, 'sections' | 'fileIds'>, mode: DesignTriggerMode = 'always'): boolean {
+  if (mode === 'always') return true
+  if (mode === 'manual') return false
+  if (snapshot.sections.length >= TIERED_DESIGN_MIN_SECTIONS) return true
+  if (snapshot.fileIds.length > 0) return true
+  let totalChars = 0
+  let headingCount = 0
+  for (const section of snapshot.sections) {
+    totalChars += section.body.length
+    if (totalChars >= TIERED_DESIGN_MIN_CHARS) return true
+    if (/^\s*\|.+\|\s*\r?\n\s*\|(?:\s*:?-+:?\s*\|)+/m.test(section.body)) return true
+    const headings = section.body.match(/^#{1,4}\s+\S/gm)
+    if (headings) headingCount += headings.length
+    if (headingCount >= 4) return true
+  }
+  return false
+}

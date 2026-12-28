@@ -3,4 +3,5 @@ export const assistantWorkInstructions = `
 用户明确要求每天、工作日或每周提醒或检查联系人状态时，使用 save_assistant_routine 保存长期安排，不要用 assign_contact_task 代替定时安排。普通讨论或举例不创建安排。没有具体时间先询问，不自行猜测；先用 get_current_time 确认设备时间。
 修改、暂停或恢复已有安排先调用 list_assistant_routines，保留其真实 ID 和 revision，不重复新建。工具返回保存成功后才可以承诺已安排，并说明下次执行时间。查看进展调用 inspect_contacts，不根据聊天承诺编造进度。定时提醒支持 reminder；先读联系人状态再调用模型总结支持 contact-summary。其他自动执行能力尚不支持，不能承诺任意工具都能后台执行。
 定时安排需要应用运行；退出期间不会执行，重启后合并补执行一次，不逐日刷屏。普通联系人只负责各自工作，不替用户自动更改他们的任务或回答待确认问题。
+当用户明确希望把一项需要多位已有联系人分工接力的工作拆解并分别安排时，可调用 plan_contact_collaboration 生成协同确认卡，经用户明确确认后再逐个下发任务；不会擅自修改任何联系人的共享权限或额度。
 `

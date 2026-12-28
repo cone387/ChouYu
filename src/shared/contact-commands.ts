@@ -13,7 +13,7 @@ type Command<A extends unknown[], R> = { args: A; result: R }
 type FromAPI<T> = { [K in keyof T]: T[K] extends (owner: string, ...args: infer A) => Promise<infer R> ? Command<A, R> : never }
 type PublicCommands = Omit<FromAPI<AgentAPI>,
   'onChanged' | 'runtimeStatus' | 'retryRuntime' | 'restoreRuntime' | 'onRuntimeChanged' | 'dashboard' | 'profile' | 'searchCredential' | 'exportDelivery' | 'exportContactFile' |
-  'prepareHandoff' | 'importMaterial' | 'cancelMaterialImport' | 'assignTopic' | 'save' | 'editTopic' | 'setOutputPreference' | 'pendingInteractions'>
+  'prepareHandoff' | 'importMaterial' | 'cancelMaterialImport' | 'materialDirectories' | 'authorizeMaterialDirectory' | 'revokeMaterialDirectory' | 'listMaterialDirectoryFiles' | 'readMaterialDirectoryFile' | 'assignTopic' | 'save' | 'editTopic' | 'setOutputPreference' | 'pendingInteractions'>
 
 export type DeliveryInspection = {
   version: number | null; savedSectionCount: number; directory: { id: string; title: string; characters: number }[]
@@ -119,4 +119,15 @@ export function validateContactCommand(method: unknown, owner: unknown, args: un
   const [min, max] = arities[method]
   if (!Array.isArray(args) || args.length < min || args.length > max) throw new Error('联系人操作参数无效。')
   if (revisions[method]?.some(index => !Number.isSafeInteger(args[index]))) throw new Error('版本参数无效，请重新读取。')
+}
+
+export type UnknownContactDispatch = (method: ContactCommandName, owner: string, args: unknown[]) => Promise<unknown>
+/** Compile-check each worker branch against the same public response contract. */
+export function contactCommandResult<M extends ContactCommandName>(_method: M, value: NoInfer<ContactResult<M>>): ContactResult<M> { return value }
+/** Tool/IPC arguments are untrusted; result types still belong to the selected command. */
+export function contactCommandDispatcher(dispatch: UnknownContactDispatch) {
+  return async <M extends ContactCommandName>(method: M, owner: string, args: unknown[] = []): Promise<ContactResult<M>> => {
+    validateContactCommand(method, owner, args)
+    return await dispatch(method, owner, args) as ContactResult<M>
+  }
 }

@@ -24,9 +24,12 @@
   --space-6-5: 18px;
   --space-7: 20px;
   --space-8: 24px;
+  --space-9: 32px;
+  --space-10: 40px;
 
   /* Corner radii */
   --radius-none: 0;
+  --radius-xs: 2px;
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 8px;

@@ -210,6 +210,7 @@ export interface ElectronAPI {
     isAuthenticated: (pluginId: string) => Promise<boolean>
     getPlugins: () => Promise<PluginInfo[]>
   }
+  mcp: import('../../../shared/mcp').McpAPI
   update: AppUpdateAPI
 }
 

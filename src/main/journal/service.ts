@@ -40,7 +40,11 @@ export class JournalService {
   syncDay(day: number, includeCaptures: boolean) {
     return this.request<{ activities: import('../../shared/journal').JournalActivity[]; captures: JournalCapture[] }>('syncDay', { day, includeCaptures })
   }
-  private worker: Worker
+  private worker!: Worker
+  private workerOptions: { recordingDisabled?: boolean }
+  private recoveryTimer?: ReturnType<typeof setTimeout>
+  private recoveryTimestamps: number[] = []
+  private recovering = false
   private sequence = 0
   private continuationBusy = false
   private savedRevision = 0
@@ -80,27 +84,101 @@ export class JournalService {
   private resume = () => { this.suspended = false; this.restart() }
 
   constructor(options: { recordingDisabled?: boolean } = {}) {
-    this.worker = new Worker(join(__dirname, 'journal-worker.js'), { workerData: { directory: join(app.getPath('userData'), 'journal'), recordingDisabled: options.recordingDisabled } })
-    this.worker.on('message', ({ id, result, error }) => {
-      const pending = this.requests.get(id)
-      if (!pending) return
-      clearTimeout(pending.timer); this.requests.delete(id)
-      if (error) pending.reject(new Error(error)); else pending.resolve(result)
-    })
-    this.worker.on('error', () => this.failStorage('工作日志数据库无法启动，请检查数据目录后重启应用。'))
-    this.worker.on('exit', () => { if (!this.closed) this.failStorage('工作日志存储进程已退出，请重启应用。') })
-    this.ready = this.request<JournalConfig>('config').then(async config => { await this.request('analysisRecover'); this.config = config; this.restart() }).catch(error => { this.failStorage(String(error.message || error)) })
+    this.workerOptions = options
+    this.ready = this.bootWorker()
     powerMonitor.on('lock-screen', this.lock)
     powerMonitor.on('unlock-screen', this.unlock)
     powerMonitor.on('suspend', this.suspend)
     powerMonitor.on('resume', this.resume)
   }
 
+  private spawnWorker(): Worker {
+    const worker = new Worker(join(__dirname, 'journal-worker.js'), {
+      workerData: { directory: join(app.getPath('userData'), 'journal'), recordingDisabled: this.workerOptions.recordingDisabled }
+    })
+    worker.on('message', ({ id, result, error }) => {
+      if (worker !== this.worker) return
+      const pending = this.requests.get(id)
+      if (!pending) return
+      clearTimeout(pending.timer); this.requests.delete(id)
+      if (error) pending.reject(new Error(error)); else pending.resolve(result)
+    })
+    worker.on('error', () => {
+      if (worker !== this.worker) return
+      this.failStorage('工作日志数据库无法启动，请检查数据目录后重启应用。')
+    })
+    worker.on('exit', () => {
+      if (worker !== this.worker || this.closed) return
+      this.handleRecoverableWorkerFault('工作日志存储进程异常退出')
+    })
+    this.worker = worker
+    return worker
+  }
+
+  private async bootWorker(): Promise<void> {
+    this.spawnWorker()
+    try {
+      const config = await this.request<JournalConfig>('config')
+      await this.request('analysisRecover')
+      this.config = config
+      this.storageError = ''
+      this.error = ''
+      this.restart()
+    } catch (error) {
+      this.failStorage(String(error instanceof Error ? error.message : error))
+    }
+  }
+
+  private handleRecoverableWorkerFault(reason: string): void {
+    const now = Date.now()
+    const windowMs = 5 * 60 * 1000
+    this.recoveryTimestamps = this.recoveryTimestamps.filter(ts => now - ts < windowMs)
+    if (this.recoveryTimestamps.length >= 3) {
+      this.failStorage(`${reason}，连续自动恢复 3 次仍失败，已停止记录。请检查数据目录后重启应用。`)
+      return
+    }
+    const attempt = this.recoveryTimestamps.length + 1
+    this.recoveryTimestamps.push(now)
+    const delayMs = 15_000 * 2 ** (attempt - 1)
+    this.failStorage(`${reason}，将在 ${Math.round(delayMs / 1000)} 秒后自动恢复（第 ${attempt}/3 次）。`)
+    clearTimeout(this.recoveryTimer)
+    this.recoveryTimer = setTimeout(() => { void this.recoverStorage().catch(() => {}) }, delayMs)
+  }
+
+  async recoverStorage(): Promise<JournalStatus> {
+    if (this.closed) throw new Error('工作日志正在关闭。')
+    if (this.recovering) return this.status()
+    this.recovering = true
+    clearTimeout(this.recoveryTimer)
+    this.recoveryTimer = undefined
+    const previous = this.worker
+    try {
+      this.storageError = ''
+      this.spawnWorker()
+      void previous?.terminate().catch(() => {})
+      const config = await this.request<JournalConfig>('config')
+      await this.request('analysisRecover')
+      this.config = config
+      this.error = ''
+      this.restart()
+      return this.status()
+    } catch (error) {
+      this.failStorage(`工作日志自动恢复失败：${error instanceof Error ? error.message : String(error)}`)
+      throw error
+    } finally {
+      this.recovering = false
+    }
+  }
+
   private request<T = void>(method: string, payload?: unknown): Promise<T> {
     if (this.storageError) return Promise.reject(new Error(this.storageError))
     return new Promise((resolve, reject) => {
       const id = ++this.sequence
-      this.requests.set(id, { resolve, reject, timer: setTimeout(() => this.failStorage('工作日志存储超时，已停止记录。请重启应用。'), 10_000) })
+      this.requests.set(id, {
+        resolve,
+        reject,
+        timer: setTimeout(() => this.handleRecoverableWorkerFault('工作日志存储响应超时'), 10_000)
+      })
       this.worker.postMessage({ id, method, payload })
     })
   }
@@ -453,11 +531,11 @@ export class JournalService {
 
   async close(): Promise<void> {
     if (this.closed) return
-    this.closed = true; this.stopSampling(); this.questionContexts.clear()
+    this.closed = true; clearTimeout(this.recoveryTimer); this.recoveryTimer = undefined; this.stopSampling(); this.questionContexts.clear()
     powerMonitor.removeListener('lock-screen', this.lock)
     powerMonitor.removeListener('unlock-screen', this.unlock)
     powerMonitor.removeListener('suspend', this.suspend)
     powerMonitor.removeListener('resume', this.resume)
-    try { await this.changes; await this.request('close') } finally { await this.worker.terminate() }
+    try { await this.changes; await this.request('close') } catch { /* ignore if worker is already stopped */ } finally { await this.worker.terminate() }
   }
 }

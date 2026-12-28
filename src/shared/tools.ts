@@ -1,7 +1,7 @@
 export type ToolRisk = 'safe' | 'read' | 'write'
 export type ToolPermissionMode = 'confirm' | 'auto' | 'full'
 export type ContactToolPermissionMode = 'inherit' | ToolPermissionMode
-export type ToolSource = 'builtin' | 'plugin'
+export type ToolSource = 'builtin' | 'plugin' | 'mcp'
 export type ToolExecutionStatus = 'requested' | 'running' | 'completed' | 'denied' | 'expired' | 'cancelled' | 'error'
 
 export interface ToolTaskReference { id: string; title: string; detail?: string }

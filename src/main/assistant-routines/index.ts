@@ -22,6 +22,9 @@ import type { ContactOutputPreferenceRecord } from '../../shared/contact-output'
 import { taskCenter } from '../task-center/service'
 import { createAssistantDomain, type AssistantTaskCommands } from '../task-center/assistant-domain'
 import { routineSourceEvent, RESULT_SOURCE_OUTBOX } from '../result-designer/source-events'
+import { readJournalBriefingSnapshot } from '../journal'
+import { readTasksBriefingSnapshot } from '../tasks'
+import { collectThreeSourceContext } from './three-source-context'
 
 async function assistantOutputPreferences() {
   const records = await contactAgentsCall(DEFAULT_CHARACTER_ID, 'outputPreferences') as ContactOutputPreferenceRecord[]
@@ -166,9 +169,14 @@ export function initializeAssistantRoutines() {
       assertTaskEnding(item.ending)
       const evidence = await readContactsForAssistant(signal, () => assertTaskEnding(item.ending))
       if (signal.aborted) throw new Error('已取消。')
+      const extraContext = await collectThreeSourceContext({
+        readTodos: readTasksBriefingSnapshot,
+        readJournal: readJournalBriefingSnapshot
+      })
+      const combinedEvidence = { ...evidence, ...extraContext }
       let output = ''
       let calls = 0
-      await streamNativeChat([{ role: 'user', content: JSON.stringify(routineSummaryInput(item.instruction, item.nextAt, item.lastAt, evidence)) }],
+      await streamNativeChat([{ role: 'user', content: JSON.stringify(routineSummaryInput(item.instruction, item.nextAt, item.lastAt, combinedEvidence)) }],
         routineSummaryInstruction(config.soulMd, contactSkillInstruction(DEFAULT_CHARACTER_ID), await assistantOutputPreferences()),
         config, chunk => { output += chunk; if (output.length > 12000) throw new Error('总结过长。') }, signal, {
           definitions: [{ name: 'read_contact_delivery', displayName: '核实联系人正式成果', source: 'builtin', risk: 'read', requiresConfirmation: false,
@@ -245,7 +253,16 @@ export function initializeAssistantRoutines() {
     return contactAgentsCall(owner, 'stageHandoff', [request, result.work])
   }))
   ipcMain.handle('contact-task:drafts', () => drafts.list())
-  for (const tool of createAssistantTools(service, id => id ? getSession(id)?.characterId : undefined, readContactsForAssistant)) if (!getRegisteredTool(tool.name)) registerTool(tool)
+  for (const tool of createAssistantTools(
+    service,
+    id => id ? getSession(id)?.characterId : undefined,
+    readContactsForAssistant,
+    {
+      listContacts: () => listCharacters().map(c => ({ id: c.id, name: c.name })),
+      inspectContact: id => inspectContactWork(id),
+      assignTask: (characterId, description) => contactAgentsCall(characterId, 'assignTopic', [description]) as Promise<import('../../shared/agents').AgentOverview>
+    }
+  )) if (!getRegisteredTool(tool.name)) registerTool(tool)
   const tick = () => {
     void service?.tick().catch(() => { /* Unreadable state is never replaced. */ })
     void companion.retryPending().catch(() => { /* Durable outbox retries after disk/worker recovery. */ })

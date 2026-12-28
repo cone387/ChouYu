@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import type { ContactSkill, SkillAction, SkillHubStatus, SkillListing, SkillSearchResult } from '../../../../shared/skills'
+import { skillRuntimeTier, type ContactSkill, type SkillAction, type SkillHubStatus, type SkillListing, type SkillSearchResult } from '../../../../shared/skills'
 import './ContactSkills.css'
 import SkillMarket from './SkillMarket'
 import SkillRuntimeDialog from './SkillRuntimeDialog'
@@ -32,7 +32,8 @@ function SkillDialog({ detail, busy, error, onClose, onSubmit, onCancelOperation
       <h3 id={title}>{detail.mode === 'install' ? '安装技能' : detail.mode === 'uninstall' ? '卸载技能' : '技能详情'} · {detail.item.name}</h3>
       <p className="agent-caption">来源：{'source' in detail.item && detail.item.source === 'clawhub' ? 'ClawHub（经 SkillHub）' : 'SkillHub'} · {detail.item.version || '未提供版本'}</p>
       <p>{detail.item.description || '商店未提供说明。'}</p>
-      {detail.mode === 'install' && <p className="agent-caption">安装后可为当前联系人启用说明。首次安装会自动准备 SkillHub 商店组件；脚本、依赖和外部能力分别检查，在“能力与运行”中配置。</p>}
+      {installed && <p className="agent-caption" data-skill-tier={skillRuntimeTier(installed).tier}><strong>{skillRuntimeTier(installed).badge}</strong> · {skillRuntimeTier(installed).hint}</p>}
+      {detail.mode === 'install' && <p className="agent-caption">安装后可为当前联系人启用说明。首次安装会自动准备 SkillHub 商店组件；纯说明技能零依赖即装即用，含脚本技能可在「能力与运行」中配置 Docker 沙箱。</p>}
       {detail.mode === 'uninstall' && <p>将从本应用的技能库删除文件。此技能当前没有联系人关联。</p>}
       {installed?.unavailableReason && <p className="skill-unavailable">{installed.unavailableReason}</p>}
       {loading && <p role="status">正在读取技能正文…</p>}
@@ -114,8 +115,8 @@ export default function ContactSkills({ characterId, name, initialView = 'market
           <button type="button" className="skill-card-toggle" data-skill-toggle aria-label={`${skill.enabled ? '停用' : '启用'}${skill.name}`} disabled={busy || Boolean(!skill.enabled && skill.unavailableReason)} onClick={() => configure(skill, skill.enabled ? 'disable' : 'enable')}>{skill.enabled ? '停用' : `为${name}启用`}</button>
         </div>
         <p className="skill-card-description" title={skill.description}>{skill.description || '未提供简介，可查看技能正文。'}</p>
-        <div className="skill-card-status"><span data-active={skill.enabled}>{skill.enabled ? '说明已启用' : skill.assigned ? '已停用' : '未配置'}</span><span>{skill.compatibility?.scripts.length ? skill.scriptsEnabled ? '脚本已授权' : `${skill.compatibility.scripts.length} 个脚本 · 未授权` : '无需脚本'}</span></div>
-        <p className="agent-caption">已安装{skill.compatibility?.scripts.length ? ' · 环境与依赖见「能力与运行」' : ' · 说明使用不需要 Docker'}{skill.compatibility?.externalRequirements.length ? ' · 外部条件尚未验证' : ''}</p>
+        <div className="skill-card-status"><span data-active={skill.enabled}>{skill.enabled ? '说明已启用' : skill.assigned ? '已停用' : '未配置'}</span><span data-skill-tier={skillRuntimeTier(skill).tier}>{skillRuntimeTier(skill).badge}</span><span>{skill.compatibility?.scripts.length ? skill.scriptsEnabled ? '脚本已授权' : `${skill.compatibility.scripts.length} 个脚本 · 未授权` : '无需脚本'}</span></div>
+        <p className="agent-caption">{skillRuntimeTier(skill).hint}{skill.compatibility?.externalRequirements.length ? ' · 外部条件尚未验证' : ''}</p>
         {skill.unavailableReason && <p className="skill-unavailable">{skill.unavailableReason}</p>}
         <div className="skill-actions">
           <button type="button" disabled={busy} onClick={() => { setError(''); setDetail({ item: skill, mode: 'view' }) }}>查看正文</button>

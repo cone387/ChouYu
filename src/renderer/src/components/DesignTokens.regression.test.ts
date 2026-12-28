@@ -36,21 +36,8 @@ const allStylesheets = readdirSync(resolve(process.cwd(), STYLES_ROOT), { recurs
  */
 const REMAINING_BASELINES: Record<string, number> = {
   'components/WindowCapturePicker/WindowCapturePicker.css': 18,
-  'components/Contacts/ContactTopics.css': 16,
-  'components/Contacts/ContactSkills.css': 13,
-  'components/Contacts/ContactAgentPanel.css': 11,
-  'components/Contacts/Contacts.css': 9,
-  'components/Contacts/ContactAnalytics.css': 7,
-  'components/Contacts/ContactWorkLog.css': 6,
-  'components/Contacts/ContactDailyOverview.css': 3,
-  'components/Contacts/ContactPortfolio.css': 2,
-  'components/Contacts/ResultA2uiReader.css': 2,
   'components/Tasks/Tasks.css': 2,
   'components/ChatPanel/AgentProgressCard.css': 1,
-  'components/Contacts/ContactHome.css': 1,
-  'components/Contacts/ContactWorkSettings.css': 1,
-  'components/Contacts/ContactsActivityLog.css': 1,
-  'components/Contacts/WorkTimePicker.css': 1,
   'styles/index.css': 1,
   'styles/select.css': 1
 }

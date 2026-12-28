@@ -146,11 +146,14 @@ export class ResultDesignStore {
   block(requestId: string, reason: string): void {
     this.db.prepare("UPDATE result_design_requests SET state='blocked',error=? WHERE id=? AND state='queued'").run(reason.slice(0,2000),requestId)
   }
+  standby(requestId: string): void {
+    this.db.prepare("UPDATE result_design_requests SET state='standby',error='' WHERE id=? AND state='queued' AND explicit=0").run(requestId)
+  }
   notices():import('../../shared/result-design').ResultDesignNotice[]{return (this.db.prepare('SELECT value FROM result_design_notices WHERE sent=0 ORDER BY rowid LIMIT 32').all() as {value:string}[]).map(row=>JSON.parse(row.value))}
   ackNotice(id:string){this.db.prepare('UPDATE result_design_notices SET sent=1 WHERE id=?').run(id)}
   retry(requestId: string): DesignReceipt {
     const row = this.requestRow(requestId)
-    if (['failed','blocked','cancelled'].includes(row.state)) this.db.prepare("UPDATE result_design_requests SET state='queued',error='' WHERE id=?").run(requestId)
+    if (['failed','blocked','cancelled','standby'].includes(row.state)) this.db.prepare("UPDATE result_design_requests SET state='queued',error='' WHERE id=?").run(requestId)
     return this.receipt(this.requestRow(requestId))
   }
   waitForChange(requestId:string,signature:string){this.db.prepare('INSERT OR REPLACE INTO result_design_waits VALUES(?,?)').run(requestId,signature)}

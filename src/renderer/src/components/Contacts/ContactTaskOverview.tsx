@@ -1,10 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import TaskIcon from '../Tasks/TaskIcon'
 import ContactDailyOverview from './ContactDailyOverview'
+import ContactHandoffs from './ContactHandoffs'
 import { AGENT_STATUS, agentUsesPlanner, type AgentOverview, type AgentTopic } from '../../../../shared/agents'
 import { taskState } from '../../../../shared/task-state'
 import { calendarScheduleLabel } from '../../../../shared/calendar-schedule'
 import { taskEndingFacts } from '../../../../shared/task-ending'
+import { sanitizeTaskWorkingBrief } from '../../../../shared/task-working-brief'
 
 const time = (value: number) => new Date(value).toLocaleString('zh-CN', { hour12: false })
 function duration(ms: number) {
@@ -28,6 +30,13 @@ export default function ContactTaskOverview({ topic, data, visible, children, at
   const queued = data.queuedTopicIds?.includes(topic.id)
   const state = taskState(data, topic, now)
   const firstRoundCalls = agentUsesPlanner(data.settings) ? 3 : 2
+  const workingBrief = sanitizeTaskWorkingBrief(topic.workingBrief)
+  const workingBriefFields: [string, ReactNode][] = workingBrief ? [
+    ...(workingBrief.focus ? [['当前焦点', workingBrief.focus] as [string, ReactNode]] : []),
+    ...(workingBrief.verifiedFacts.length ? [['已确认结论', workingBrief.verifiedFacts.join('\n')] as [string, ReactNode]] : []),
+    ...(workingBrief.rejectedDirections.length ? [['已避开方向', workingBrief.rejectedDirections.join('\n')] as [string, ReactNode]] : []),
+    ...(workingBrief.openQuestions.length ? [['待解问题', workingBrief.openQuestions.join('\n')] as [string, ReactNode]] : [])
+  ] : []
   const token = (value: number | undefined, reported: number | undefined) => !metric ? '—' : metric.calls === 0 ? '0' : !reported ? '未记录' : `${value!.toLocaleString()}${reported < metric.calls ? '（部分）' : ''}`
   const elapsed = metric ? duration(metric.elapsedMs + Math.max(0, now - metric.measuredAt) * metric.activeRuns) : '—'
   return <ContactTaskOverviewBody
@@ -52,6 +61,13 @@ export default function ContactTaskOverview({ topic, data, visible, children, at
       ['创建时间', time(topic.createdAt)], ['最近更新', time(topic.updatedAt)], ['最近一轮', latest ? `${time(latest.createdAt)} · ${AGENT_STATUS[latest.status]}` : '尚未执行'], ['任务 ID', topic.id]
     ]}>
     {children}
+    <ContactHandoffs active={visible} owner={topic.characterId} topicId={topic.id} />
+    {workingBriefFields.length > 0 && (
+      <details className="topic-secondary topic-working-brief" data-topic-working-brief>
+        <summary>任务活页摘要 · {workingBrief!.verifiedFacts.length} 条结论{workingBrief!.rejectedDirections.length ? ` · ${workingBrief!.rejectedDirections.length} 条避开方向` : ''}</summary>
+        <ContactTaskFacts fields={workingBriefFields} />
+      </details>
+    )}
     <details className="topic-secondary"><summary>工作时间</summary><ContactDailyOverview characterId={topic.characterId} topicId={topic.id} active={visible} timelineOnly /></details>
   </ContactTaskOverviewBody>
 }

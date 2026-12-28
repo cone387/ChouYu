@@ -1,6 +1,6 @@
 .contacts-activity { display: flex; flex-direction: column; height: 100%; min-height: 0; margin: 0; padding: var(--space-5); background: var(--bg-primary); border: 1px solid var(--border); border-radius: var(--radius-xl); font-size: 12px; }
 .contacts-activity header { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-4) var(--space-5); padding-bottom: 8px; }
-.contacts-activity header strong { display: flex; align-items: center; gap: 7px; margin-right: auto; font-size: 13px; }
+.contacts-activity header strong { display: flex; align-items: center; gap: var(--space-4); margin-right: auto; font-size: 13px; }
 .contacts-activity header i { width: 7px; height: 7px; border-radius: 50%; background: var(--text-muted); }
 .contacts-activity header i[data-live=true] { background: var(--accent); animation: contacts-live-pulse 1s ease-in-out infinite; }
 .contacts-activity header > span, .contacts-activity time, .contacts-activity footer { color: var(--text-secondary); font-variant-numeric: tabular-nums; }

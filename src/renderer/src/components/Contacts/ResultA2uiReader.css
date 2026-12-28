@@ -6,7 +6,7 @@
 .result-a2ui-contents{margin-block:20px;font-size:14px}
 .result-a2ui-contents summary,.result-a2ui-sources summary{cursor:pointer;padding-block:6px;line-height:1.6}
 .result-a2ui-contents nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-2) var(--space-6);padding-top:8px}
-.result-a2ui-contents nav button{text-align:left;white-space:normal;overflow-wrap:anywhere;min-height:36px;padding:7px 10px;background:transparent;border:1px solid transparent;border-radius:var(--radius-md);color:var(--text-primary);font:inherit;cursor:pointer}
+.result-a2ui-contents nav button{text-align:left;white-space:normal;overflow-wrap:anywhere;min-height:36px;padding:var(--space-4) var(--space-4-5);background:transparent;border:1px solid transparent;border-radius:var(--radius-md);color:var(--text-primary);font:inherit;cursor:pointer}
 .result-a2ui-contents nav button:hover{background:var(--bg-secondary);border-color:var(--border)}
 .result-a2ui-contents nav button:focus-visible{outline:1px solid var(--text-secondary);outline-offset:2px}
 .result-a2ui-section{padding-block:20px;outline:none;min-width:0;overflow-wrap:anywhere;scroll-margin-top:16px}
@@ -19,9 +19,9 @@
 .result-a2ui-story>header h2{font-family:'Noto Serif CJK SC','Source Han Serif SC','Songti SC','SimSun',serif;font-size:30px;font-weight:600}
 .result-a2ui-story .result-a2ui-section>.contact-markdown{font-size:17px;line-height:2.05}
 .result-a2ui-story .contact-markdown p{margin-block:1.2em}
-.result-a2ui-report .result-a2ui-emphasis{padding:22px 24px;margin-block:24px;background:var(--bg-secondary);border-left:3px solid var(--accent);border-radius:0 8px 8px 0}
+.result-a2ui-report .result-a2ui-emphasis{padding:var(--space-7) var(--space-8);margin-block:24px;background:var(--bg-secondary);border-left:3px solid var(--accent);border-radius:0 var(--radius-lg) var(--radius-lg) 0}
 .result-a2ui-report .contact-markdown blockquote{background:var(--bg-secondary);padding:var(--space-5) var(--space-6-5);margin-inline:0}
-.result-a2ui-ideas .result-a2ui-sections{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px}
+.result-a2ui-ideas .result-a2ui-sections{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--space-8)}
 .result-a2ui-ideas .result-a2ui-section-slot{border-top:1px solid var(--border)}
 .result-a2ui-ideas .result-a2ui-section-slot:only-child{grid-column:1/-1;border-top:0}
 .result-a2ui-ideas .result-a2ui-section>h3{font-size:21px}
@@ -49,4 +49,4 @@
 .result-a2ui-group-disclosure>summary{cursor:pointer;font-size:15px;font-weight:600;line-height:1.5;color:var(--text-primary)}
 .result-a2ui-disclosure-body{margin-top:var(--space-4);border-top:1px solid var(--border)}
 @container(max-width:600px){.result-a2ui-ideas .result-a2ui-sections,.result-a2ui-columns{grid-template-columns:minmax(0,1fr)}.result-a2ui-columns>.result-a2ui-section-slot+.result-a2ui-section-slot{border-top:1px solid var(--border)}}
-@container(max-width:480px){.result-a2ui-document{padding:18px 8px}.result-a2ui-contents nav{grid-template-columns:minmax(0,1fr)}.result-a2ui-document>header h2{font-size:23px}.result-a2ui-report .result-a2ui-emphasis{padding:16px}.result-a2ui-section{padding-block:22px}}
+@container(max-width:480px){.result-a2ui-document{padding:var(--space-6-5) var(--space-4)}.result-a2ui-contents nav{grid-template-columns:minmax(0,1fr)}.result-a2ui-document>header h2{font-size:23px}.result-a2ui-report .result-a2ui-emphasis{padding:var(--space-6)}.result-a2ui-section{padding-block:22px}}

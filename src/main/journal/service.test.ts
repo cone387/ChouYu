@@ -335,4 +335,34 @@ describe.each(['win32', 'darwin'] as const)('journal recording lifecycle on %s',
     expect(mock.capture).toHaveBeenCalledTimes(3)
     expect(service.status().captureError).toBe('')
   })
+  it('auto-recovers the journal worker with bounded backoff after unexpected exit and stops retrying past budget', async () => {
+    await service.configure({ enabled: true })
+    const initialWorker = mock.worker
+    initialWorker.emit('exit', 1)
+    expect(service.status().state).toBe('error')
+    expect(service.status().error).toContain('自动恢复')
+
+    // First auto-recovery fires after 15s backoff and resumes recording
+    await vi.advanceTimersByTimeAsync(15_000)
+    expect(mock.worker).not.toBe(initialWorker)
+    expect(service.status().state).not.toBe('error')
+    expect(service.status().error).toBe('')
+
+    // Exhaust the remaining 2 retries within 5 minutes -> 4th exit stops retrying permanently
+    mock.worker.emit('exit', 1)
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(service.status().state).not.toBe('error')
+
+    mock.worker.emit('exit', 1)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(service.status().state).not.toBe('error')
+
+    const lastWorker = mock.worker
+    lastWorker.emit('exit', 1)
+    expect(service.status().state).toBe('error')
+    expect(service.status().error).toContain('连续自动恢复 3 次仍失败')
+    await vi.advanceTimersByTimeAsync(120_000)
+    expect(mock.worker).toBe(lastWorker)
+    expect(service.status().state).toBe('error')
+  })
 })

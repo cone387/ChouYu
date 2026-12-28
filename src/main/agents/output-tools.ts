@@ -1,4 +1,4 @@
-import { contactCommandDispatcher, type UnknownContactDispatch } from '../task-center/command-boundary'
+import { contactCommandDispatcher, type UnknownContactDispatch } from '../../shared/contact-commands'
 import { outputKinds, validateOutputPreference, type ContactOutputScope, type ContactOutputPreferenceRecord } from '../../shared/contact-output'
 import { containsSecret } from '../../shared/memory'
 import type { RegisteredTool, ToolExecutionContext } from '../tools/registry'

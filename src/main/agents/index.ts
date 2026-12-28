@@ -34,6 +34,7 @@ import { notifyJournalConfig } from '../journal'
 import { reminderSourcesChanged } from '../reminders/source-versions'
 import { createMemoryTools } from './memory-tools'
 import { createMaterialTools } from './material-tools'
+import { ContactMaterialDirectories, createMaterialDirectoryTools } from './material-directories'
 import { loadMaterialImport } from './material-import'
 import { readSource } from './sources'
 import { readFile, stat } from 'node:fs/promises'
@@ -484,7 +485,39 @@ export function initializeAgents() {
       return await contactAgentsCall(owner, 'saveMaterial', [value, input.id, input.expectedVersion])
     } finally { event.sender.removeListener('destroyed', destroyed); if (imports.get(key) === controller) imports.delete(key) }
   })
+  const materialDirectories = new ContactMaterialDirectories({
+    read: () => getState('contact-material-dirs-v1'),
+    write: value => setState('contact-material-dirs-v1', value)
+  })
+  contactHandle('agents:materialDirectories', (_event, owner: string) => {
+    if (!getCharacter(owner)) throw new Error('联系人不存在。')
+    return materialDirectories.list(owner)
+  })
+  contactHandle('agents:authorizeMaterialDirectory', async (event, owner: string) => {
+    if (!getCharacter(owner)) throw new Error('联系人不存在。')
+    const parent = BrowserWindow.fromWebContents(event.sender)
+    const options = { title: '授权联系人只读访问的本地文件夹', properties: ['openDirectory' as const] }
+    const selected = parent ? await dialog.showOpenDialog(parent, options) : await dialog.showOpenDialog(options)
+    if (selected.canceled || !selected.filePaths[0]) return null
+    const entry = materialDirectories.authorize(owner, selected.filePaths[0])
+    for (const window of BrowserWindow.getAllWindows()) if (!window.isDestroyed()) window.webContents.send('agents:changed', owner)
+    return entry
+  })
+  contactHandle('agents:revokeMaterialDirectory', (_event, owner: string, directoryId: string) => {
+    if (!getCharacter(owner)) throw new Error('联系人不存在。')
+    materialDirectories.revoke(owner, directoryId)
+    for (const window of BrowserWindow.getAllWindows()) if (!window.isDestroyed()) window.webContents.send('agents:changed', owner)
+  })
+  contactHandle('agents:listMaterialDirectoryFiles', (_event, owner: string, directoryId: string) => {
+    if (!getCharacter(owner)) throw new Error('联系人不存在。')
+    return materialDirectories.listFiles(owner, directoryId)
+  })
+  contactHandle('agents:readMaterialDirectoryFile', (_event, owner: string, directoryId: string, relativePath: string, offset?: number) => {
+    if (!getCharacter(owner)) throw new Error('联系人不存在。')
+    return materialDirectories.readFile(owner, directoryId, relativePath, offset)
+  })
   for (const tool of createMaterialTools({ owner: sessionId => sessionId ? getSession(sessionId)?.characterId : undefined, dispatchUnknown: (method, owner, args) => dispatchContactCall(owner, method, args) })) if (!getRegisteredTool(tool.name)) registerTool(tool)
+  for (const tool of createMaterialDirectoryTools({ owner: sessionId => sessionId ? getSession(sessionId)?.characterId : undefined, directories: materialDirectories })) if (!getRegisteredTool(tool.name)) registerTool(tool)
   for (const tool of createMemoryTools({ owner: sessionId => sessionId ? getSession(sessionId)?.characterId : undefined, dispatchUnknown: (method, owner, args) => dispatchContactCall(owner, method, args) })) if (!getRegisteredTool(tool.name)) registerTool(tool)
   for (const tool of [...createOutputTools({ owner: sessionId => sessionId ? getSession(sessionId)?.characterId : undefined, dispatchUnknown: (method, owner, args) => dispatchContactCall(owner, method, args) }), ...createDeliveryFeedbackTools({ owner: sessionId => sessionId ? getSession(sessionId)?.characterId : undefined, dispatchUnknown: (method, owner, args) => dispatchContactCall(owner, method, args) })]) if (!getRegisteredTool(tool.name)) registerTool(tool)
   for (const tool of createContactProfileTools({

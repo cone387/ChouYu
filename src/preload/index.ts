@@ -14,6 +14,7 @@ import { createMemoryBridge } from './bridges/memory'
 import { createRemindersBridge } from './bridges/reminders'
 import { createSessionsBridge } from './bridges/sessions'
 import { createPluginsBridge } from './bridges/plugins'
+import { createMcpBridge } from './bridges/mcp'
 
 const api = {
   ...createUsageBridge(ipcRenderer),
@@ -31,6 +32,7 @@ const api = {
   ...createRemindersBridge(ipcRenderer),
   ...createSessionsBridge(ipcRenderer),
   ...createPluginsBridge(ipcRenderer),
+  ...createMcpBridge(ipcRenderer),
 }
 
 contextBridge.exposeInMainWorld('electronAPI', api)

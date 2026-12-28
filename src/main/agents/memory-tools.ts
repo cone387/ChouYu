@@ -1,4 +1,4 @@
-import { contactCommandDispatcher, type UnknownContactDispatch } from '../task-center/command-boundary'
+import { contactCommandDispatcher, type UnknownContactDispatch } from '../../shared/contact-commands'
 import type { PreparedTool, RegisteredTool, ToolExecutionContext } from '../tools/registry'
 import { validateMemoryInput, type ContactMemory, type MemoryInput } from '../../shared/contact-memories'
 type Access = { owner(sessionId?: string): string | undefined; dispatchUnknown: UnknownContactDispatch }

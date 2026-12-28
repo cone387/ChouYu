@@ -1,7 +1,7 @@
-import { contactCommandDispatcher, type UnknownContactDispatch } from '../task-center/command-boundary'
+import { contactCommandDispatcher, type UnknownContactDispatch } from '../../shared/contact-commands'
 import type { RegisteredTool, ToolExecutionContext } from '../tools/registry'
-import type { MaterialRead } from '../../shared/contact-materials'
-export const MATERIAL_TOOL_NAMES = ['list_contact_materials', 'read_contact_material']
+import { MATERIAL_TOOL_NAMES, type MaterialRead } from '../../shared/contact-materials'
+export { MATERIAL_TOOL_NAMES }
 export function createMaterialTools(access: { owner(sessionId?: string): string | undefined; dispatchUnknown: UnknownContactDispatch }): RegisteredTool[] {
   const request = contactCommandDispatcher(access.dispatchUnknown)
   const owner = (context: ToolExecutionContext) => { const id = access.owner(context.sessionId); if (!id) throw new Error('请在联系人会话中读取资料。'); return id }

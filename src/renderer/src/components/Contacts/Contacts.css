@@ -4,7 +4,7 @@
 
 /* 顶部：搜索胶囊、排序段控、新建按钮统一 30px 高 */
 .contacts-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); padding: var(--space-4-5) var(--space-5) var(--space-3); background: var(--bg-primary); }
-.contacts-search-box { flex: 1; min-width: 100px; display: flex; align-items: center; gap: var(--space-3); height: 30px; padding: 0 var(--space-4-5); border-radius: 7px; background: color-mix(in srgb, var(--text-muted) 10%, transparent); color: var(--text-muted); }
+.contacts-search-box { flex: 1; min-width: 100px; display: flex; align-items: center; gap: var(--space-3); height: 30px; padding: 0 var(--space-4-5); border-radius: var(--radius-lg); background: color-mix(in srgb, var(--text-muted) 10%, transparent); color: var(--text-muted); }
 .contacts-search { flex: 1; min-width: 0; border: none; background: transparent; color: var(--text-primary); font-size: 13px; outline: none; }
 .contacts-search::-webkit-search-cancel-button { -webkit-appearance: none; }
 #root .contacts-view .contacts-search:is(:focus, :focus-visible) { outline: none !important; box-shadow: none !important; }
@@ -19,7 +19,7 @@
 .contacts-sort-option[aria-pressed="true"] { background: var(--bg-primary); color: var(--text-primary); font-weight: 500; box-shadow: 0 1px 3px rgba(0, 0, 0, .1); }
 
 /* 新建按钮：与排序段控同族的灰色胶囊，不抢视觉 */
-.contacts-new { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 var(--space-5); border: none; border-radius: 7px; background: color-mix(in srgb, var(--text-muted) 10%, transparent); color: var(--text-primary); font-size: 12px; line-height: 1; cursor: pointer; transition: background-color .16s ease; }
+.contacts-new { flex: none; display: inline-flex; align-items: center; gap: var(--space-3); height: 30px; padding: 0 var(--space-5); border: none; border-radius: var(--radius-lg); background: color-mix(in srgb, var(--text-muted) 10%, transparent); color: var(--text-primary); font-size: 12px; line-height: 1; cursor: pointer; transition: background-color .16s ease; }
 .contacts-new:hover { background: color-mix(in srgb, var(--text-muted) 16%, transparent); }
 .contacts-new:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
@@ -29,9 +29,9 @@
 .contacts-tab { position: relative; min-height: 34px; padding: 0 var(--space-4-5); border: none; background: transparent; color: var(--text-secondary); font-size: 13px; cursor: pointer; transition: color .16s ease; }
 .contacts-tab:hover { color: var(--text-primary); }
 .contacts-tab[aria-pressed="true"] { color: var(--accent); font-weight: 600; }
-.contacts-tab[aria-pressed="true"]::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: 0; height: 2px; border-radius: 1px; background: var(--brand-gradient); }
+.contacts-tab[aria-pressed="true"]::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: 0; height: 2px; border-radius: var(--radius-xs); background: var(--brand-gradient); }
 .contacts-tab-models { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; }
-.contacts-chip { min-height: 26px; padding: 0 var(--space-5); border: none; border-radius: 13px; background: color-mix(in srgb, var(--text-muted) 10%, transparent); color: var(--text-secondary); font-size: 12px; line-height: 1; cursor: pointer; transition: background-color .16s ease, color .16s ease; }
+.contacts-chip { min-height: 26px; padding: 0 var(--space-5); border: none; border-radius: var(--radius-xl); background: color-mix(in srgb, var(--text-muted) 10%, transparent); color: var(--text-secondary); font-size: 12px; line-height: 1; cursor: pointer; transition: background-color .16s ease, color .16s ease; }
 .contacts-chip:hover { background: color-mix(in srgb, var(--text-muted) 16%, transparent); color: var(--text-primary); }
 .contacts-chip[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-weight: 500; }
 
@@ -61,7 +61,7 @@
 .contacts-card-stats small { font-size: var(--font-xs); }
 .contacts-card-tag { max-width: 100%; padding: var(--space-1) var(--space-4); border-radius: var(--radius-md); background: color-mix(in srgb, var(--text-muted) 9%, transparent); color: var(--text-muted); font-size: var(--font-xs); line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.contacts-empty { margin: 32px 0; text-align: center; font-size: 13px; color: var(--text-muted); }
+.contacts-empty { margin: var(--space-9) 0; text-align: center; font-size: 13px; color: var(--text-muted); }
 
 /* 居中模态：详情面板 / 确认删除 / 角色表单 */
 .contacts-scrim { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; padding: var(--space-6); background: color-mix(in srgb, var(--bg-secondary) 55%, transparent); backdrop-filter: blur(2px); }
@@ -168,11 +168,11 @@
 /* 菜单按钮与聊天按钮同级，菜单操作不会触发卡片导航。 */
 .contacts-card-menu { position: absolute; top: 8px; right: 8px; }
 .contacts-card-menu:has([aria-expanded="true"]) { z-index: 2; }
-.contacts-menu-trigger { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: none; border-radius: 7px; background: transparent; color: var(--text-muted); cursor: pointer; }
+.contacts-menu-trigger { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: none; border-radius: var(--radius-lg); background: transparent; color: var(--text-muted); cursor: pointer; }
 .contacts-menu-trigger:hover, .contacts-menu-trigger[aria-expanded="true"] { background: var(--bg-secondary); color: var(--text-primary); }
 .contacts-menu-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.contacts-menu-popover { position: absolute; top: 32px; right: 0; width: 128px; padding: var(--space-2); border: 1px solid var(--border); border-radius: 9px; background: var(--bg-panel); box-shadow: 0 6px 20px rgba(0, 0, 0, .14); }
-.contacts-menu-popover button { display: block; width: 100%; min-height: 32px; padding: 0 var(--space-4-5); border: none; border-radius: 5px; background: transparent; color: var(--text-primary); text-align: left; font-size: 13px; cursor: pointer; }
+.contacts-menu-popover { position: absolute; top: 32px; right: 0; width: 128px; padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--bg-panel); box-shadow: 0 6px 20px rgba(0, 0, 0, .14); }
+.contacts-menu-popover button { display: block; width: 100%; min-height: 32px; padding: 0 var(--space-4-5); border: none; border-radius: var(--radius-md); background: transparent; color: var(--text-primary); text-align: left; font-size: 13px; cursor: pointer; }
 .contacts-menu-popover button:hover, .contacts-menu-popover button:focus-visible { background: var(--bg-secondary); outline: none; }
 .contacts-menu-popover button.danger { color: var(--error); }
 .contacts-profile-details { margin-top: var(--space-2); }

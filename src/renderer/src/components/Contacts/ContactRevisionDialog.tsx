@@ -4,12 +4,12 @@ import type { AgentTopic } from '../../../../shared/agents'
 import { deliveryText, type ContentCitation } from '../../../../shared/contact-content'
 import type { AgentDelivery } from '../../../../shared/agent-delivery'
 
-export default function ContactRevisionDialog({ characterId, topic, citation, review, scope = 'content', onClose, onSaved }: {
-  characterId: string; topic: AgentTopic; citation: ContentCitation; scope?: 'content'; onClose: () => void; onSaved: () => void
+export default function ContactRevisionDialog({ characterId, topic, citation, review, scope = 'content', initialFeedback = '', onClose, onSaved }: {
+  characterId: string; topic: AgentTopic; citation: ContentCitation; scope?: 'content'; initialFeedback?: string; onClose: () => void; onSaved: () => void
   review?: { handoffId: string; citation: ContentCitation }
 }) {
   const dialog = useRef<HTMLDialogElement>(null), alive = useRef(true), pending = useRef(false), title = useId()
-  const [feedback, setFeedback] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false)
+  const [feedback, setFeedback] = useState(initialFeedback), [error, setError] = useState(''), [busy, setBusy] = useState(false)
   const [basis, setBasis] = useState(citation), [revision, setRevision] = useState(topic.revision)
   const [latest, setLatest] = useState<AgentDelivery | null>(null)
   const identity = useRef<{ payload: string; id: string }>()

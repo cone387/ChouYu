@@ -14,6 +14,7 @@ import { registerHotkey } from './hotkey'
 import { initDatabase, getState, setState, getConfig, flushDatabase, closeDatabase, getStorageStatus, getAssistantUnreadCount, getAssistantUnreadPreview } from './database'
 import { initAutoUpdater, cancelPendingUpdateInstall, hasPendingUpdateInstall, installPendingUpdate } from './updater'
 import { pluginRegistry } from './plugins/registry'
+import { closeMcpService } from './mcp'
 import { registerPluginTools } from './tools/plugin-tools'
 import { closeMemory, initializeMemory } from './memory/service'
 import { setClipboardWatcherEnabled, stopClipboardWatcher } from './clipboard'
@@ -308,6 +309,7 @@ app.on('before-quit', (event) => {
   }
   disposeIpcHandlers()
   pluginRegistry.disposePlugins()
+  void closeMcpService()
   stopClipboardWatcher()
   closeReminders()
   closeTasks()

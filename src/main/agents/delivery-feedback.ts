@@ -1,4 +1,4 @@
-import { contactCommandDispatcher, type UnknownContactDispatch } from '../task-center/command-boundary'
+import { contactCommandDispatcher, type UnknownContactDispatch } from '../../shared/contact-commands'
 import { containsSecret } from '../../shared/memory'
 import type { ContactTaskStore } from '../task-center/contact-store'
 import type { AgentOverview } from '../../shared/agents'

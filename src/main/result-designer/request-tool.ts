@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto'
-import {contactCommandDispatcher,type UnknownContactDispatch} from '../task-center/command-boundary'
+import {contactCommandDispatcher,type UnknownContactDispatch} from '../../shared/contact-commands'
 import type {RegisteredTool} from '../tools/registry'
 export function createResultDesignTools(access:{owner(sessionId?:string):string|undefined;dispatchUnknown:UnknownContactDispatch}):RegisteredTool[]{
   const request=contactCommandDispatcher(access.dispatchUnknown)

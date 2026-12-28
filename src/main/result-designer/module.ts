@@ -3,6 +3,7 @@ import { DEFAULT_AGENT_SETTINGS } from '../../shared/agents'
 import {
   RESULT_DESIGNER_CHARACTER_ID,
   designHash,
+  shouldAutoTriggerResultDesign,
   taskKey,
   type DesignJob,
   type DesignPending
@@ -89,9 +90,23 @@ export class ResultDesignerModule implements ContactModule {
 
   advance() {
     if (!this.allowed() || this.scheduler.activeFor(this.owner.id).length) return false
-    const pending = this.store.designs
-      .pending()
-      .find(item => !this.available || this.eligible.has(`${item.requestId}:${item.requestRevision}`))
+    const settings = JSON.parse(this.store.profile(this.owner.id)!.settings) as AgentSettings
+    const triggerMode = settings.designTriggerMode ?? 'always'
+    let pending: DesignPending | undefined
+    for (const item of this.store.designs.pending()) {
+      if (this.available && !this.eligible.has(`${item.requestId}:${item.requestRevision}`)) continue
+      if (!item.explicit && triggerMode !== 'always') {
+        const snapshot = this.store.designs.readSource(item.source)
+        if (!shouldAutoTriggerResultDesign(snapshot, triggerMode)) {
+          this.store.designs.standby(item.requestId)
+          this.store.designs.waitForChange(item.requestId, this.signature())
+          this.changed(item.task.ownerId)
+          continue
+        }
+      }
+      pending = item
+      break
+    }
     if (!pending) return false
 
     if (!this.owner.identity.config) {

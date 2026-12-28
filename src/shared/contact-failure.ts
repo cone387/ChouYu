@@ -1,4 +1,5 @@
 import type { ContactInteraction } from './contact-interactions'
+import { containsSecret } from './memory'
 function classifyFailure(error: string): NonNullable<ContactInteraction['failure']> {
   // The repair wrapper describes the attempt, not the underlying cause or remedy.
   error = error.replace(/^工作计划自动修复后仍未通过校验：/, '').trim()
@@ -45,6 +46,20 @@ export function contactFailure(error: string): NonNullable<ContactInteraction['f
     output: '正文生成中断', storage: '成果未能保存', context: '参考内容已变化', unknown: '这次尝试意外中断'
   }
   return { ...failure, title: failure.title ?? titles[failure.kind] }
+}
+
+/** Persist a useful cause without copying provider credentials or private endpoints. */
+export function safeAgentFailure(error: unknown): string {
+  const fallback = '执行失败，请检查模型配置和资料来源后重试。'
+  if (!(error instanceof Error)) return fallback
+  const message = error.message
+  if (!containsSecret(message) && !/https?:|key|token|authorization/i.test(message)) return message
+  switch (contactFailure(message).kind) {
+    case 'billing': return '模型服务商余额不足或没有可用资源包，请补充服务商额度或更换模型服务。'
+    case 'configuration': return '模型服务的密钥、权限或模型配置不可用，请检查该联系人的模型设置。'
+    case 'network': return '模型服务发生网络、超时或限流错误，请稍后重试。'
+    default: return fallback
+  }
 }
 
 /** Bounded cadence, not a balance API: the next real task attempt probes availability. */

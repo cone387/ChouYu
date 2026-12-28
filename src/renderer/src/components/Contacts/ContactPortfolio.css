@@ -11,7 +11,7 @@
 .portfolio-search-row > button { flex: none; height: 36px; }
 .portfolio-filter-row > label:first-child { flex: 1 1 180px; }
 .portfolio-filter-row > label:nth-child(2) { flex: 0 1 140px; }
-.portfolio-filters input[type=search], .portfolio-filters select { width: 100%; max-width: 100%; min-width: 0; height: 36px; box-sizing: border-box; padding: 7px 10px; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border); border-radius: 7px; font: inherit; }
+.portfolio-filters input[type=search], .portfolio-filters select { width: 100%; max-width: 100%; min-width: 0; height: 36px; box-sizing: border-box; padding: var(--space-4) var(--space-4-5); background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border); border-radius: var(--radius-lg); font: inherit; }
 .portfolio-filters .portfolio-favorite-filter { display: flex; flex-direction: row; align-items: center; gap: var(--space-3); min-height: 36px; white-space: nowrap; font-weight: 400; }
 .portfolio-favorite-filter input { margin: 0; }
 .portfolio-list { list-style: none; padding: 0; display: grid; gap: var(--space-5-5); }

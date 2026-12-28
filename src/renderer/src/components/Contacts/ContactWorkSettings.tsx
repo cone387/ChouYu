@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { AgentOverview, AgentSettings } from '../../../../shared/agents'
 import { contactWorkStatus } from '../../../../shared/work-settings'
+import { RESULT_DESIGNER_CHARACTER_ID, type DesignTriggerMode } from '../../../../shared/result-design'
+import type { McpServerState } from '../../../../shared/mcp'
 import './ContactWorkSettings.css'
 import WorkTimePicker from './WorkTimePicker'
 import ContactOutputDialog from './ContactOutputDialog'
@@ -68,9 +70,13 @@ export default function ContactWorkSettings({ characterId, data, keyConfigured, 
   const [restrictedSelected, setRestrictedSelected] = useState(false)
   const [key, setKey] = useState('')
   const [keyRevision, setKeyRevision] = useState<number>()
+  const [mcpServers, setMcpServers] = useState<McpServerState[]>([])
   useEffect(() => {
     let current = true; setKeyRevision(undefined); setKey('')
     void window.electronAPI.agents.searchCredential(characterId).then(value => { if (current) setKeyRevision(value.revision) }).catch(error => { if (current) setFeedback(value => ({ ...value, key: { error: String(error) } })) })
+    if (window.electronAPI.mcp) {
+      void window.electronAPI.mcp.list().then(items => { if (current) setMcpServers(items) }).catch(() => { if (current) setMcpServers([]) })
+    }
     return () => { current = false }
   }, [characterId])
   const [outputDialog, setOutputDialog] = useState(false)
@@ -133,6 +139,21 @@ export default function ContactWorkSettings({ characterId, data, keyConfigured, 
       </div>{feedback.cadence?.error && <Result feedback={feedback.cadence} />}</div>
       <Field label="推进间隔" value={String(settings.intervalMinutes)} min={15} max={10080} step="1" unit="分钟" disabled={disabled || !settings.enabled || !showInterval}
         feedback={feedback.interval} onApply={value => save('interval', { intervalMinutes: Number(value) })} />
+      {characterId === RESULT_DESIGNER_CHARACTER_ID && (
+        <div className="work-setting-row" data-design-trigger-mode>
+          <label htmlFor={`${modeId}-design-trigger`}>成果排版触发模式</label>
+          <div className="work-setting-editor">
+            <select id={`${modeId}-design-trigger`} aria-label="成果排版触发模式" disabled={disabled} value={settings.designTriggerMode ?? 'always'}
+              onChange={e => void save('designTriggerMode', { designTriggerMode: e.target.value as DesignTriggerMode })}>
+              <option value="always">每次更新自动精排</option>
+              <option value="tiered">分级触发（短稿即时渲染，长稿/多节自动精排）</option>
+              <option value="manual">仅手动触发精排（默认零成本即时渲染）</option>
+            </select>
+          </div>
+          <p className="work-setting-hint">未触发模型精排时，成果会直接以本地即时排版呈现，随时可点击「视觉精排」或「调整界面」触发模型精排。</p>
+          <Result feedback={feedback.designTriggerMode} />
+        </div>
+      )}
     </section>
     <section className="work-setting-section" aria-label="消耗上限">
       <h3>消耗上限</h3>
@@ -182,6 +203,34 @@ export default function ContactWorkSettings({ characterId, data, keyConfigured, 
       {toggle('shareDeliveries', '共享自己的任务成果', settings.shareDeliveries === true)}
       {toggle('readContactDeliveries', '读取其他联系人共享的成果', settings.readContactDeliveries === true)}
       <p className="work-setting-hint">不共享私聊和独立记忆，不允许修改其他联系人的任务。</p>
+      {mcpServers.length > 0 && (
+        <div className="work-setting-row" data-contact-mcp-servers>
+          <span>授权使用的 MCP 工具服务器</span>
+          {mcpServers.map(server => {
+            const authorized = (settings.mcpServerIds ?? []).includes(server.config.id)
+            return (
+              <label key={server.config.id}>
+                <span>{server.config.name}{!server.config.enabled ? '（已在设置中禁用）' : server.status === 'connected' ? ` · ${server.tools.length} 个工具` : ''}</span>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={authorized}
+                  disabled={disabled || !server.config.enabled}
+                  onChange={e => {
+                    const currentIds = settings.mcpServerIds ?? []
+                    const nextIds = e.target.checked
+                      ? [...new Set([...currentIds, server.config.id])]
+                      : currentIds.filter(id => id !== server.config.id)
+                    void save('mcpServerIds', { mcpServerIds: nextIds })
+                  }}
+                />
+              </label>
+            )
+          })}
+          <p className="work-setting-hint">仅被勾选的 MCP 服务器工具会对该联系人开放，且仍受上方工具执行确认策略约束。</p>
+          <Result feedback={feedback.mcpServerIds} />
+        </div>
+      )}
       <div className="work-setting-row"><span>成果阅读</span><button type="button" disabled={disabled} onClick={() => setOutputDialog(true)}>阅读偏好</button></div>
     </section>
 
