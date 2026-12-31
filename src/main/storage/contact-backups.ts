@@ -6,8 +6,11 @@ import type { ContactBackupFile, ContactBackupManifest } from '../../shared/cont
 
 type Databases = { tasks: Database.Database; checkpoints: Database.Database }
 type Exclusive = <T>(operation: () => Promise<T>) => Promise<T>
+interface CompactThreshold { minFreeBytes: number; minFreeRatio: number }
 const roles = ['tasks', 'checkpoints'] as const
 const groupId = /^\d{13}-[a-f0-9-]{36}$/
+const pendingGroup = /^\.pending-\d{13}-[a-f0-9-]{36}$/
+const DEFAULT_COMPACT_THRESHOLD: CompactThreshold = { minFreeBytes: 16 * 1024 * 1024, minFreeRatio: 0.3 }
 function hashFile(filename: string): string {
   const fd = openSync(filename, 'r'), buffer = Buffer.allocUnsafe(65536), hash = createHash('sha256')
   try { let count: number; while ((count = readSync(fd, buffer, 0, buffer.length, null)) > 0) hash.update(buffer.subarray(0, count)); return hash.digest('hex') }
@@ -21,8 +24,28 @@ export class ContactBackups {
   readonly directory: string
   private lastCreatedAt = 0
   private inFlight?: Promise<ContactBackupManifest>
-  constructor(directory: string, private databases?: Databases, private exclusive: Exclusive = operation => operation()) {
+  constructor(
+    directory: string,
+    private databases?: Databases,
+    private exclusive: Exclusive = operation => operation(),
+    private compactThreshold: CompactThreshold = DEFAULT_COMPACT_THRESHOLD
+  ) {
     this.directory = resolve(directory, 'backups')
+  }
+  private cleanupPending(): void {
+    if (!existsSync(this.directory)) return
+    for (const entry of readdirSync(this.directory, { withFileTypes: true })) {
+      if (!entry.isDirectory() || entry.isSymbolicLink() || !pendingGroup.test(entry.name)) continue
+      const stale = resolve(this.directory, entry.name)
+      if (stale.startsWith(this.directory + sep)) rmSync(stale, { recursive: true, force: true })
+    }
+  }
+  private shouldCompact(db: Database.Database): boolean {
+    const pageSize = db.pragma('page_size', { simple: true }) as number
+    const pageCount = db.pragma('page_count', { simple: true }) as number
+    const freelistCount = db.pragma('freelist_count', { simple: true }) as number
+    if (!pageSize || !pageCount || !freelistCount) return false
+    return freelistCount * pageSize >= this.compactThreshold.minFreeBytes && freelistCount / pageCount >= this.compactThreshold.minFreeRatio
   }
   private path(id: string): string {
     if (!groupId.test(id)) throw new Error('备份标识无效。')
@@ -76,6 +99,7 @@ export class ContactBackups {
     if (this.inFlight) return this.inFlight
     this.inFlight = this.exclusive(async () => {
       mkdirSync(this.directory, { recursive: true })
+      this.cleanupPending()
       // Ordering needs only our timestamped names, not a full read of every old
       // database. Integrity is checked once, after publishing, before rotation.
       const latest = this.ownedGroups().reduce((at, id) => Math.max(at, Number(id.slice(0, 13))), 0)
@@ -86,11 +110,16 @@ export class ContactBackups {
       try {
         for (const role of roles) {
           const filename = join(staging, role + '.db')
-          // Bound each transfer to about 8 MiB while yielding between batches.
-          // The driver's 100-page default adds hundreds of small disk writes to
-          // large final snapshots, including the database's reusable free pages.
-          const pageSize = this.databases![role].pragma('page_size', { simple: true }) as number
-          await this.databases![role].backup(filename, { progress: () => Math.max(1, Math.floor(8 * 1024 * 1024 / pageSize)) })
+          const source = this.databases![role]
+          if (this.shouldCompact(source)) {
+            source.prepare('VACUUM INTO ?').run(filename)
+          } else {
+            // Bound each transfer to about 8 MiB while yielding between batches.
+            // The driver's 100-page default adds hundreds of small disk writes to
+            // large final snapshots.
+            const pageSize = source.pragma('page_size', { simple: true }) as number
+            await source.backup(filename, { progress: () => Math.max(1, Math.floor(8 * 1024 * 1024 / pageSize)) })
+          }
           durableFile(filename)
         }
         const manifest: ContactBackupManifest = { format: 1, id, createdAt, files: this.inspect(staging) }

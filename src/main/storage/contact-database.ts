@@ -17,6 +17,23 @@ export function contactStorageFailure(error: unknown, database: ContactDatabase,
   return Object.assign(failure, { database, phase, code })
 }
 
+const RECLAIM_MIN_FREE_BYTES = 64 * 1024 * 1024
+const RECLAIM_MIN_FREE_RATIO = 0.5
+
+function reclaimExcessFreePages(db: Database.Database): void {
+  try {
+    const pageSize = db.pragma('page_size', { simple: true }) as number
+    const pageCount = db.pragma('page_count', { simple: true }) as number
+    const freelistCount = db.pragma('freelist_count', { simple: true }) as number
+    if (!pageSize || !pageCount || !freelistCount) return
+    if (freelistCount * pageSize < RECLAIM_MIN_FREE_BYTES || freelistCount / pageCount < RECLAIM_MIN_FREE_RATIO) return
+    db.exec('VACUUM')
+    db.pragma('wal_checkpoint(TRUNCATE)')
+  } catch {
+    // Non-fatal: e.g. insufficient temp space or concurrent reader; startup must proceed.
+  }
+}
+
 /** A failed WAL setup must not leak the just-opened connection on Windows. */
 export function openContactDatabase(filename: string, database: ContactDatabase): Database.Database {
   let db: Database.Database
@@ -25,6 +42,7 @@ export function openContactDatabase(filename: string, database: ContactDatabase)
   try {
     db.pragma('busy_timeout = 5000')
     db.pragma('journal_mode = WAL')
+    reclaimExcessFreePages(db)
     return db
   } catch (error) { db.close(); throw contactStorageFailure(error, database, 'wal') }
 }

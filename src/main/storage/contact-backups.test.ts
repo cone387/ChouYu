@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import Database from 'better-sqlite3'
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ContactBackups } from './contact-backups'
@@ -79,4 +79,42 @@ it('retains three verified generations even if a newer old group is damaged', as
   const saved = await backups.create()
   expect(backups.list().map(item => item.id)).toEqual([saved.id, ids[1], ids[0]])
   expect(readFileSync(damaged, 'utf8')).toBe('damaged')
+})
+
+it('removes stale .pending-* staging directories on next backup without touching unrelated entries', async () => {
+  const { backups, directory } = fixture()
+  const backupsDir = join(directory, 'backups')
+  const stale = join(backupsDir, '.pending-1793599759065-ac68694d-61ff-4212-85c5-d0937ae4384c')
+  const unrelated = join(backupsDir, 'notes')
+  mkdirSync(stale, { recursive: true })
+  writeFileSync(join(stale, 'tasks.db'), 'interrupted')
+  mkdirSync(unrelated, { recursive: true })
+  writeFileSync(join(unrelated, 'keep.txt'), 'ok')
+  const saved = await backups.create()
+  expect(existsSync(stale)).toBe(false)
+  expect(readFileSync(join(unrelated, 'keep.txt'), 'utf8')).toBe('ok')
+  expect(backups.list().map(item => item.id)).toEqual([saved.id])
+})
+
+it('compacts snapshots via VACUUM INTO when source database has excessive free pages', async () => {
+  const { directory, tasks, checkpoints } = fixture()
+  tasks.exec('CREATE TABLE scratch(id INTEGER PRIMARY KEY, body TEXT)')
+  const insert = tasks.prepare('INSERT INTO scratch(body) VALUES(?)')
+  const payload = 'a'.repeat(16384)
+  tasks.transaction(() => { for (let i = 0; i < 80; i++) insert.run(payload) })()
+  tasks.exec('DELETE FROM scratch')
+  tasks.pragma('wal_checkpoint(TRUNCATE)')
+  tasks.prepare('INSERT INTO runs VALUES(?,?)').run('wal-latest', 'alice')
+  const sourceBytes = statSync(join(directory, 'agents.db')).size
+  const compactBackups = new ContactBackups(directory, { tasks, checkpoints }, op => op(), { minFreeBytes: 64 * 1024, minFreeRatio: 0.3 })
+  const saved = await compactBackups.create()
+  const backupFile = join(directory, 'backups', saved.id, 'tasks.db')
+  expect(statSync(backupFile).size).toBeLessThan(sourceBytes / 4)
+  const verifyDb = new Database(backupFile, { readonly: true })
+  try {
+    expect(verifyDb.pragma('freelist_count', { simple: true })).toBe(0)
+    expect(verifyDb.prepare('SELECT id FROM runs ORDER BY id').all()).toEqual([{ id: 'run' }, { id: 'wal-latest' }])
+  } finally {
+    verifyDb.close()
+  }
 })
